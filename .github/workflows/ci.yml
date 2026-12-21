@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      TOKEN_SECRETS_JSON: '{"1":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}'
+      TOKEN_SECRET_CURRENT_VERSION: "1"
+      TOKEN_SECRET_MIN_VERSION: "1"
+      RATE_LIMIT_SALT: ci-rate-limit-salt-placeholder-1234
+      RESEND_API_KEY: re_ci_placeholder
+      RESEND_WEBHOOK_SECRET: whsec_ci_placeholder
+      TURNSTILE_SECRET_KEY: ci-turnstile-secret-placeholder
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: ci-turnstile-site-placeholder
+      CRON_SECRET: ci-cron-secret-placeholder-123456
+      ERROR_TRACKING_DSN: https://examplePublicKey@o0.ingest.sentry.io/0
+      APP_BASE_URL: http://localhost:3000
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase
+        run: npx supabase start
+
+      - name: Export local Supabase credentials
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const { execFileSync } = require("node:child_process");
+            const raw = execFileSync("npx", ["supabase", "status", "-o", "json"], { encoding: "utf8" });
+            const status = JSON.parse(raw);
+            fs.appendFileSync(process.env.GITHUB_ENV, [
+              `NEXT_PUBLIC_SUPABASE_ANON_KEY=${status.ANON_KEY}`,
+              `SUPABASE_SERVICE_ROLE_KEY=${status.SERVICE_ROLE_KEY}`,
+              `SUPABASE_JWT_SECRET=${status.JWT_SECRET}`,
+            ].join("\n") + "\n");
+          '
+
+      - name: Check generated database types for drift
+        run: npm run db:types:check
+
+      - name: Run TypeScript check
+        run: npm run typecheck
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run Stage 1 automated tests
+        run: npm run test
+
+      - name: Build Next.js app
+        run: npm run build
+
+      - name: Stop local Supabase
+        if: always()
+        run: npx supabase stop --no-backup

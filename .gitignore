@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+
+# Testing & coverage
+coverage/
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment files (never commit secrets)
+.env
+.env*.local
+
+# Supabase local temp files
+supabase/.temp/
+supabase/.branches/
+
+# OS files
+.DS_Store

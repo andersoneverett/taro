@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+:root {
+  /* AllPolitics V0.1 WCAG 2.1 AA/AAA Brand Palette */
+  --brand-primary: #5B3E8C;
+  --brand-primary-hover: #472F70;
+  --brand-canvas: #F7F5FA;
+  --brand-surface: #EFEAF6;
+  --brand-border: #D8CCE8;
+  --brand-ink: #1B1426;
+  --brand-muted: #544A66;
+  --brand-accent: #2E6F5E;
+}
+
+@theme inline {
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-primary-hover: var(--brand-primary-hover);
+  --color-brand-canvas: var(--brand-canvas);
+  --color-brand-surface: var(--brand-surface);
+  --color-brand-border: var(--brand-border);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-muted: var(--brand-muted);
+  --color-brand-accent: var(--brand-accent);
+}
+
+html,
+body {
+  background-color: var(--brand-canvas);
+  color: var(--brand-ink);
+  min-height: 100%;
+}

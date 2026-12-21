@@ -1,0 +1,610 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "graphql_public": {
+          Tables: {
+            [_ in never]: never
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "graphql":
+{ Args: { "extensions"?: Json,"operationName"?: string,"query"?: string,"variables"?: Json }; Returns: Json
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        },"public": {
+          Tables: {
+            "audit_log": {
+                  Row: {
+                    "action": string,"actor_user_id": string | null,"created_at": string,"id": string,"metadata": NonNullable<Json>,"org_id": string | null,"target_id": string | null,"target_type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_user_id"?: string | null,"created_at"?: string,"id"?: string,"metadata"?: NonNullable<Json>,"org_id"?: string | null,"target_id"?: string | null,"target_type": string
+                  }
+                  Update: {
+                    "action"?: string,"actor_user_id"?: string | null,"created_at"?: string,"id"?: string,"metadata"?: NonNullable<Json>,"org_id"?: string | null,"target_id"?: string | null,"target_type"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "audit_log_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "audit_log_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"email_outbox": {
+                  Row: {
+                    "attempt_count": number,"claim_expires_at": string | null,"created_at": string,"event_id": string,"id": string,"kind": string,"last_error": string | null,"org_id": string,"payload": NonNullable<Json>,"person_id": string,"provider_message_id": string | null,"sent_at": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_count"?: number,"claim_expires_at"?: string | null,"created_at"?: string,"event_id": string,"id"?: string,"kind": string,"last_error"?: string | null,"org_id": string,"payload": NonNullable<Json>,"person_id": string,"provider_message_id"?: string | null,"sent_at"?: string | null,"status"?: string
+                  }
+                  Update: {
+                    "attempt_count"?: number,"claim_expires_at"?: string | null,"created_at"?: string,"event_id"?: string,"id"?: string,"kind"?: string,"last_error"?: string | null,"org_id"?: string,"payload"?: NonNullable<Json>,"person_id"?: string,"provider_message_id"?: string | null,"sent_at"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "email_outbox_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "email_outbox_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "public_events"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "email_outbox_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "email_outbox_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "email_outbox_person_id_org_id_fkey"
+      columns: ["person_id","org_id"]
+isOneToOne: false
+      referencedRelation: "people"
+      referencedColumns: ["id","org_id"]
+    }
+                  ]
+                },"email_suppressions": {
+                  Row: {
+                    "email": string,"reason": string,"suppressed_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "email": string,"reason": string,"suppressed_at"?: string
+                  }
+                  Update: {
+                    "email"?: string,"reason"?: string,"suppressed_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"event_manage_tokens": {
+                  Row: {
+                    "created_at": string,"event_id": string,"id": string,"key_version": number,"org_id": string,"person_id": string,"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"event_id": string,"id": string,"key_version"?: number,"org_id": string,"person_id": string,"token_hash": string
+                  }
+                  Update: {
+                    "created_at"?: string,"event_id"?: string,"id"?: string,"key_version"?: number,"org_id"?: string,"person_id"?: string,"token_hash"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_manage_tokens_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "event_manage_tokens_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "public_events"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "event_manage_tokens_person_id_org_id_fkey"
+      columns: ["person_id","org_id"]
+isOneToOne: false
+      referencedRelation: "people"
+      referencedColumns: ["id","org_id"]
+    }
+                  ]
+                },"event_private_details": {
+                  Row: {
+                    "event_id": string,"join_url": string | null,"org_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "event_id": string,"join_url"?: string | null,"org_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "event_id"?: string,"join_url"?: string | null,"org_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_private_details_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "event_private_details_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "public_events"
+      referencedColumns: ["id","org_id"]
+    }
+                  ]
+                },"events": {
+                  Row: {
+                    "address_public": boolean,"address_text": string | null,"created_at": string,"created_by": string | null,"description": string,"event_type": string,"host_name": string | null,"id": string,"location_type": string,"org_id": string,"status": string,"title": string,"updated_at": string,"visibility": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address_public"?: boolean,"address_text"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string,"event_type": string,"host_name"?: string | null,"id"?: string,"location_type": string,"org_id": string,"status": string,"title": string,"updated_at"?: string,"visibility"?: string
+                  }
+                  Update: {
+                    "address_public"?: boolean,"address_text"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string,"event_type"?: string,"host_name"?: string | null,"id"?: string,"location_type"?: string,"org_id"?: string,"status"?: string,"title"?: string,"updated_at"?: string,"visibility"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "events_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "events_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"memberships": {
+                  Row: {
+                    "created_at": string,"id": string,"org_id": string,"role": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"org_id": string,"role": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"org_id"?: string,"role"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "memberships_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "memberships_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"notification_log": {
+                  Row: {
+                    "channel": string,"id": string,"kind": string,"org_id": string,"provider_message_id": string | null,"rsvp_id": string | null,"sent_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel": string,"id"?: string,"kind": string,"org_id": string,"provider_message_id"?: string | null,"rsvp_id"?: string | null,"sent_at"?: string
+                  }
+                  Update: {
+                    "channel"?: string,"id"?: string,"kind"?: string,"org_id"?: string,"provider_message_id"?: string | null,"rsvp_id"?: string | null,"sent_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notification_log_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notification_log_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notification_log_rsvp_id_org_id_fkey"
+      columns: ["rsvp_id","org_id"]
+isOneToOne: false
+      referencedRelation: "rsvps"
+      referencedColumns: ["id","org_id"]
+    }
+                  ]
+                },"org_private_settings": {
+                  Row: {
+                    "contact_email": string,"org_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contact_email": string,"org_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "contact_email"?: string,"org_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "org_private_settings_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: true
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "org_private_settings_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: true
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"orgs": {
+                  Row: {
+                    "brand_color": string,"created_at": string,"external_donate_url": string | null,"id": string,"is_demo": boolean,"logo_url": string | null,"name": string,"slug": string,"status": string,"suspended_at": string | null,"timezone": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "brand_color"?: string,"created_at"?: string,"external_donate_url"?: string | null,"id"?: string,"is_demo"?: boolean,"logo_url"?: string | null,"name": string,"slug": string,"status"?: string,"suspended_at"?: string | null,"timezone": string
+                  }
+                  Update: {
+                    "brand_color"?: string,"created_at"?: string,"external_donate_url"?: string | null,"id"?: string,"is_demo"?: boolean,"logo_url"?: string | null,"name"?: string,"slug"?: string,"status"?: string,"suspended_at"?: string | null,"timezone"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"people": {
+                  Row: {
+                    "created_at": string,"email": string,"first_name": string,"id": string,"last_name": string,"org_id": string,"phone": string | null,"reminders_opt_out": boolean,"sms_consent": boolean,"unsubscribe_key_version": number,"unsubscribe_token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email": string,"first_name": string,"id": string,"last_name": string,"org_id": string,"phone"?: string | null,"reminders_opt_out"?: boolean,"sms_consent"?: boolean,"unsubscribe_key_version"?: number,"unsubscribe_token_hash": string
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string,"first_name"?: string,"id"?: string,"last_name"?: string,"org_id"?: string,"phone"?: string | null,"reminders_opt_out"?: boolean,"sms_consent"?: boolean,"unsubscribe_key_version"?: number,"unsubscribe_token_hash"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "people_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "people_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"platform_admins": {
+                  Row: {
+                    "created_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"rate_limits": {
+                  Row: {
+                    "count": number,"key": string,"window_expires_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "count": number,"key": string,"window_expires_at": string
+                  }
+                  Update: {
+                    "count"?: number,"key"?: string,"window_expires_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"reminder_sends": {
+                  Row: {
+                    "attempt_count": number,"channel": string,"claim_expires_at": string,"claimed_at": string,"id": string,"kind": string,"last_error": string | null,"org_id": string,"provider_message_id": string | null,"rsvp_id": string,"sent_at": string | null,"shift_starts_at": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_count"?: number,"channel": string,"claim_expires_at": string,"claimed_at"?: string,"id"?: string,"kind": string,"last_error"?: string | null,"org_id": string,"provider_message_id"?: string | null,"rsvp_id": string,"sent_at"?: string | null,"shift_starts_at": string,"status"?: string
+                  }
+                  Update: {
+                    "attempt_count"?: number,"channel"?: string,"claim_expires_at"?: string,"claimed_at"?: string,"id"?: string,"kind"?: string,"last_error"?: string | null,"org_id"?: string,"provider_message_id"?: string | null,"rsvp_id"?: string,"sent_at"?: string | null,"shift_starts_at"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reminder_sends_rsvp_id_org_id_fkey"
+      columns: ["rsvp_id","org_id"]
+isOneToOne: false
+      referencedRelation: "rsvps"
+      referencedColumns: ["id","org_id"]
+    }
+                  ]
+                },"rsvps": {
+                  Row: {
+                    "created_at": string,"event_id": string,"id": string,"org_id": string,"person_id": string,"shift_id": string,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"event_id": string,"id"?: string,"org_id": string,"person_id": string,"shift_id": string,"status": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"event_id"?: string,"id"?: string,"org_id"?: string,"person_id"?: string,"shift_id"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rsvps_person_id_org_id_fkey"
+      columns: ["person_id","org_id"]
+isOneToOne: false
+      referencedRelation: "people"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "rsvps_shift_id_event_id_org_id_fkey"
+      columns: ["shift_id","event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "public_shifts"
+      referencedColumns: ["id","event_id","org_id"]
+    },{
+      foreignKeyName: "rsvps_shift_id_event_id_org_id_fkey"
+      columns: ["shift_id","event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "shifts"
+      referencedColumns: ["id","event_id","org_id"]
+    }
+                  ]
+                },"shifts": {
+                  Row: {
+                    "capacity": number | null,"created_at": string,"ends_at": string,"event_id": string,"id": string,"org_id": string,"sequence": number,"starts_at": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "capacity"?: number | null,"created_at"?: string,"ends_at": string,"event_id": string,"id"?: string,"org_id": string,"sequence"?: number,"starts_at": string,"status"?: string
+                  }
+                  Update: {
+                    "capacity"?: number | null,"created_at"?: string,"ends_at"?: string,"event_id"?: string,"id"?: string,"org_id"?: string,"sequence"?: number,"starts_at"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "shifts_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "shifts_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "public_events"
+      referencedColumns: ["id","org_id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            "public_events": {
+                  Row: {
+                    "address_public": boolean,"address_text": string | null,"created_at": string,"description": string,"event_type": string,"host_name": string | null,"id": string,"location_type": string,"org_id": string,"title": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "events_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "events_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"public_orgs": {
+                  Row: {
+                    "brand_color": string,"external_donate_url": string | null,"id": string,"logo_url": string | null,"name": string,"slug": string,"timezone": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "brand_color"?: string | null,"external_donate_url"?: string | null,"id"?: string | null,"logo_url"?: string | null,"name"?: string | null,"slug"?: string | null,"timezone"?: string | null
+                         }
+                        Update: {
+                           "brand_color"?: string | null,"external_donate_url"?: string | null,"id"?: string | null,"logo_url"?: string | null,"name"?: string | null,"slug"?: string | null,"timezone"?: string | null
+                         }
+                        Relationships: [
+                    
+                  ]
+                },"public_shifts": {
+                  Row: {
+                    "capacity": number | null,"ends_at": string,"event_id": string,"id": string,"org_id": string,"starts_at": string,"status": string,"taken_spots": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "shifts_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "shifts_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "public_events"
+      referencedColumns: ["id","org_id"]
+    }
+                  ]
+                }
+          }
+          Functions: {
+            [_ in never]: never
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "graphql_public": {
+          Enums: {
+            
+          }
+        },"public": {
+          Enums: {
+            
+          }
+        }
+} as const
