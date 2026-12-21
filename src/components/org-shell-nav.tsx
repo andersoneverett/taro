@@ -29,6 +29,7 @@ export function OrgShellNav({
 
   const links = [
     { href: `/app/${orgSlug}`, label: "Overview" },
+    { href: `/app/${orgSlug}/events`, label: "Events" },
     ...(role === "admin"
       ? [
           { href: `/app/${orgSlug}/settings`, label: "Settings" },

@@ -481,7 +481,20 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "find_auth_user_id_by_email":
+            "cancel_event":
+{ Args: { "p_event_id": string,"p_org_id": string }; Returns: {
+              "cancelled_rsvp_count": number,"cancelled_shift_count": number,"event_id": string,"queued_outbox_count": number
+            }[]
+                           },
+"cancel_shift":
+{ Args: { "p_org_id": string,"p_shift_id": string }; Returns: {
+              "cancelled_rsvp_count": number,"queued_outbox_count": number,"sequence": number,"shift_id": string
+            }[]
+                           },
+"duplicate_event":
+{ Args: { "p_actor_id": string,"p_event_id": string,"p_new_shifts": Json,"p_org_id": string }; Returns: string
+                           },
+"find_auth_user_id_by_email":
 { Args: { "p_email": string }; Returns: string
                            },
 "list_org_admin_accessibility":
@@ -492,6 +505,11 @@ isOneToOne: false
 "list_org_members":
 { Args: { "p_org_id": string }; Returns: {
               "created_at": string,"email": string,"membership_id": string,"role": string,"user_id": string
+            }[]
+                           },
+"update_shift_times":
+{ Args: { "p_ends_at": string,"p_org_id": string,"p_shift_id": string,"p_starts_at": string }; Returns: {
+              "queued_outbox_count": number,"sequence": number,"shift_id": string
             }[]
                            }
           }

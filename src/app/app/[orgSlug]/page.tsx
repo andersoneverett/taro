@@ -48,27 +48,30 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
         <strong>{org.status}</strong>
       </p>
 
-      {membership.role === "admin" ? (
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Link
-            href={`/app/${org.slug}/settings`}
-            className="rounded-lg bg-[var(--brand-primary)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
-          >
-            Organization Settings
-          </Link>
-          <Link
-            href={`/app/${org.slug}/members`}
-            className="rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--brand-ink)]"
-          >
-            Manage Team
-          </Link>
-        </div>
-      ) : (
-        <p className="mt-6 rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 py-3 text-sm text-[var(--brand-muted)]">
-          Signed in with organizer permissions. Events and shift management will
-          be enabled in Stage 3.
-        </p>
-      )}
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link
+          href={`/app/${org.slug}/events`}
+          className="rounded-lg bg-[var(--brand-primary)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+        >
+          Manage Events &amp; Shifts
+        </Link>
+        {membership.role === "admin" ? (
+          <>
+            <Link
+              href={`/app/${org.slug}/settings`}
+              className="rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--brand-ink)]"
+            >
+              Organization Settings
+            </Link>
+            <Link
+              href={`/app/${org.slug}/members`}
+              className="rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--brand-ink)]"
+            >
+              Manage Team
+            </Link>
+          </>
+        ) : null}
+      </div>
     </section>
   );
 }
