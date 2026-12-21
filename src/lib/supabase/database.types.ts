@@ -486,9 +486,27 @@ isOneToOne: false
               "cancelled_rsvp_count": number,"cancelled_shift_count": number,"event_id": string,"queued_outbox_count": number
             }[]
                            },
+"cancel_rsvp":
+{ Args: { "p_manage_token_hash": string,"p_min_key_ver": number,"p_shift_id": string }; Returns: {
+              "cancelled_rsvp_id": string,"outbox_id": string,"outcome": string
+            }[]
+                           },
 "cancel_shift":
 { Args: { "p_org_id": string,"p_shift_id": string }; Returns: {
               "cancelled_rsvp_count": number,"queued_outbox_count": number,"sequence": number,"shift_id": string
+            }[]
+                           },
+"change_rsvp_shifts":
+{ Args: { "p_manage_token_hash": string,"p_min_key_ver": number,"p_target_shift_ids": (string)[] }; Returns: {
+              "active_shift_ids": (string)[],"outbox_id": string,"outcome": string
+            }[]
+                           },
+"check_and_increment_rate_limit":
+{ Args: { "p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: boolean
+                           },
+"create_or_update_rsvp":
+{ Args: { "p_event_id": string,"p_manage_hash": string,"p_manage_key_ver": number,"p_manage_token_id": string,"p_org_id": string,"p_person_id": string,"p_person_input": Json,"p_shift_ids": (string)[],"p_unsub_hash": string,"p_unsub_key_ver": number }; Returns: {
+              "manage_token_id": string,"outbox_id": string,"outcome": string,"person_id": string
             }[]
                            },
 "duplicate_event":
