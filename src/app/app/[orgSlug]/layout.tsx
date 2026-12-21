@@ -1,0 +1,70 @@
+import { notFound, redirect } from "next/navigation";
+import { OrgShellNav } from "@/components/org-shell-nav";
+import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
+import {
+  createSupabaseAdminClient,
+  createSupabaseServerClient,
+} from "@/lib/supabase/server";
+
+interface OrgLayoutProps {
+  children: React.ReactNode;
+  params: Promise<{ orgSlug: string }>;
+}
+
+export default async function OrgDashboardLayout({
+  children,
+  params,
+}: OrgLayoutProps) {
+  const { orgSlug } = await params;
+  const supabase = await createSupabaseServerClient();
+  const auth = await resolveAuthState(supabase);
+
+  if (!auth) {
+    redirect(`/login?next=${encodeURIComponent(`/app/${orgSlug}`)}`);
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: org } = await admin
+    .from("orgs")
+    .select("id, name, slug, brand_color, status")
+    .eq("slug", orgSlug.toLowerCase())
+    .maybeSingle();
+
+  if (!org) {
+    notFound();
+  }
+
+  const membership = auth.memberships.find((m) => m.org.id === org.id);
+  if (!membership) {
+    redirect("/app");
+  }
+
+  // Admin role requires aal2 MFA everywhere in the org dashboard.
+  if (membership.role === "admin" && auth.aal !== "aal2") {
+    redirect(mfaRedirectPath(auth, `/app/${org.slug}`));
+  }
+
+  return (
+    <div className="min-h-screen bg-[var(--brand-canvas)]">
+      <OrgShellNav
+        orgSlug={org.slug}
+        orgName={org.name}
+        brandColor={org.brand_color}
+        role={membership.role}
+        isPlatformAdmin={auth.isPlatformAdmin}
+      />
+
+      {org.status === "suspended" ? (
+        <div
+          role="alert"
+          className="border-b border-amber-300 bg-amber-50 px-6 py-3 text-center text-sm font-medium text-amber-950"
+        >
+          This organization is currently suspended and read-only. Changes to
+          settings and team memberships are disabled.
+        </div>
+      ) : null}
+
+      <main className="mx-auto max-w-5xl px-6 py-8">{children}</main>
+    </div>
+  );
+}

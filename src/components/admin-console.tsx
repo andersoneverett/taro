@@ -1,0 +1,478 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+
+export interface AdminOrgMemberSummary {
+  user_id: string;
+  email: string;
+  is_banned: boolean;
+  is_deleted: boolean;
+  verified_totp_count: number;
+}
+
+export interface AdminOrgItem {
+  id: string;
+  name: string;
+  slug: string;
+  brand_color: string;
+  timezone: string;
+  status: "active" | "suspended";
+  is_demo: boolean;
+  contact_email: string;
+  admins: AdminOrgMemberSummary[];
+}
+
+interface AdminConsoleProps {
+  initialOrgs: AdminOrgItem[];
+  operatorEmail: string;
+}
+
+export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) {
+  const router = useRouter();
+  const [orgs, setOrgs] = useState<AdminOrgItem[]>(initialOrgs);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [brandColor, setBrandColor] = useState("#5B3E8C");
+  const [timezone, setTimezone] = useState("America/New_York");
+  const [contactEmail, setContactEmail] = useState("");
+  const [firstAdminEmail, setFirstAdminEmail] = useState("");
+
+  const [deleteTarget, setDeleteTarget] = useState<AdminOrgItem | null>(null);
+  const [confirmSlug, setConfirmSlug] = useState("");
+
+  async function refreshOrgs() {
+    const res = await fetch("/api/admin/orgs", { cache: "no-store" });
+    if (res.ok) {
+      const data = (await res.json()) as { orgs: AdminOrgItem[] };
+      setOrgs(data.orgs);
+    }
+  }
+
+  async function handleCreateOrg(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setFeedback(null);
+    setBusyId("create");
+
+    try {
+      const res = await fetch("/api/admin/orgs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          slug,
+          brand_color: brandColor,
+          timezone,
+          contact_email: contactEmail,
+          first_admin_email: firstAdminEmail,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to create organization.");
+        return;
+      }
+      setName("");
+      setSlug("");
+      setContactEmail("");
+      setFirstAdminEmail("");
+      setFeedback("Organization created and first admin invited.");
+      await refreshOrgs();
+    } catch {
+      setError("Network error while creating organization.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleToggleStatus(org: AdminOrgItem) {
+    const nextStatus = org.status === "active" ? "suspended" : "active";
+    setError(null);
+    setFeedback(null);
+    setBusyId(`status:${org.id}`);
+
+    try {
+      const res = await fetch(`/api/admin/orgs/${org.id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to update organization status.");
+        return;
+      }
+      setFeedback(
+        `Organization "${org.slug}" is now ${nextStatus}.`,
+      );
+      await refreshOrgs();
+    } catch {
+      setError("Network error while updating organization status.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleResetMfa(org: AdminOrgItem, userId: string) {
+    setError(null);
+    setFeedback(null);
+    setBusyId(`mfa:${org.id}:${userId}`);
+
+    try {
+      const res = await fetch(
+        `/api/admin/orgs/${org.id}/admins/${userId}/reset-mfa`,
+        { method: "POST" },
+      );
+      const data = (await res.json()) as {
+        error?: string;
+        removedFactorCount?: number;
+      };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to reset admin MFA.");
+        return;
+      }
+      setFeedback(
+        `MFA reset completed (${data.removedFactorCount ?? 0} factor(s) removed) and recorded in audit_log.`,
+      );
+      await refreshOrgs();
+    } catch {
+      setError("Network error while resetting MFA.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDeleteOrg(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!deleteTarget) {
+      return;
+    }
+    setError(null);
+    setFeedback(null);
+    setBusyId(`delete:${deleteTarget.id}`);
+
+    try {
+      const res = await fetch(`/api/admin/orgs/${deleteTarget.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm_slug: confirmSlug }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to delete organization.");
+        return;
+      }
+      setFeedback(
+        `Organization "${deleteTarget.slug}" deleted and recorded in audit_log.`,
+      );
+      setDeleteTarget(null);
+      setConfirmSlug("");
+      await refreshOrgs();
+    } catch {
+      setError("Network error while deleting organization.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.replace("/login");
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-8">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--brand-border)] pb-5">
+        <div>
+          <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
+            Platform Operator Console
+          </p>
+          <h1 className="mt-1 text-3xl font-bold text-[var(--brand-ink)]">
+            Organizations
+          </h1>
+          <p className="mt-1 text-sm text-[var(--brand-muted)]">
+            Signed in as {operatorEmail} (TOTP AAL2 verified)
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="rounded-lg border border-[var(--brand-border)] bg-white px-4 py-2 text-sm font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+        >
+          Sign out
+        </button>
+      </header>
+
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      {feedback ? (
+        <p
+          role="status"
+          className="rounded-lg border border-[var(--brand-accent)]/30 bg-[var(--brand-surface)] px-4 py-3 text-sm text-[var(--brand-ink)]"
+        >
+          {feedback}
+        </p>
+      ) : null}
+
+      <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
+        <h2 className="text-xl font-semibold text-[var(--brand-ink)]">
+          Create Organization
+        </h2>
+        <form
+          onSubmit={handleCreateOrg}
+          className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2"
+        >
+          <div>
+            <label className="block text-sm font-medium text-[var(--brand-ink)]">
+              Name
+            </label>
+            <input
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Maple Valley Neighbors"
+              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-[var(--brand-ink)]">
+              Slug
+            </label>
+            <input
+              required
+              value={slug}
+              onChange={(e) => setSlug(e.target.value.toLowerCase())}
+              placeholder="maple-valley"
+              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 font-mono text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-[var(--brand-ink)]">
+              Brand Color (hex)
+            </label>
+            <input
+              required
+              value={brandColor}
+              onChange={(e) => setBrandColor(e.target.value)}
+              placeholder="#5B3E8C"
+              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 font-mono text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-[var(--brand-ink)]">
+              IANA Timezone
+            </label>
+            <input
+              required
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+              placeholder="America/New_York"
+              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-[var(--brand-ink)]">
+              Contact Email
+            </label>
+            <input
+              type="email"
+              required
+              value={contactEmail}
+              onChange={(e) => setContactEmail(e.target.value)}
+              placeholder="contact@campaign.org"
+              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-[var(--brand-ink)]">
+              First Admin Email
+            </label>
+            <input
+              type="email"
+              required
+              value={firstAdminEmail}
+              onChange={(e) => setFirstAdminEmail(e.target.value)}
+              placeholder="lead@campaign.org"
+              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <button
+              type="submit"
+              disabled={busyId === "create"}
+              className="rounded-lg bg-[var(--brand-primary)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-60"
+            >
+              {busyId === "create"
+                ? "Creating..."
+                : "Create Org & Invite Admin"}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold text-[var(--brand-ink)]">
+          All Organizations ({orgs.length})
+        </h2>
+        {orgs.map((org) => (
+          <article
+            key={org.id}
+            className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className="inline-block h-3.5 w-3.5 rounded-full border border-black/10"
+                    style={{ backgroundColor: org.brand_color }}
+                    aria-hidden="true"
+                  />
+                  <h3 className="text-lg font-semibold text-[var(--brand-ink)]">
+                    {org.name}
+                  </h3>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      org.status === "active"
+                        ? "bg-emerald-50 text-emerald-800"
+                        : "bg-amber-100 text-amber-900"
+                    }`}
+                  >
+                    {org.status}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-[var(--brand-muted)]">
+                  Slug: <code className="font-mono">{org.slug}</code> ·{" "}
+                  {org.timezone} · Contact: {org.contact_email || "—"}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busyId === `status:${org.id}`}
+                  onClick={() => handleToggleStatus(org)}
+                  className="rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-border)]/50 disabled:opacity-60"
+                >
+                  {org.status === "active" ? "Suspend" : "Reactivate"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteTarget(org);
+                    setConfirmSlug("");
+                  }}
+                  className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-800 hover:bg-red-100"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4 border-t border-[var(--brand-border)]/70 pt-4">
+              <p className="text-xs font-semibold tracking-wider text-[var(--brand-muted)] uppercase">
+                Org Admins
+              </p>
+              {org.admins.length === 0 ? (
+                <p className="mt-2 text-sm text-[var(--brand-muted)]">
+                  No admins assigned.
+                </p>
+              ) : (
+                <ul className="mt-2 divide-y divide-[var(--brand-border)]/50">
+                  {org.admins.map((adm) => (
+                    <li
+                      key={adm.user_id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm"
+                    >
+                      <div>
+                        <span className="font-medium text-[var(--brand-ink)]">
+                          {adm.email}
+                        </span>
+                        <span className="ml-2 text-xs text-[var(--brand-muted)]">
+                          TOTP factors: {adm.verified_totp_count}
+                          {adm.is_banned ? " · banned" : ""}
+                          {adm.is_deleted ? " · deleted" : ""}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busyId === `mfa:${org.id}:${adm.user_id}`}
+                        onClick={() => handleResetMfa(org, adm.user_id)}
+                        className="rounded border border-[var(--brand-border)] bg-white px-2.5 py-1 text-xs font-medium text-[var(--brand-primary)] hover:bg-[var(--brand-surface)] disabled:opacity-60"
+                      >
+                        Reset MFA
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </article>
+        ))}
+      </section>
+
+      {deleteTarget ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        >
+          <form
+            onSubmit={handleDeleteOrg}
+            className="w-full max-w-md rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-xl"
+          >
+            <h3 className="text-lg font-bold text-red-900">
+              Delete &ldquo;{deleteTarget.name}&rdquo;?
+            </h3>
+            <p className="mt-2 text-sm text-[var(--brand-muted)]">
+              This permanently deletes the organization and its data. Audit log
+              entries are preserved with <code>org_id = NULL</code>. Type{" "}
+              <code className="font-mono font-semibold text-[var(--brand-ink)]">
+                {deleteTarget.slug}
+              </code>{" "}
+              to confirm.
+            </p>
+            <input
+              required
+              autoFocus
+              value={confirmSlug}
+              onChange={(e) => setConfirmSlug(e.target.value)}
+              placeholder={deleteTarget.slug}
+              className="mt-4 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 font-mono text-sm"
+            />
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-lg border border-[var(--brand-border)] px-4 py-2 text-sm font-medium text-[var(--brand-ink)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  confirmSlug !== deleteTarget.slug ||
+                  busyId === `delete:${deleteTarget.id}`
+                }
+                className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50"
+              >
+                Permanently Delete
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+    </div>
+  );
+}

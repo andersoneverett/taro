@@ -1,0 +1,228 @@
+import type { EmailOtpType } from "@supabase/supabase-js";
+import { NextResponse, type NextRequest } from "next/server";
+import { postLoginDestination, resolveAuthState } from "@/lib/auth/guards";
+import { getServerEnv } from "@/lib/env";
+import { createSupabaseRouteClient } from "@/lib/supabase/server";
+import { sanitizeNextPath } from "@/lib/validation/org";
+
+const ALLOWED_OTP_TYPES = new Set<EmailOtpType>([
+  "invite",
+  "magiclink",
+  "email",
+  "signup",
+  "recovery",
+  "email_change",
+]);
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function securityHeaders(extra?: Record<string, string>): HeadersInit {
+  return {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    ...extra,
+  };
+}
+
+function renderHtmlPage(bodyContent: string): string {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Confirm Sign In — AllPolitics</title>
+  </head>
+  <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F7F5FA;color:#1B1426;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:24px;">
+    <main style="width:100%;max-width:440px;background:#FFFFFF;border:1px solid #D8CCE8;border-radius:16px;padding:32px;box-shadow:0 1px 2px rgba(27,20,38,0.06);">
+      ${bodyContent}
+    </main>
+  </body>
+</html>`;
+}
+
+function isAllowedOrigin(request: NextRequest): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) {
+    // Non-browser form POSTs or curl/tests may omit Origin.
+    return true;
+  }
+  const allowedOrigins = new Set<string>([request.nextUrl.origin]);
+  try {
+    allowedOrigins.add(new URL(getServerEnv().APP_BASE_URL).origin);
+  } catch {
+    // Ignore invalid APP_BASE_URL if env not loaded in unit tests.
+  }
+  return allowedOrigins.has(origin);
+}
+
+/**
+ * Scanner-safe GET handler: NEVER consumes token_hash.
+ * Renders a confirmation page with a POST form button immune to SafeLinks/Mimecast prefetching.
+ */
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const tokenHash = request.nextUrl.searchParams.get("token_hash")?.trim() ?? "";
+  const typeRaw = request.nextUrl.searchParams.get("type")?.trim() ?? "";
+  const nextRaw = request.nextUrl.searchParams.get("next");
+  const safeNext = sanitizeNextPath(nextRaw, "");
+
+  if (!tokenHash || !ALLOWED_OTP_TYPES.has(typeRaw as EmailOtpType)) {
+    const html = renderHtmlPage(`
+      <h1 style="margin:0 0 12px;font-size:22px;color:#1B1426;">Invalid Sign-In Link</h1>
+      <p style="margin:0 0 20px;line-height:1.5;color:#544A66;">
+        This sign-in or invitation link is missing required parameters or is malformed.
+      </p>
+      <a href="/login" style="display:inline-block;background:#5B3E8C;color:#FFFFFF;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;">
+        Return to Sign In
+      </a>
+    `);
+    return new NextResponse(html, {
+      status: 400,
+      headers: securityHeaders({ "Content-Type": "text/html; charset=utf-8" }),
+    });
+  }
+
+  const heading =
+    typeRaw === "invite" ? "Accept Your Invitation" : "Confirm Sign In";
+  const description =
+    typeRaw === "invite"
+      ? "Click the button below to accept your AllPolitics invitation and continue to your account."
+      : "Click the button below to finish signing in to AllPolitics.";
+
+  const nextInput = safeNext
+    ? `<input type="hidden" name="next" value="${escapeHtml(safeNext)}" />`
+    : "";
+
+  const html = renderHtmlPage(`
+    <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2E6F5E;">AllPolitics</p>
+    <h1 style="margin:0 0 12px;font-size:24px;color:#1B1426;">${escapeHtml(heading)}</h1>
+    <p style="margin:0 0 24px;line-height:1.5;color:#544A66;">${escapeHtml(description)}</p>
+    <form method="POST" action="/auth/confirm">
+      <input type="hidden" name="token_hash" value="${escapeHtml(tokenHash)}" />
+      <input type="hidden" name="type" value="${escapeHtml(typeRaw)}" />
+      ${nextInput}
+      <button
+        type="submit"
+        style="width:100%;background:#5B3E8C;color:#FFFFFF;border:none;border-radius:8px;padding:14px 20px;font-size:16px;font-weight:600;cursor:pointer;"
+      >
+        Continue to Sign In
+      </button>
+    </form>
+  `);
+
+  return new NextResponse(html, {
+    status: 200,
+    headers: securityHeaders({ "Content-Type": "text/html; charset=utf-8" }),
+  });
+}
+
+/**
+ * POST handler: consumes token_hash server-side via verifyOtp and issues session cookies.
+ */
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const wantsJson =
+    request.headers.get("accept")?.includes("application/json") ?? false;
+
+  if (!isAllowedOrigin(request)) {
+    return NextResponse.json(
+      { error: "Invalid request origin" },
+      { status: 403, headers: securityHeaders() },
+    );
+  }
+
+  let tokenHash = "";
+  let typeRaw = "";
+  let nextRaw: string | null = null;
+
+  const contentType = request.headers.get("content-type") ?? "";
+  try {
+    if (contentType.includes("application/json")) {
+      const body = (await request.json()) as {
+        token_hash?: unknown;
+        type?: unknown;
+        next?: unknown;
+      };
+      tokenHash = typeof body.token_hash === "string" ? body.token_hash.trim() : "";
+      typeRaw = typeof body.type === "string" ? body.type.trim() : "";
+      nextRaw = typeof body.next === "string" ? body.next : null;
+    } else {
+      const formData = await request.formData();
+      const rawHash = formData.get("token_hash");
+      const rawType = formData.get("type");
+      const rawNext = formData.get("next");
+      tokenHash = typeof rawHash === "string" ? rawHash.trim() : "";
+      typeRaw = typeof rawType === "string" ? rawType.trim() : "";
+      nextRaw = typeof rawNext === "string" ? rawNext : null;
+    }
+  } catch {
+    return NextResponse.json(
+      { error: "Malformed request body" },
+      { status: 400, headers: securityHeaders() },
+    );
+  }
+
+  if (!tokenHash || !ALLOWED_OTP_TYPES.has(typeRaw as EmailOtpType)) {
+    if (wantsJson) {
+      return NextResponse.json(
+        { error: "Invalid or missing token_hash/type" },
+        { status: 400, headers: securityHeaders() },
+      );
+    }
+    return NextResponse.redirect(
+      new URL("/login?error=invalid_or_expired_link", request.url),
+      { status: 303, headers: securityHeaders() },
+    );
+  }
+
+  const { supabase, applyCookies } = createSupabaseRouteClient(request);
+
+  const { error: verifyError } = await supabase.auth.verifyOtp({
+    token_hash: tokenHash,
+    type: typeRaw as EmailOtpType,
+  });
+
+  if (verifyError) {
+    if (wantsJson) {
+      return applyCookies(
+        NextResponse.json(
+          { error: "Invalid or expired sign-in link" },
+          { status: 400, headers: securityHeaders() },
+        ),
+      );
+    }
+    return applyCookies(
+      NextResponse.redirect(
+        new URL("/login?error=invalid_or_expired_link", request.url),
+        { status: 303, headers: securityHeaders() },
+      ),
+    );
+  }
+
+  const authState = await resolveAuthState(supabase);
+  const destination = authState
+    ? postLoginDestination(authState, nextRaw)
+    : "/login";
+
+  if (wantsJson) {
+    return applyCookies(
+      NextResponse.json(
+        { ok: true, redirectTo: destination },
+        { status: 200, headers: securityHeaders() },
+      ),
+    );
+  }
+
+  return applyCookies(
+    NextResponse.redirect(new URL(destination, request.url), {
+      status: 303,
+      headers: securityHeaders(),
+    }),
+  );
+}

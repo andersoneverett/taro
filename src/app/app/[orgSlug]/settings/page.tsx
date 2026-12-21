@@ -1,0 +1,71 @@
+import { notFound, redirect } from "next/navigation";
+import { OrgSettingsForm } from "@/components/org-settings-form";
+import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
+import {
+  createSupabaseAdminClient,
+  createSupabaseServerClient,
+} from "@/lib/supabase/server";
+
+interface OrgSettingsPageProps {
+  params: Promise<{ orgSlug: string }>;
+}
+
+export default async function OrgSettingsPage({
+  params,
+}: OrgSettingsPageProps) {
+  const { orgSlug } = await params;
+  const supabase = await createSupabaseServerClient();
+  const auth = await resolveAuthState(supabase);
+  if (!auth) {
+    redirect("/login");
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: org } = await admin
+    .from("orgs")
+    .select(
+      "id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, org_private_settings(contact_email)",
+    )
+    .eq("slug", orgSlug.toLowerCase())
+    .maybeSingle();
+
+  if (!org) {
+    notFound();
+  }
+
+  const membership = auth.memberships.find((m) => m.org.id === org.id);
+  if (!membership || membership.role !== "admin") {
+    redirect(`/app/${org.slug}`);
+  }
+  if (auth.aal !== "aal2") {
+    redirect(mfaRedirectPath(auth, `/app/${org.slug}/settings`));
+  }
+
+  const settings = Array.isArray(org.org_private_settings)
+    ? org.org_private_settings[0]
+    : org.org_private_settings;
+
+  return (
+    <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-8 shadow-sm">
+      <h1 className="text-2xl font-bold text-[var(--brand-ink)]">
+        Organization Settings
+      </h1>
+      <p className="mt-1 text-sm text-[var(--brand-muted)]">
+        Update branding, timezone, and private contact email for{" "}
+        <strong>{org.name}</strong>.
+      </p>
+      <OrgSettingsForm
+        orgSlug={org.slug}
+        isSuspended={org.status !== "active"}
+        initial={{
+          name: org.name,
+          brand_color: org.brand_color,
+          timezone: org.timezone,
+          contact_email: settings?.contact_email ?? "",
+          logo_url: org.logo_url,
+          external_donate_url: org.external_donate_url,
+        }}
+      />
+    </section>
+  );
+}

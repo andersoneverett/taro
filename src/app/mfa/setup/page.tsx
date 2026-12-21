@@ -1,0 +1,46 @@
+import { redirect } from "next/navigation";
+import { MfaSetupForm } from "@/components/mfa-forms";
+import { postLoginDestination, resolveAuthState } from "@/lib/auth/guards";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+interface MfaSetupPageProps {
+  searchParams: Promise<{ next?: string }>;
+}
+
+export default async function MfaSetupPage({ searchParams }: MfaSetupPageProps) {
+  const params = await searchParams;
+  const supabase = await createSupabaseServerClient();
+  const auth = await resolveAuthState(supabase);
+
+  if (!auth) {
+    redirect("/login");
+  }
+  if (auth.aal === "aal2") {
+    redirect(postLoginDestination(auth, params.next));
+  }
+  if (auth.hasVerifiedTotp) {
+    const target = params.next
+      ? `/mfa/verify?next=${encodeURIComponent(params.next)}`
+      : "/mfa/verify";
+    redirect(target);
+  }
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
+      <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-8 shadow-sm">
+        <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
+          Security Setup
+        </p>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--brand-ink)]">
+          Set up two-factor authentication
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-[var(--brand-muted)]">
+          Administrator and platform operator accounts require TOTP two-factor
+          authentication. Scan the QR code with your authenticator app and enter
+          the 6-digit code.
+        </p>
+        <MfaSetupForm next={params.next} />
+      </section>
+    </main>
+  );
+}

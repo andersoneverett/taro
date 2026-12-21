@@ -481,7 +481,19 @@ isOneToOne: false
                 }
           }
           Functions: {
-            [_ in never]: never
+            "find_auth_user_id_by_email":
+{ Args: { "p_email": string }; Returns: string
+                           },
+"list_org_admin_accessibility":
+{ Args: { "p_org_id": string }; Returns: {
+              "email": string,"is_banned": boolean,"is_deleted": boolean,"user_id": string,"verified_totp_count": number
+            }[]
+                           },
+"list_org_members":
+{ Args: { "p_org_id": string }; Returns: {
+              "created_at": string,"email": string,"membership_id": string,"role": string,"user_id": string
+            }[]
+                           }
           }
           Enums: {
             [_ in never]: never
