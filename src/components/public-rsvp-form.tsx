@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Script from "next/script";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { formatShiftTimeRange, getContrastInk } from "@/lib/ui/format";
 
 interface ShiftOption {
   id: string;
@@ -62,6 +63,7 @@ export function PublicRsvpForm({
 
   const turnstileRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
+  const buttonInk = getContrastInk(brandColor);
 
   function renderTurnstile() {
     if (!turnstileRef.current || !window.turnstile || widgetIdRef.current) {
@@ -136,53 +138,88 @@ export function PublicRsvpForm({
   }
 
   if (confirmation) {
+    const confirmedShifts = shifts.filter((s) =>
+      selectedShiftIds.includes(s.id),
+    );
     return (
-      <section className="rounded-2xl border border-[var(--brand-accent)]/30 bg-white p-6 shadow-sm">
-        <p className="text-xs font-bold tracking-wider text-[var(--brand-accent)] uppercase">
-          RSVP Confirmed
-        </p>
-        <h2 className="mt-1 text-2xl font-bold text-[var(--brand-ink)]">
-          You&apos;re signed up!
-        </h2>
-        <p className="mt-2 text-sm text-[var(--brand-muted)]">
-          A confirmation email with calendar invites is queued. You can also
-          manage or cancel your shifts anytime using your private link below.
-        </p>
-
-        {confirmation.addressText ? (
-          <div className="mt-4 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
-            <p className="text-xs font-semibold text-[var(--brand-muted)] uppercase">
-              Event Address
-            </p>
-            <p className="mt-1 text-sm font-medium text-[var(--brand-ink)]">
-              {confirmation.addressText}
-            </p>
-          </div>
-        ) : null}
-
-        {confirmation.joinUrl ? (
-          <div className="mt-3 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
-            <p className="text-xs font-semibold text-[var(--brand-muted)] uppercase">
-              Virtual Join Link
-            </p>
-            <a
-              href={confirmation.joinUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-1 inline-block break-all text-sm font-medium text-[var(--brand-primary)] underline"
-            >
-              {confirmation.joinUrl}
-            </a>
-          </div>
-        ) : null}
-
-        <Link
-          href={confirmation.managePath}
-          className="mt-5 inline-block rounded-lg px-5 py-2.5 text-sm font-semibold text-white"
-          style={{ backgroundColor: brandColor }}
+      <section className="overflow-hidden rounded-2xl border border-[var(--brand-accent)]/40 bg-white shadow-md">
+        <div
+          className="flex items-center gap-3 bg-[var(--brand-accent)] px-6 py-4 text-white"
         >
-          Manage My RSVP
-        </Link>
+          <span
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/20 text-sm font-bold"
+            aria-hidden="true"
+          >
+            ✓
+          </span>
+          <div>
+            <p className="text-xs font-bold tracking-wider text-white/90 uppercase">
+              RSVP Confirmed
+            </p>
+            <h2 className="text-lg font-bold">You&apos;re signed up!</h2>
+          </div>
+        </div>
+
+        <div className="space-y-4 p-6">
+          <p className="text-sm leading-relaxed text-[var(--brand-muted)]">
+            A confirmation email with calendar invites is on its way. Save your
+            private manage link below to change or cancel your shifts anytime.
+          </p>
+
+          {confirmedShifts.length > 0 ? (
+            <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
+              <p className="text-xs font-bold tracking-wider text-[var(--brand-muted)] uppercase">
+                Your Shift{confirmedShifts.length === 1 ? "" : "s"}
+              </p>
+              <ul className="mt-2 space-y-1.5 text-sm font-medium text-[var(--brand-ink)]">
+                {confirmedShifts.map((shift) => (
+                  <li key={shift.id}>
+                    {formatShiftTimeRange(
+                      shift.starts_at,
+                      shift.ends_at,
+                      orgTimezone,
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {confirmation.addressText ? (
+            <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] p-4">
+              <p className="text-xs font-bold tracking-wider text-[var(--brand-primary)] uppercase">
+                Event Address
+              </p>
+              <p className="mt-1 text-sm font-semibold text-[var(--brand-ink)]">
+                {confirmation.addressText}
+              </p>
+            </div>
+          ) : null}
+
+          {confirmation.joinUrl ? (
+            <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] p-4">
+              <p className="text-xs font-bold tracking-wider text-[var(--brand-primary)] uppercase">
+                Virtual Join Link
+              </p>
+              <a
+                href={confirmation.joinUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1 inline-block break-all text-sm font-semibold text-[var(--brand-primary)] underline"
+              >
+                {confirmation.joinUrl}
+              </a>
+            </div>
+          ) : null}
+
+          <Link
+            href={confirmation.managePath}
+            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl px-5 text-sm font-semibold shadow-sm transition-opacity hover:opacity-92"
+            style={{ backgroundColor: brandColor, color: buttonInk }}
+          >
+            Manage My RSVP →
+          </Link>
+        </div>
       </section>
     );
   }
@@ -192,7 +229,7 @@ export function PublicRsvpForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-5 rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm"
+      className="overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-md"
     >
       {/* Turnstile script loads ONLY on the public RSVP page (never on /m/ or /unsubscribe/) */}
       <Script
@@ -201,142 +238,199 @@ export function PublicRsvpForm({
         onLoad={renderTurnstile}
       />
 
-      <h2 className="text-xl font-bold text-[var(--brand-ink)]">
-        Select your shift(s)
-      </h2>
-
-      <div className="space-y-2.5">
-        {shifts.map((shift) => {
-          const ended = Date.parse(shift.ends_at) <= nowMs;
-          const cancelled = shift.status !== "active";
-          const isFull =
-            shift.capacity !== null && shift.taken_spots >= shift.capacity;
-          const disabled = ended || cancelled || isFull;
-          const remaining =
-            shift.capacity !== null
-              ? Math.max(0, shift.capacity - shift.taken_spots)
-              : null;
-
-          return (
-            <label
-              key={shift.id}
-              className={`flex items-start gap-3 rounded-xl border p-4 transition-colors ${
-                disabled
-                  ? "cursor-not-allowed border-gray-200 bg-gray-50 opacity-75"
-                  : selectedShiftIds.includes(shift.id)
-                    ? "cursor-pointer border-[var(--brand-primary)] bg-[var(--brand-surface)]"
-                    : "cursor-pointer border-[var(--brand-border)] bg-white hover:bg-[var(--brand-canvas)]"
-              }`}
-            >
-              <input
-                type="checkbox"
-                disabled={disabled}
-                checked={selectedShiftIds.includes(shift.id)}
-                onChange={() => toggleShift(shift.id)}
-                className="mt-1 h-4 w-4"
-              />
-              <div className="flex-1">
-                <p className="text-sm font-semibold text-[var(--brand-ink)]">
-                  {new Date(shift.starts_at).toLocaleString("en-US", {
-                    timeZone: orgTimezone,
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}{" "}
-                  –{" "}
-                  {new Date(shift.ends_at).toLocaleTimeString("en-US", {
-                    timeZone: orgTimezone,
-                    timeStyle: "short",
-                  })}
-                </p>
-                <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
-                  {cancelled
-                    ? "Cancelled"
-                    : ended
-                      ? "Ended"
-                      : isFull
-                        ? "Shift full"
-                        : remaining !== null
-                          ? `${remaining} spot(s) left (${shift.taken_spots}/${shift.capacity} taken)`
-                          : `${shift.taken_spots} signed up`}
-                </p>
-              </div>
-            </label>
-          );
-        })}
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label className="block text-sm font-medium text-[var(--brand-ink)]">
-            First name
-          </label>
-          <input
-            required
-            autoComplete="given-name"
-            value={firstName}
-            onChange={(e) => setFirstName(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2.5 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-[var(--brand-ink)]">
-            Last name
-          </label>
-          <input
-            required
-            autoComplete="family-name"
-            value={lastName}
-            onChange={(e) => setLastName(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2.5 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-[var(--brand-ink)]">
-            Email
-          </label>
-          <input
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2.5 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-[var(--brand-ink)]">
-            Phone (optional, e.g. +12025550123)
-          </label>
-          <input
-            type="tel"
-            autoComplete="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+12025550123"
-            className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2.5 text-sm"
-          />
-        </div>
-      </div>
-
-      <div ref={turnstileRef} />
-
-      {error ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-        >
-          {error}
+      <div className="border-b border-[var(--brand-border)] bg-[var(--brand-surface)] px-6 py-4">
+        <h2 className="text-lg font-bold text-[var(--brand-ink)]">
+          Sign up to volunteer
+        </h2>
+        <p className="text-xs text-[var(--brand-muted)]">
+          No account needed — pick one or more shifts below.
         </p>
-      ) : null}
+      </div>
 
-      <button
-        type="submit"
-        disabled={submitting}
-        className="w-full rounded-lg px-5 py-3 text-base font-semibold text-white transition-opacity disabled:opacity-60"
-        style={{ backgroundColor: brandColor }}
-      >
-        {submitting ? "Submitting RSVP..." : "Confirm RSVP"}
-      </button>
+      <div className="space-y-5 p-6">
+        <div>
+          <p className="mb-2.5 text-xs font-bold tracking-wider text-[var(--brand-muted)] uppercase">
+            Select your shift(s)
+          </p>
+          <div className="space-y-2.5">
+            {shifts.map((shift) => {
+              const ended = Date.parse(shift.ends_at) <= nowMs;
+              const cancelled = shift.status !== "active";
+              const isFull =
+                shift.capacity !== null && shift.taken_spots >= shift.capacity;
+              const disabled = ended || cancelled || isFull;
+              const checked = selectedShiftIds.includes(shift.id);
+              const remaining =
+                shift.capacity !== null
+                  ? Math.max(0, shift.capacity - shift.taken_spots)
+                  : null;
+
+              return (
+                <label
+                  key={shift.id}
+                  className={`flex items-start gap-3 rounded-xl border p-4 transition-all ${
+                    disabled
+                      ? "cursor-not-allowed border-neutral-200 bg-neutral-50 opacity-70"
+                      : checked
+                        ? "cursor-pointer border-[var(--brand-primary)] bg-[var(--brand-surface)] shadow-sm"
+                        : "cursor-pointer border-[var(--brand-border)] bg-white hover:border-[var(--brand-primary)]/50 hover:bg-[var(--brand-canvas)]"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    disabled={disabled}
+                    checked={checked}
+                    onChange={() => toggleShift(shift.id)}
+                    className="sr-only"
+                  />
+                  <span
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs font-bold transition-colors ${
+                      checked
+                        ? "border-transparent text-white"
+                        : disabled
+                          ? "border-neutral-300 bg-neutral-200 text-transparent"
+                          : "border-[var(--brand-border)] bg-white text-transparent"
+                    }`}
+                    style={
+                      checked
+                        ? { backgroundColor: brandColor, color: buttonInk }
+                        : undefined
+                    }
+                    aria-hidden="true"
+                  >
+                    ✓
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-[var(--brand-ink)]">
+                      {formatShiftTimeRange(
+                        shift.starts_at,
+                        shift.ends_at,
+                        orgTimezone,
+                      )}
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      {cancelled ? (
+                        <span className="inline-flex rounded-full bg-neutral-200 px-2 py-0.5 text-[11px] font-semibold text-neutral-700">
+                          Cancelled
+                        </span>
+                      ) : ended ? (
+                        <span className="inline-flex rounded-full bg-neutral-200 px-2 py-0.5 text-[11px] font-semibold text-neutral-700">
+                          Ended
+                        </span>
+                      ) : isFull ? (
+                        <span className="inline-flex rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-800">
+                          Shift full
+                        </span>
+                      ) : remaining !== null ? (
+                        <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
+                          {remaining} spot{remaining === 1 ? "" : "s"} left
+                        </span>
+                      ) : (
+                        <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
+                          {shift.taken_spots} signed up
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="rsvp-first-name"
+              className="block text-xs font-semibold text-[var(--brand-ink)]"
+            >
+              First name
+            </label>
+            <input
+              id="rsvp-first-name"
+              required
+              autoComplete="given-name"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-sm text-[var(--brand-ink)] focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="rsvp-last-name"
+              className="block text-xs font-semibold text-[var(--brand-ink)]"
+            >
+              Last name
+            </label>
+            <input
+              id="rsvp-last-name"
+              required
+              autoComplete="family-name"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-sm text-[var(--brand-ink)] focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="rsvp-email"
+              className="block text-xs font-semibold text-[var(--brand-ink)]"
+            >
+              Email address
+            </label>
+            <input
+              id="rsvp-email"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-sm text-[var(--brand-ink)] focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="rsvp-phone"
+              className="block text-xs font-semibold text-[var(--brand-ink)]"
+            >
+              Phone <span className="font-normal text-[var(--brand-muted)]">(optional, e.g. +12025550123)</span>
+            </label>
+            <input
+              id="rsvp-phone"
+              type="tel"
+              autoComplete="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+12025550123"
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-sm text-[var(--brand-ink)] focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div ref={turnstileRef} />
+
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+          >
+            {error}
+          </p>
+        ) : null}
+
+        <button
+          type="submit"
+          disabled={submitting}
+          className="min-h-[48px] w-full rounded-xl px-5 text-base font-semibold shadow-sm transition-opacity hover:opacity-92 disabled:opacity-60"
+          style={{ backgroundColor: brandColor, color: buttonInk }}
+        >
+          {submitting
+            ? "Submitting RSVP..."
+            : selectedShiftIds.length > 0
+              ? `Confirm RSVP (${selectedShiftIds.length} shift${selectedShiftIds.length === 1 ? "" : "s"})`
+              : "Confirm RSVP"}
+        </button>
+      </div>
     </form>
   );
 }

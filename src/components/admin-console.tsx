@@ -188,25 +188,31 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--brand-border)] pb-5">
-        <div>
-          <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
-            Platform Operator Console
-          </p>
-          <h1 className="mt-1 text-3xl font-bold text-[var(--brand-ink)]">
-            Organizations
-          </h1>
-          <p className="mt-1 text-sm text-[var(--brand-muted)]">
-            Signed in as {operatorEmail} (TOTP AAL2 verified)
-          </p>
+      <header className="overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
+        <div className="h-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />
+        <div className="flex flex-wrap items-center justify-between gap-4 p-6">
+          <div>
+            <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
+              Platform Operator Console
+            </p>
+            <h1 className="mt-1 text-3xl font-bold tracking-tight text-[var(--brand-ink)]">
+              Organizations
+            </h1>
+            <p className="mt-1 text-sm text-[var(--brand-muted)]">
+              Signed in as <span className="font-medium text-[var(--brand-ink)]">{operatorEmail}</span>{" "}
+              <span className="ml-1 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
+                TOTP AAL2 verified
+              </span>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="min-h-[40px] rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 text-sm font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+          >
+            Sign out
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="rounded-lg border border-[var(--brand-border)] bg-white px-4 py-2 text-sm font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
-        >
-          Sign out
-        </button>
       </header>
 
       {error ? (
@@ -260,16 +266,27 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-[var(--brand-ink)]">
+            <label className="block text-xs font-semibold text-[var(--brand-ink)]">
               Brand Color (hex)
             </label>
-            <input
-              required
-              value={brandColor}
-              onChange={(e) => setBrandColor(e.target.value)}
-              placeholder="#5B3E8C"
-              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 font-mono text-sm"
-            />
+            <div className="mt-1 flex items-center gap-2">
+              <span
+                className="h-[38px] w-[38px] shrink-0 rounded-lg border border-[var(--brand-border)]"
+                style={{
+                  backgroundColor: /^#[0-9A-Fa-f]{6}$/.test(brandColor.trim())
+                    ? brandColor
+                    : "#5B3E8C",
+                }}
+                aria-hidden="true"
+              />
+              <input
+                required
+                value={brandColor}
+                onChange={(e) => setBrandColor(e.target.value)}
+                placeholder="#5B3E8C"
+                className="w-full rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 py-2 font-mono text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none"
+              />
+            </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-[var(--brand-ink)]">
@@ -327,6 +344,11 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
         <h2 className="text-xl font-semibold text-[var(--brand-ink)]">
           All Organizations ({orgs.length})
         </h2>
+        {orgs.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[var(--brand-border)] bg-white p-10 text-center text-sm text-[var(--brand-muted)]">
+            No organizations provisioned yet. Create your first organization above.
+          </div>
+        ) : null}
         {orgs.map((org) => (
           <article
             key={org.id}

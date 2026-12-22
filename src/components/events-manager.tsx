@@ -477,33 +477,52 @@ export function EventsManager({
           All Events ({events.length})
         </h2>
         {events.length === 0 ? (
-          <p className="rounded-xl border border-[var(--brand-border)] bg-white p-6 text-sm text-[var(--brand-muted)]">
-            No events created yet.
-          </p>
+          <div className="rounded-2xl border border-dashed border-[var(--brand-border)] bg-white p-10 text-center">
+            <p className="text-base font-bold text-[var(--brand-ink)]">
+              No events created yet
+            </p>
+            <p className="mt-1 text-sm text-[var(--brand-muted)]">
+              Use the form above to publish your first volunteer event.
+            </p>
+          </div>
         ) : (
           events.map((ev) => (
             <article
               key={ev.id}
-              className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--brand-border)] bg-white p-5 shadow-sm"
+              className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm transition-shadow hover:shadow-md"
             >
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
                     href={`/app/${orgSlug}/events/${ev.id}`}
-                    className="text-lg font-semibold text-[var(--brand-primary)] hover:underline"
+                    className="text-lg font-bold tracking-tight text-[var(--brand-primary)] hover:underline"
                   >
                     {ev.title}
                   </Link>
-                  <span className="rounded-full bg-[var(--brand-surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--brand-ink)]">
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${
+                      ev.status === "published"
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                        : ev.status === "cancelled"
+                          ? "border-red-200 bg-red-50 text-red-800"
+                          : "border-[var(--brand-border)] bg-[var(--brand-surface)] text-[var(--brand-ink)]"
+                    }`}
+                  >
                     {ev.status}
                   </span>
-                  <span className="rounded-full border border-[var(--brand-border)] px-2 py-0.5 text-xs text-[var(--brand-muted)]">
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-xs font-medium capitalize ${
+                      ev.visibility === "unlisted"
+                        ? "border-amber-200 bg-amber-50 text-amber-950"
+                        : "border-[var(--brand-border)] bg-[var(--brand-canvas)] text-[var(--brand-muted)]"
+                    }`}
+                  >
                     {ev.visibility}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-[var(--brand-muted)]">
-                  {ev.event_type} · {ev.location_type} ·{" "}
-                  {ev.shifts.length} shift(s)
+                <p className="mt-1.5 text-xs text-[var(--brand-muted)]">
+                  {ev.event_type} · {ev.location_type.replace("_", " ")} ·{" "}
+                  {ev.shifts.length} shift{ev.shifts.length === 1 ? "" : "s"}
                   {ev.location_type !== "virtual" && !ev.address_public
                     ? " · private address"
                     : ""}
@@ -512,13 +531,13 @@ export function EventsManager({
               <div className="flex flex-wrap gap-2">
                 <Link
                   href={`/app/${orgSlug}/events/${ev.id}?tab=checkin`}
-                  className="rounded-lg bg-[var(--brand-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+                  className="inline-flex min-h-[38px] items-center rounded-lg bg-[var(--brand-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
                 >
                   Check-In
                 </Link>
                 <Link
                   href={`/app/${orgSlug}/events/${ev.id}`}
-                  className="rounded-lg border border-[var(--brand-border)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                  className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-3.5 text-xs font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
                 >
                   Edit
                 </Link>
@@ -526,7 +545,7 @@ export function EventsManager({
                   type="button"
                   disabled={isSuspended || busyId === `dup:${ev.id}`}
                   onClick={() => handleDuplicate(ev.id, 7)}
-                  className="rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3 py-1.5 text-xs font-medium text-[var(--brand-ink)] disabled:opacity-50"
+                  className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-border)]/40 disabled:opacity-50"
                 >
                   Duplicate +7d
                 </button>
@@ -535,7 +554,7 @@ export function EventsManager({
                     type="button"
                     disabled={isSuspended || busyId === `cancel:${ev.id}`}
                     onClick={() => handleCancel(ev.id)}
-                    className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-800 disabled:opacity-50"
+                    className="inline-flex min-h-[38px] items-center rounded-lg border border-red-200 bg-red-50 px-3.5 text-xs font-semibold text-red-800 hover:bg-red-100 disabled:opacity-50"
                   >
                     Cancel
                   </button>

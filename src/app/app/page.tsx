@@ -21,65 +21,83 @@ export default async function AppIndexPage() {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-3xl px-6 py-12">
-      <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-8 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
-              AllPolitics
-            </p>
-            <h1 className="mt-1 text-2xl font-bold text-[var(--brand-ink)]">
-              Select a campaign workspace
-            </h1>
-          </div>
-          {auth.isPlatformAdmin ? (
-            <Link
-              href="/admin"
-              className="rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 py-2 text-sm font-medium text-[var(--brand-primary)]"
-            >
-              Operator Console
-            </Link>
-          ) : null}
-        </div>
-
-        {auth.memberships.length === 0 ? (
-          <p className="mt-6 text-sm text-[var(--brand-muted)]">
-            Your account is not assigned to any organization yet. Ask an
-            administrator to invite you.
-          </p>
-        ) : (
-          <ul className="mt-6 space-y-3">
-            {auth.memberships.map((m) => (
-              <li key={m.membershipId}>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-[var(--brand-canvas)] px-6 py-12">
+      <div className="w-full max-w-2xl">
+        <section className="overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
+          <div className="h-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />
+          <div className="p-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
+                  AllPolitics
+                </p>
+                <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--brand-ink)]">
+                  Select a campaign workspace
+                </h1>
+              </div>
+              {auth.isPlatformAdmin ? (
                 <Link
-                  href={`/app/${m.org.slug}`}
-                  className="flex items-center justify-between rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 py-3.5 transition-colors hover:bg-[var(--brand-surface)]"
+                  href="/admin"
+                  className="inline-flex min-h-[40px] items-center rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 text-sm font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-border)]/40"
                 >
-                  <div className="flex items-center gap-3">
-                    <span
-                      className="inline-block h-3.5 w-3.5 rounded-full"
-                      style={{ backgroundColor: m.org.brand_color }}
-                      aria-hidden="true"
-                    />
-                    <div>
-                      <p className="font-semibold text-[var(--brand-ink)]">
-                        {m.org.name}
-                      </p>
-                      <p className="text-xs text-[var(--brand-muted)]">
-                        /{m.org.slug} · {m.role}
-                        {m.org.status === "suspended" ? " · suspended" : ""}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-sm font-medium text-[var(--brand-primary)]">
-                    Open →
-                  </span>
+                  Operator Console
                 </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+              ) : null}
+            </div>
+
+            {auth.memberships.length === 0 ? (
+              <div className="mt-6 rounded-xl border border-dashed border-[var(--brand-border)] bg-[var(--brand-canvas)] p-8 text-center">
+                <p className="text-sm font-medium text-[var(--brand-ink)]">
+                  No workspaces assigned yet
+                </p>
+                <p className="mt-1 text-sm text-[var(--brand-muted)]">
+                  Ask an organization administrator to invite your email.
+                </p>
+              </div>
+            ) : (
+              <ul className="mt-6 space-y-3">
+                {auth.memberships.map((m) => (
+                  <li key={m.membershipId}>
+                    <Link
+                      href={`/app/${m.org.slug}`}
+                      className="flex items-center justify-between gap-4 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 py-4 transition-colors hover:border-[var(--brand-primary)]/50 hover:bg-[var(--brand-surface)]"
+                    >
+                      <div className="flex min-w-0 items-center gap-3.5">
+                        <span
+                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white shadow-sm"
+                          style={{ backgroundColor: m.org.brand_color }}
+                          aria-hidden="true"
+                        >
+                          {m.org.name.slice(0, 1).toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-[var(--brand-ink)]">
+                            {m.org.name}
+                          </p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--brand-muted)]">
+                            <span className="font-mono">/{m.org.slug}</span>
+                            <span className="inline-flex rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[var(--brand-primary)] uppercase border border-[var(--brand-border)]">
+                              {m.role}
+                            </span>
+                            {m.org.status === "suspended" ? (
+                              <span className="inline-flex rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-950 uppercase">
+                                suspended
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-sm font-semibold text-[var(--brand-primary)]">
+                        Open →
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

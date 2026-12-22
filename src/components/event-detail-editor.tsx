@@ -316,20 +316,31 @@ export function EventDetailEditor({
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm sm:p-6">
         <div>
           <Link
             href={`/app/${orgSlug}/events`}
-            className="text-xs font-medium text-[var(--brand-primary)] hover:underline"
+            className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
           >
             ← Back to Events
           </Link>
-          <h1 className="mt-1 text-2xl font-bold text-[var(--brand-ink)]">
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-[var(--brand-ink)]">
             {eventData.title}
           </h1>
-          <p className="text-sm text-[var(--brand-muted)]">
-            Status: <strong>{eventData.status}</strong> · Timezone: {orgTimezone}
-          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--brand-muted)]">
+            <span
+              className={`inline-flex rounded-full border px-2.5 py-0.5 font-semibold capitalize ${
+                eventData.status === "published"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                  : eventData.status === "cancelled"
+                    ? "border-red-200 bg-red-50 text-red-800"
+                    : "border-[var(--brand-border)] bg-[var(--brand-surface)] text-[var(--brand-ink)]"
+              }`}
+            >
+              {eventData.status}
+            </span>
+            <span>Timezone: {orgTimezone}</span>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

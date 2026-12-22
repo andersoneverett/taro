@@ -27,8 +27,9 @@ export function OrgShellNav({
     router.refresh();
   }
 
+  const overviewHref = `/app/${orgSlug}`;
   const links = [
-    { href: `/app/${orgSlug}`, label: "Overview" },
+    { href: overviewHref, label: "Overview" },
     { href: `/app/${orgSlug}/events`, label: "Events" },
     ...(role === "admin"
       ? [
@@ -40,37 +41,48 @@ export function OrgShellNav({
   ];
 
   return (
-    <header className="border-b border-[var(--brand-border)] bg-white">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+    <header className="sticky top-0 z-20 border-b border-[var(--brand-border)] bg-white/95 backdrop-blur">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
         <div className="flex items-center gap-3">
           <span
-            className="inline-block h-4 w-4 rounded-full border border-black/10"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-black/10 text-xs font-bold text-white shadow-sm"
             style={{ backgroundColor: brandColor }}
             aria-hidden="true"
-          />
-          <div>
+          >
+            {orgName.slice(0, 1).toUpperCase()}
+          </span>
+          <div className="min-w-0">
             <Link
-              href={`/app/${orgSlug}`}
-              className="text-base font-bold text-[var(--brand-ink)]"
+              href={overviewHref}
+              className="block truncate text-base font-bold tracking-tight text-[var(--brand-ink)] hover:text-[var(--brand-primary)]"
             >
               {orgName}
             </Link>
-            <p className="text-xs text-[var(--brand-muted)]">
-              /{orgSlug} · {role}
-            </p>
+            <div className="flex items-center gap-1.5 text-xs text-[var(--brand-muted)]">
+              <span className="truncate font-mono">/{orgSlug}</span>
+              <span>·</span>
+              <span className="inline-flex rounded-full bg-[var(--brand-surface)] px-2 py-0.5 text-[10px] font-bold tracking-wide text-[var(--brand-primary)] uppercase">
+                {role}
+              </span>
+            </div>
           </div>
         </div>
 
-        <nav className="flex flex-wrap items-center gap-2">
+        <nav
+          className="flex flex-wrap items-center gap-1.5"
+          aria-label="Workspace navigation"
+        >
           {links.map((link) => {
-            const active = pathname === link.href;
+            const active =
+              pathname === link.href ||
+              (link.href !== overviewHref && pathname.startsWith(`${link.href}/`));
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+                className={`inline-flex min-h-[38px] items-center rounded-lg px-3 text-sm font-medium transition-colors ${
                   active
-                    ? "bg-[var(--brand-primary)] text-white"
+                    ? "bg-[var(--brand-primary)] font-semibold text-white shadow-sm"
                     : "text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
                 }`}
               >
@@ -78,10 +90,14 @@ export function OrgShellNav({
               </Link>
             );
           })}
+          <span
+            className="mx-1 hidden h-5 w-px bg-[var(--brand-border)] sm:inline-block"
+            aria-hidden="true"
+          />
           {isPlatformAdmin ? (
             <Link
               href="/admin"
-              className="rounded-lg border border-[var(--brand-border)] px-3 py-2 text-xs font-medium text-[var(--brand-primary)] hover:bg-[var(--brand-surface)]"
+              className="inline-flex min-h-[36px] items-center rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-surface)]"
             >
               /admin
             </Link>
@@ -89,7 +105,7 @@ export function OrgShellNav({
           <button
             type="button"
             onClick={handleLogout}
-            className="rounded-lg border border-[var(--brand-border)] px-3 py-2 text-xs font-medium text-[var(--brand-muted)] hover:bg-[var(--brand-surface)]"
+            className="inline-flex min-h-[36px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-medium text-[var(--brand-muted)] hover:bg-[var(--brand-surface)] hover:text-[var(--brand-ink)]"
           >
             Sign out
           </button>

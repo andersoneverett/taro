@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { formatShiftTimeRange, getContrastInk } from "@/lib/ui/format";
 
 interface ManageShift {
   id: string;
@@ -26,6 +27,26 @@ interface ManageRsvpClientProps {
   initialRsvps: ManageRsvp[];
 }
 
+const RSVP_BADGE: Record<string, { label: string; className: string }> = {
+  confirmed: {
+    label: "Confirmed",
+    className:
+      "border-[var(--brand-border)] bg-[var(--brand-surface)] text-[var(--brand-primary)]",
+  },
+  attended: {
+    label: "Attended",
+    className: "border-emerald-300 bg-emerald-100 text-emerald-900",
+  },
+  no_show: {
+    label: "No-Show",
+    className: "border-amber-300 bg-amber-100 text-amber-950",
+  },
+  cancelled: {
+    label: "Cancelled",
+    className: "border-neutral-300 bg-neutral-100 text-neutral-700",
+  },
+};
+
 export function ManageRsvpClient({
   token,
   orgTimezone,
@@ -38,9 +59,19 @@ export function ManageRsvpClient({
   const [selectedShiftIds, setSelectedShiftIds] = useState<string[]>(
     initialRsvps.map((r) => r.shift_id),
   );
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const buttonInk = getContrastInk(brandColor);
+
+  const hasUnsavedChanges = useMemo(() => {
+    const initialSet = new Set(rsvps.map((r) => r.shift_id));
+    if (initialSet.size !== selectedShiftIds.length) {
+      return true;
+    }
+    return selectedShiftIds.some((id) => !initialSet.has(id));
+  }, [rsvps, selectedShiftIds]);
 
   async function refresh() {
     const res = await fetch(`/api/manage/${encodeURIComponent(token)}`, {
@@ -68,7 +99,8 @@ export function ManageRsvpClient({
         setError(data.error ?? "Unable to cancel shift.");
         return;
       }
-      setFeedback("Shift cancelled.");
+      setConfirmCancelId(null);
+      setFeedback("Shift cancelled. A confirmation email is on its way.");
       await refresh();
     } catch {
       setError("Network error while cancelling shift.");
@@ -106,12 +138,18 @@ export function ManageRsvpClient({
   return (
     <div className="space-y-5">
       {error ? (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <p
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+        >
           {error}
         </p>
       ) : null}
       {feedback ? (
-        <p role="status" className="rounded-lg border border-[var(--brand-accent)]/30 bg-[var(--brand-surface)] px-4 py-3 text-sm text-[var(--brand-ink)]">
+        <p
+          role="status"
+          className="rounded-xl border border-[var(--brand-accent)]/35 bg-emerald-50 px-4 py-3 text-sm text-emerald-950"
+        >
           {feedback}
         </p>
       ) : null}
@@ -128,13 +166,28 @@ export function ManageRsvpClient({
             shift.taken_spots >= shift.capacity;
           const disabled =
             eventStatus !== "published" || isLockedStatus || isCancelled || isFull;
+          const badge = rsvp ? RSVP_BADGE[rsvp.status] : null;
+          const remaining =
+            shift.capacity !== null
+              ? Math.max(0, shift.capacity - shift.taken_spots)
+              : null;
 
           return (
             <li
               key={shift.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--brand-border)] bg-white p-4"
+              className={`flex flex-col gap-3 rounded-xl border p-4 transition-colors sm:flex-row sm:items-center sm:justify-between ${
+                disabled && !rsvp
+                  ? "border-neutral-200 bg-neutral-50 opacity-75"
+                  : isChecked
+                    ? "border-[var(--brand-primary)] bg-[var(--brand-surface)]"
+                    : "border-[var(--brand-border)] bg-white"
+              }`}
             >
-              <label className="flex flex-1 items-start gap-3">
+              <label
+                className={`flex flex-1 items-start gap-3 ${
+                  disabled ? "cursor-not-allowed" : "cursor-pointer"
+                }`}
+              >
                 <input
                   type="checkbox"
                   disabled={disabled}
@@ -146,37 +199,89 @@ export function ManageRsvpClient({
                         : [...prev, shift.id],
                     )
                   }
-                  className="mt-1 h-4 w-4"
+                  className="sr-only"
                 />
-                <div>
+                <span
+                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs font-bold ${
+                    isChecked
+                      ? "border-transparent"
+                      : "border-[var(--brand-border)] bg-white text-transparent"
+                  }`}
+                  style={
+                    isChecked
+                      ? { backgroundColor: brandColor, color: buttonInk }
+                      : undefined
+                  }
+                  aria-hidden="true"
+                >
+                  ✓
+                </span>
+                <div className="min-w-0">
                   <p className="text-sm font-semibold text-[var(--brand-ink)]">
-                    {new Date(shift.starts_at).toLocaleString("en-US", {
-                      timeZone: orgTimezone,
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}{" "}
-                    –{" "}
-                    {new Date(shift.ends_at).toLocaleTimeString("en-US", {
-                      timeZone: orgTimezone,
-                      timeStyle: "short",
-                    })}
+                    {formatShiftTimeRange(
+                      shift.starts_at,
+                      shift.ends_at,
+                      orgTimezone,
+                    )}
                   </p>
-                  <p className="text-xs text-[var(--brand-muted)]">
-                    {rsvp ? `Status: ${rsvp.status}` : isFull ? "Shift full" : "Available"}
-                    {isCancelled ? " · Shift cancelled" : ""}
-                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    {badge ? (
+                      <span
+                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badge.className}`}
+                      >
+                        {badge.label}
+                      </span>
+                    ) : isFull ? (
+                      <span className="inline-flex rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-800">
+                        Shift full
+                      </span>
+                    ) : (
+                      <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
+                        {remaining !== null
+                          ? `${remaining} spot${remaining === 1 ? "" : "s"} left`
+                          : "Available"}
+                      </span>
+                    )}
+                    {isCancelled ? (
+                      <span className="inline-flex rounded-full bg-neutral-200 px-2.5 py-0.5 text-xs font-semibold text-neutral-700">
+                        Shift cancelled
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
               </label>
 
               {rsvp?.status === "confirmed" ? (
-                <button
-                  type="button"
-                  disabled={busy === `cancel:${shift.id}`}
-                  onClick={() => handleCancelShift(shift.id)}
-                  className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-800 disabled:opacity-50"
-                >
-                  Cancel Shift
-                </button>
+                confirmCancelId === shift.id ? (
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busy === `cancel:${shift.id}`}
+                      onClick={() => handleCancelShift(shift.id)}
+                      className="min-h-[40px] rounded-lg bg-red-700 px-3.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50"
+                    >
+                      {busy === `cancel:${shift.id}`
+                        ? "Cancelling..."
+                        : "Confirm Cancel"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmCancelId(null)}
+                      className="min-h-[40px] rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-medium text-[var(--brand-ink)]"
+                    >
+                      Keep
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy === `cancel:${shift.id}`}
+                    onClick={() => setConfirmCancelId(shift.id)}
+                    className="min-h-[40px] shrink-0 rounded-lg border border-red-200 bg-red-50 px-3.5 text-xs font-semibold text-red-800 hover:bg-red-100 disabled:opacity-50"
+                  >
+                    Cancel Shift
+                  </button>
+                )
               ) : null}
             </li>
           );
@@ -184,15 +289,22 @@ export function ManageRsvpClient({
       </ul>
 
       {eventStatus === "published" ? (
-        <button
-          type="button"
-          disabled={busy === "save" || selectedShiftIds.length === 0}
-          onClick={handleSaveChanges}
-          className="rounded-lg px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
-          style={{ backgroundColor: brandColor }}
-        >
-          {busy === "save" ? "Saving..." : "Update My Shifts"}
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
+          <p className="text-xs text-[var(--brand-muted)]">
+            {hasUnsavedChanges
+              ? "You have unsaved shift selection changes."
+              : `${selectedShiftIds.length} shift${selectedShiftIds.length === 1 ? "" : "s"} selected.`}
+          </p>
+          <button
+            type="button"
+            disabled={busy === "save" || selectedShiftIds.length === 0}
+            onClick={handleSaveChanges}
+            className="min-h-[44px] rounded-xl px-5 text-sm font-semibold shadow-sm transition-opacity hover:opacity-92 disabled:opacity-50"
+            style={{ backgroundColor: brandColor, color: buttonInk }}
+          >
+            {busy === "save" ? "Saving..." : "Update My Shifts"}
+          </button>
+        </div>
       ) : null}
     </div>
   );
