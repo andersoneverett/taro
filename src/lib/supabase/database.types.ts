@@ -51,14 +51,14 @@ isOneToOne: false
                   ]
                 },"email_outbox": {
                   Row: {
-                    "attempt_count": number,"claim_expires_at": string | null,"created_at": string,"event_id": string,"id": string,"kind": string,"last_error": string | null,"org_id": string,"payload": NonNullable<Json>,"person_id": string,"provider_message_id": string | null,"sent_at": string | null,"status": string
+                    "attempt_count": number,"claim_expires_at": string | null,"created_at": string,"event_id": string,"id": string,"kind": string,"last_error": string | null,"org_id": string,"payload": NonNullable<Json>,"payload_frozen_at": string | null,"person_id": string,"provider_message_id": string | null,"rendered_payload": Json | null,"sent_at": string | null,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempt_count"?: number,"claim_expires_at"?: string | null,"created_at"?: string,"event_id": string,"id"?: string,"kind": string,"last_error"?: string | null,"org_id": string,"payload": NonNullable<Json>,"person_id": string,"provider_message_id"?: string | null,"sent_at"?: string | null,"status"?: string
+                    "attempt_count"?: number,"claim_expires_at"?: string | null,"created_at"?: string,"event_id": string,"id"?: string,"kind": string,"last_error"?: string | null,"org_id": string,"payload": NonNullable<Json>,"payload_frozen_at"?: string | null,"person_id": string,"provider_message_id"?: string | null,"rendered_payload"?: Json | null,"sent_at"?: string | null,"status"?: string
                   }
                   Update: {
-                    "attempt_count"?: number,"claim_expires_at"?: string | null,"created_at"?: string,"event_id"?: string,"id"?: string,"kind"?: string,"last_error"?: string | null,"org_id"?: string,"payload"?: NonNullable<Json>,"person_id"?: string,"provider_message_id"?: string | null,"sent_at"?: string | null,"status"?: string
+                    "attempt_count"?: number,"claim_expires_at"?: string | null,"created_at"?: string,"event_id"?: string,"id"?: string,"kind"?: string,"last_error"?: string | null,"org_id"?: string,"payload"?: NonNullable<Json>,"payload_frozen_at"?: string | null,"person_id"?: string,"provider_message_id"?: string | null,"rendered_payload"?: Json | null,"sent_at"?: string | null,"status"?: string
                   }
                   Relationships: [
                     {
@@ -241,6 +241,44 @@ isOneToOne: false
       referencedColumns: ["id","event_id","org_id"]
     }
                   ]
+                },"followup_sends": {
+                  Row: {
+                    "attempt_count": number,"channel": string,"claim_expires_at": string,"claimed_at": string,"event_id": string,"id": string,"kind": string,"last_error": string | null,"org_id": string,"payload_frozen_at": string | null,"person_id": string,"provider_message_id": string | null,"rendered_payload": Json | null,"rsvp_id": string,"sent_at": string | null,"shift_local_date": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_count"?: number,"channel"?: string,"claim_expires_at": string,"claimed_at"?: string,"event_id": string,"id"?: string,"kind": string,"last_error"?: string | null,"org_id": string,"payload_frozen_at"?: string | null,"person_id": string,"provider_message_id"?: string | null,"rendered_payload"?: Json | null,"rsvp_id": string,"sent_at"?: string | null,"shift_local_date": string,"status"?: string
+                  }
+                  Update: {
+                    "attempt_count"?: number,"channel"?: string,"claim_expires_at"?: string,"claimed_at"?: string,"event_id"?: string,"id"?: string,"kind"?: string,"last_error"?: string | null,"org_id"?: string,"payload_frozen_at"?: string | null,"person_id"?: string,"provider_message_id"?: string | null,"rendered_payload"?: Json | null,"rsvp_id"?: string,"sent_at"?: string | null,"shift_local_date"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "followup_sends_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "followup_sends_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "public_events"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "followup_sends_person_id_org_id_fkey"
+      columns: ["person_id","org_id"]
+isOneToOne: false
+      referencedRelation: "people"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "followup_sends_rsvp_id_org_id_fkey"
+      columns: ["rsvp_id","org_id"]
+isOneToOne: false
+      referencedRelation: "rsvps"
+      referencedColumns: ["id","org_id"]
+    }
+                  ]
                 },"memberships": {
                   Row: {
                     "created_at": string,"id": string,"org_id": string,"role": string,"user_id": string
@@ -299,16 +337,42 @@ isOneToOne: false
       referencedColumns: ["id","org_id"]
     }
                   ]
-                },"org_private_settings": {
+                },"org_email_templates": {
                   Row: {
-                    "contact_email": string,"org_id": string,"updated_at": string
+                    "body_template": string,"created_at": string,"id": string,"org_id": string,"subject_template": string,"template_key": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "contact_email": string,"org_id": string,"updated_at"?: string
+                    "body_template": string,"created_at"?: string,"id"?: string,"org_id": string,"subject_template": string,"template_key": string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "contact_email"?: string,"org_id"?: string,"updated_at"?: string
+                    "body_template"?: string,"created_at"?: string,"id"?: string,"org_id"?: string,"subject_template"?: string,"template_key"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "org_email_templates_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "org_email_templates_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"org_private_settings": {
+                  Row: {
+                    "contact_email": string,"digest_unsubscribe_key_version": number,"org_id": string,"post_shift_followups_enabled": boolean,"updated_at": string,"weekly_digest_enabled": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contact_email": string,"digest_unsubscribe_key_version"?: number,"org_id": string,"post_shift_followups_enabled"?: boolean,"updated_at"?: string,"weekly_digest_enabled"?: boolean
+                  }
+                  Update: {
+                    "contact_email"?: string,"digest_unsubscribe_key_version"?: number,"org_id"?: string,"post_shift_followups_enabled"?: boolean,"updated_at"?: string,"weekly_digest_enabled"?: boolean
                   }
                   Relationships: [
                     {
@@ -395,14 +459,14 @@ isOneToOne: false
                   ]
                 },"reminder_sends": {
                   Row: {
-                    "attempt_count": number,"channel": string,"claim_expires_at": string,"claimed_at": string,"id": string,"kind": string,"last_error": string | null,"org_id": string,"provider_message_id": string | null,"rsvp_id": string,"sent_at": string | null,"shift_starts_at": string,"status": string
+                    "attempt_count": number,"batch_key": string | null,"batch_position": number | null,"channel": string,"claim_expires_at": string,"claimed_at": string,"id": string,"kind": string,"last_error": string | null,"org_id": string,"payload_frozen_at": string | null,"provider_message_id": string | null,"rendered_payload": Json | null,"rsvp_id": string,"sent_at": string | null,"shift_starts_at": string,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempt_count"?: number,"channel": string,"claim_expires_at": string,"claimed_at"?: string,"id"?: string,"kind": string,"last_error"?: string | null,"org_id": string,"provider_message_id"?: string | null,"rsvp_id": string,"sent_at"?: string | null,"shift_starts_at": string,"status"?: string
+                    "attempt_count"?: number,"batch_key"?: string | null,"batch_position"?: number | null,"channel": string,"claim_expires_at": string,"claimed_at"?: string,"id"?: string,"kind": string,"last_error"?: string | null,"org_id": string,"payload_frozen_at"?: string | null,"provider_message_id"?: string | null,"rendered_payload"?: Json | null,"rsvp_id": string,"sent_at"?: string | null,"shift_starts_at": string,"status"?: string
                   }
                   Update: {
-                    "attempt_count"?: number,"channel"?: string,"claim_expires_at"?: string,"claimed_at"?: string,"id"?: string,"kind"?: string,"last_error"?: string | null,"org_id"?: string,"provider_message_id"?: string | null,"rsvp_id"?: string,"sent_at"?: string | null,"shift_starts_at"?: string,"status"?: string
+                    "attempt_count"?: number,"batch_key"?: string | null,"batch_position"?: number | null,"channel"?: string,"claim_expires_at"?: string,"claimed_at"?: string,"id"?: string,"kind"?: string,"last_error"?: string | null,"org_id"?: string,"payload_frozen_at"?: string | null,"provider_message_id"?: string | null,"rendered_payload"?: Json | null,"rsvp_id"?: string,"sent_at"?: string | null,"shift_starts_at"?: string,"status"?: string
                   }
                   Relationships: [
                     {
@@ -469,6 +533,32 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "public_events"
       referencedColumns: ["id","org_id"]
+    }
+                  ]
+                },"weekly_digest_sends": {
+                  Row: {
+                    "attempt_count": number,"claim_expires_at": string,"claimed_at": string,"id": string,"iso_week": string,"last_error": string | null,"org_id": string,"payload_frozen_at": string | null,"provider_message_id": string | null,"rendered_payload": Json | null,"sent_at": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_count"?: number,"claim_expires_at": string,"claimed_at"?: string,"id"?: string,"iso_week": string,"last_error"?: string | null,"org_id": string,"payload_frozen_at"?: string | null,"provider_message_id"?: string | null,"rendered_payload"?: Json | null,"sent_at"?: string | null,"status"?: string
+                  }
+                  Update: {
+                    "attempt_count"?: number,"claim_expires_at"?: string,"claimed_at"?: string,"id"?: string,"iso_week"?: string,"last_error"?: string | null,"org_id"?: string,"payload_frozen_at"?: string | null,"provider_message_id"?: string | null,"rendered_payload"?: Json | null,"sent_at"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "weekly_digest_sends_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "weekly_digest_sends_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
     }
                   ]
                 },"win_plan_settings": {
@@ -580,9 +670,19 @@ isOneToOne: false
 "check_and_increment_rate_limit":
 { Args: { "p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: boolean
                            },
+"claim_due_followups":
+{ Args: { "p_batch_size"?: number }; Returns: {
+              "attempt_count": number,"claim_expires_at": string,"event_id": string,"id": string,"kind": string,"org_id": string,"payload_frozen_at": string,"person_id": string,"rendered_payload": Json,"rsvp_id": string,"shift_local_date": string
+            }[]
+                           },
 "claim_due_reminders":
 { Args: { "p_batch_size"?: number }; Returns: {
               "attempt_count": number,"channel": string,"claim_expires_at": string,"id": string,"kind": string,"org_id": string,"rsvp_id": string,"shift_starts_at": string
+            }[]
+                           },
+"claim_due_weekly_digests":
+{ Args: { "p_batch_size"?: number }; Returns: {
+              "attempt_count": number,"claim_expires_at": string,"id": string,"iso_week": string,"org_id": string,"payload_frozen_at": string,"rendered_payload": Json
             }[]
                            },
 "claim_outbox_batch":
@@ -606,11 +706,17 @@ isOneToOne: false
 "delete_field_log_entry":
 { Args: { "p_actor_user_id": string,"p_id": string,"p_org_id": string }; Returns: Json
                            },
+"disable_org_weekly_digest_by_unsubscribe":
+{ Args: { "p_org_id": string }; Returns: Json
+                           },
 "duplicate_event":
 { Args: { "p_actor_id": string,"p_event_id": string,"p_new_shifts": Json,"p_org_id": string }; Returns: string
                            },
 "find_auth_user_id_by_email":
 { Args: { "p_email": string }; Returns: string
+                           },
+"get_weekly_digest_stats":
+{ Args: { "p_org_id": string }; Returns: Json
                            },
 "get_win_plan_aggregates":
 { Args: { "p_actor_user_id": string,"p_org_id": string }; Returns: Json
@@ -625,6 +731,9 @@ isOneToOne: false
               "created_at": string,"email": string,"membership_id": string,"role": string,"user_id": string
             }[]
                            },
+"prune_expired_email_payloads":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "prune_expired_rate_limits":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -632,6 +741,9 @@ isOneToOne: false
 { Args: { "p_event_id": string,"p_org_id": string,"p_person_id": string,"p_person_input": Json,"p_shift_id": string,"p_unsub_hash": string,"p_unsub_key_ver": number }; Returns: {
               "person_id": string,"rsvp_id": string,"status": string,"was_existing_rsvp": boolean
             }[]
+                           },
+"reset_org_email_template":
+{ Args: { "p_actor_user_id": string,"p_org_id": string,"p_template_key": string }; Returns: Json
                            },
 "update_field_log_entry":
 { Args: { "p_activity_date": string,"p_activity_type": string,"p_actor_user_id": string,"p_attempts": number,"p_contacts": number,"p_event_id": string,"p_id": string,"p_notes": string,"p_org_id": string,"p_shift_id": string,"p_support_ids": number,"p_volunteers_attended": number }; Returns: {
@@ -657,11 +769,43 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"update_org_email_settings":
+{ Args: { "p_actor_user_id": string,"p_org_id": string,"p_post_shift_followups_enabled": boolean,"p_weekly_digest_enabled": boolean }; Returns: {
+              "contact_email": string,
+"digest_unsubscribe_key_version": number,
+"org_id": string,
+"post_shift_followups_enabled": boolean,
+"updated_at": string,
+"weekly_digest_enabled": boolean
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "org_private_settings"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "update_shift_times":
 { Args: { "p_ends_at": string,"p_org_id": string,"p_shift_id": string,"p_starts_at": string }; Returns: {
               "queued_outbox_count": number,"sequence": number,"shift_id": string
             }[]
                            },
+"upsert_org_email_template":
+{ Args: { "p_actor_user_id": string,"p_body_template": string,"p_org_id": string,"p_subject_template": string,"p_template_key": string }; Returns: {
+              "body_template": string,
+"created_at": string,
+"id": string,
+"org_id": string,
+"subject_template": string,
+"template_key": string,
+"updated_at": string,
+"updated_by": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "org_email_templates"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "upsert_win_plan_settings":
 { Args: { "p_actor_user_id": string,"p_baseline_support_pct": number,"p_campaign_start_date": string,"p_election_date": string,"p_expected_turnout_pct": number,"p_org_id": string,"p_registered_voters": number,"p_support_id_buffer": number,"p_target_contact_rate": number,"p_target_contacts_per_shift": number,"p_target_support_id_rate": number,"p_win_threshold_pct": number }; Returns: {
               "baseline_support_pct": number,
