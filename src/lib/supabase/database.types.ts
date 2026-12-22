@@ -504,6 +504,21 @@ isOneToOne: false
 "check_and_increment_rate_limit":
 { Args: { "p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: boolean
                            },
+"claim_due_reminders":
+{ Args: { "p_batch_size"?: number }; Returns: {
+              "attempt_count": number,"channel": string,"claim_expires_at": string,"id": string,"kind": string,"org_id": string,"rsvp_id": string,"shift_starts_at": string
+            }[]
+                           },
+"claim_outbox_batch":
+{ Args: { "p_batch_size"?: number }; Returns: {
+              "attempt_count": number,"claim_expires_at": string,"created_at": string,"event_id": string,"id": string,"kind": string,"org_id": string,"payload": Json,"person_id": string
+            }[]
+                           },
+"claim_outbox_row":
+{ Args: { "p_outbox_id": string }; Returns: {
+              "attempt_count": number,"claim_expires_at": string,"created_at": string,"event_id": string,"id": string,"kind": string,"org_id": string,"payload": Json,"person_id": string
+            }[]
+                           },
 "create_or_update_rsvp":
 { Args: { "p_event_id": string,"p_manage_hash": string,"p_manage_key_ver": number,"p_manage_token_id": string,"p_org_id": string,"p_person_id": string,"p_person_input": Json,"p_shift_ids": (string)[],"p_unsub_hash": string,"p_unsub_key_ver": number }; Returns: {
               "manage_token_id": string,"outbox_id": string,"outcome": string,"person_id": string
@@ -524,6 +539,9 @@ isOneToOne: false
 { Args: { "p_org_id": string }; Returns: {
               "created_at": string,"email": string,"membership_id": string,"role": string,"user_id": string
             }[]
+                           },
+"prune_expired_rate_limits":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "update_shift_times":
 { Args: { "p_ends_at": string,"p_org_id": string,"p_shift_id": string,"p_starts_at": string }; Returns: {

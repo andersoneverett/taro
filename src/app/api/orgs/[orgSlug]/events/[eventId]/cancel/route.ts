@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireOrgRole, writeAuditLog } from "@/lib/auth/guards";
+import { drainOutboxBatch } from "@/lib/email/outbox";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 
 interface RouteContext {
@@ -57,6 +58,15 @@ export async function POST(
       queued_outbox_count: result.queued_outbox_count,
     },
   });
+
+  if (result.queued_outbox_count > 0) {
+    try {
+      // Cap immediate drain so bulk cancellations never stall the organizer's request.
+      await drainOutboxBatch(Math.min(result.queued_outbox_count, 10));
+    } catch {
+      // Best-effort immediate drain; cron drains remaining rows.
+    }
+  }
 
   return guard.applyCookies(NextResponse.json({ result }, { status: 200 }));
 }

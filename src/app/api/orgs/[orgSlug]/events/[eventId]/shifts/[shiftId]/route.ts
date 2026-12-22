@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireOrgRole, writeAuditLog } from "@/lib/auth/guards";
+import { drainOutboxBatch } from "@/lib/email/outbox";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { patchShiftSchema } from "@/lib/validation/event";
 
@@ -165,6 +166,15 @@ export async function PATCH(
       queued_outbox_count: queuedOutboxCount,
     },
   });
+
+  if (queuedOutboxCount > 0) {
+    try {
+      // Cap immediate drain so bulk shift edits never stall the organizer's request.
+      await drainOutboxBatch(Math.min(queuedOutboxCount, 10));
+    } catch {
+      // Best-effort immediate drain; cron drains remaining rows.
+    }
+  }
 
   return guard.applyCookies(
     NextResponse.json(

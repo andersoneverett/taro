@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { drainSingleOutboxRow } from "@/lib/email/outbox";
 import { getServerEnv } from "@/lib/env";
 import {
   FIFTEEN_MINUTES_SECONDS,
@@ -158,13 +159,23 @@ export async function POST(
     );
   }
 
-  const outcome = rpcRows?.[0]?.outcome;
+  const row = rpcRows?.[0];
+  const outcome = row?.outcome;
   if (outcome === "shift_full") {
-    // Identical response for both new and existing emails (strict anti-enumeration).
+    // Identical response & timing for both new and existing emails (strict anti-enumeration).
+    // Do NOT drain confirm_resend synchronously here; the 15-min cron drains it.
     return NextResponse.json(
       { error: "Shift full", code: "shift_full" },
       { status: 409, headers: { "Cache-Control": "no-store" } },
     );
+  }
+
+  if (row?.outbox_id) {
+    try {
+      await drainSingleOutboxRow(row.outbox_id);
+    } catch {
+      // Best-effort immediate drain; cron retries any undelivered row.
+    }
   }
 
   const priv = Array.isArray(event.event_private_details)

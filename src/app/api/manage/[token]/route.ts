@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { drainSingleOutboxRow } from "@/lib/email/outbox";
 import { getServerEnv } from "@/lib/env";
 import { resolveManageTokenContext } from "@/lib/manage-token";
 import {
@@ -124,6 +125,14 @@ export async function PATCH(
     );
   }
 
+  if (row?.outbox_id) {
+    try {
+      await drainSingleOutboxRow(row.outbox_id);
+    } catch {
+      // Best-effort immediate drain; cron retries any undelivered row.
+    }
+  }
+
   return NextResponse.json(
     { ok: true, active_shift_ids: row?.active_shift_ids ?? [] },
     { status: 200, headers: TOKEN_HEADERS },
@@ -174,8 +183,17 @@ export async function DELETE(
     );
   }
 
+  const row = rows?.[0];
+  if (row?.outbox_id) {
+    try {
+      await drainSingleOutboxRow(row.outbox_id);
+    } catch {
+      // Best-effort immediate drain; cron retries any undelivered row.
+    }
+  }
+
   return NextResponse.json(
-    { ok: true, cancelled_rsvp_id: rows?.[0]?.cancelled_rsvp_id ?? null },
+    { ok: true, cancelled_rsvp_id: row?.cancelled_rsvp_id ?? null },
     { status: 200, headers: TOKEN_HEADERS },
   );
 }
