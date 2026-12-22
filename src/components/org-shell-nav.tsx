@@ -41,7 +41,7 @@ export function OrgShellNav({
           { href: `/app/${orgSlug}/settings`, label: "Settings" },
           { href: `/app/${orgSlug}/members`, label: "Team" },
         ]
-      : []),
+      : [{ href: `/app/${orgSlug}/settings/emails`, label: "Emails" }]),
   ];
 
   const roleLabel =

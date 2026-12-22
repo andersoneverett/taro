@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { OrgSettingsForm } from "@/components/org-settings-form";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
@@ -46,26 +47,47 @@ export default async function OrgSettingsPage({
     : org.org_private_settings;
 
   return (
-    <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-8 shadow-sm">
-      <h1 className="text-2xl font-bold text-[var(--brand-ink)]">
-        Organization Settings
-      </h1>
-      <p className="mt-1 text-sm text-[var(--brand-muted)]">
-        Update branding, timezone, and private contact email for{" "}
-        <strong>{org.name}</strong>.
-      </p>
-      <OrgSettingsForm
-        orgSlug={org.slug}
-        isSuspended={org.status !== "active"}
-        initial={{
-          name: org.name,
-          brand_color: org.brand_color,
-          timezone: org.timezone,
-          contact_email: settings?.contact_email ?? "",
-          logo_url: org.logo_url,
-          external_donate_url: org.external_donate_url,
-        }}
-      />
-    </section>
+    <div className="space-y-4">
+      <nav
+        aria-label="Settings sections"
+        className="flex items-center gap-2 border-b border-[var(--brand-border)] pb-3"
+      >
+        <Link
+          href={`/app/${org.slug}/settings`}
+          aria-current="page"
+          className="inline-flex min-h-[38px] items-center rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white shadow-sm"
+        >
+          General
+        </Link>
+        <Link
+          href={`/app/${org.slug}/settings/emails`}
+          className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-4 text-sm font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+        >
+          Emails
+        </Link>
+      </nav>
+
+      <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-8 shadow-sm">
+        <h1 className="text-2xl font-bold text-[var(--brand-ink)]">
+          Organization Settings
+        </h1>
+        <p className="mt-1 text-sm text-[var(--brand-muted)]">
+          Update branding, timezone, and private contact email for{" "}
+          <strong>{org.name}</strong>.
+        </p>
+        <OrgSettingsForm
+          orgSlug={org.slug}
+          isSuspended={org.status !== "active"}
+          initial={{
+            name: org.name,
+            brand_color: org.brand_color,
+            timezone: org.timezone,
+            contact_email: settings?.contact_email ?? "",
+            logo_url: org.logo_url,
+            external_donate_url: org.external_donate_url,
+          }}
+        />
+      </section>
+    </div>
   );
 }
