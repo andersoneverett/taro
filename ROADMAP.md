@@ -42,14 +42,14 @@ Every batch from C1.5 onward enforces five schema-level habits so historical dat
 
 ## Upcoming Batches (Target: 4–5 Stages Each)
 
-### Batch C1.5 — Supporter CRM Seams (Next — Drafted for Council Review)
-- **Source Attribution & Referral Links:** `source_code`, `utm_source`, `utm_medium`, `utm_campaign`, `referrer_person_id` captured on public RSVPs and manual supporter creation, with per-organizer/host referral links and directory filtering.
-- **Tags & Reusable Saved Segments:** Org-scoped `supporter_tags`, `person_tags`, and `saved_segments` (combining tags, activity types, lapsed days, source, reliability, and contactability) with live counts—directly reusable by C2 calling queues and C3 broadcasts.
-- **Structured Supporter Profile Fields:** First-class typed columns on `people` (`ward_precinct`, `preferred_language`, `skills[]`, `availability[]`, `interests[]`) with fast directory filtering.
-- **Ownership & Next Action:** `owner_person_id`, `next_action_at`, and `pipeline_stage` on `people`, exposed on the Lapsed view and Captain Candidates list.
-- **Full Contactability:** `do_not_call`, `do_not_contact`, `bad_email`, `bad_phone`, `preferred_contact_method`, plus live `email_suppressions` join (lapsed and call-list queries exclude DNC/suppressed records by default).
-- **External IDs:** Nullable `van_id`, `actblue_id`, `action_network_id`, `ngp_id` with per-org partial `UNIQUE` indexes, displayed on profile and included in `admin` CSV export.
-- **Pledge Fulfillment & Reliability Signals:** `fulfilled_on` on `donation_pledge` with pledged vs. fulfilled totals (`aal2` financial-gated), plus live RSVP-computed `attended_count`, `no_show_count`, `show_rate`, `is_repeat`, and `last_attended_on`.
+### Batch C1.5 — Supporter CRM Seams (Next — Spec Frozen v1.1)
+- **Source Attribution & Referral Links:** `source_code`, `utm_source`, `utm_medium`, `utm_campaign`, `referrer_person_id` captured on public RSVPs (new-row-only first-touch on `people`, per-RSVP on `rsvps`, self-referral & bad-input resilient) and manual supporter creation, with per-organizer/host referral links and directory filtering.
+- **Tags & Reusable Saved Segments:** Org-scoped `supporter_tags`, `person_tags`, and `saved_segments` evaluated by one canonical SQL function (`private.segment_matching_people`, strict allowlist, `tag_in_use` guard, financial segment isolation)—directly reusable by C2 calling queues and C3a broadcasts.
+- **Structured Supporter Profile Fields:** First-class typed columns on `people` (`ward_precinct`, `preferred_language`, normalized `skills[]`, `availability[]`, `interests[]`) with fast directory filtering.
+- **Ownership & Next Action:** Staff-linked `owner_person_id` (auto-cleared on membership removal), `next_action_at`, and `pipeline_stage` (`prospect`, `active`, `leader`, `inactive` — computed `is_lapsed` stays sole source of truth), exposed on the Lapsed view and Captain Candidates list.
+- **Full Contactability & Live Suppression Sync:** `do_not_call`, `do_not_contact`, `bad_email`, `bad_phone`, `preferred_contact_method`, plus live `email_suppressions` join; `do_not_contact`/`bad_email` enforced in automated reminders and post-shift follow-ups while clearing `do_not_call`/`do_not_contact` is `admin (aal2)`-only (lapsed excludes DNC by default; `reminders_opt_out` stays visible with badge).
+- **Finance-Isolated External IDs:** Dedicated `person_external_ids` table (`van`, `actblue`, `action_network`, `ngp`) with `actblue`/`ngp` gated strictly behind `can_access_org_financials` (`aal2`), displayed on profile and included in `admin` CSV export.
+- **Pledge Fulfillment & Reliability Signals:** Bidirectional `fulfilled_on` lifecycle on `donation_pledge` with outstanding (`planned`) vs. fulfilled (`completed`) totals (`aal2` financial-gated), plus live RSVP-computed `attended_count`, `no_show_count`, `show_rate` (`3+` shift minimum for sorting/filtering), `is_repeat_volunteer`, and `last_attended_on`.
 - Governing spec: [`docs/batch-c1-5-crm-seams-spec.md`](docs/batch-c1-5-crm-seams-spec.md)
 
 ### Batch C2 — Relationship Calling Engine & Shift Debrief
