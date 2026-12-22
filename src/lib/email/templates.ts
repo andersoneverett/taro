@@ -1,5 +1,16 @@
 import { deriveRawToken } from "@/lib/tokens";
 import type { ShiftIcsPayloadEntry } from "@/lib/email/ics";
+import {
+  ALLOWED_TEMPLATE_TOKENS,
+  escapeHtml,
+  interpolateSubject,
+  mapOutboxKindToTemplateKey,
+  mapReminderKindToTemplateKey,
+  renderCustomEmailParagraphs,
+  resolveBrandColor,
+  type CustomEmailTemplate,
+} from "@/lib/email/template-renderer";
+import { getContrastInk } from "@/lib/ui/format";
 
 export type OutboxKind =
   | "confirm"
@@ -11,15 +22,6 @@ export type OutboxKind =
   | "event_cancelled";
 
 export type ReminderKind = "24h" | "2h";
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 function normalizeBaseUrl(appBaseUrl: string): string {
   return appBaseUrl.replace(/\/+$/, "");
@@ -101,6 +103,8 @@ export interface OutboxEmailTemplateInput {
   shifts: ReadonlyArray<ShiftIcsPayloadEntry>;
   cancelledShifts?: ReadonlyArray<ShiftIcsPayloadEntry>;
   manageUrl?: string | null;
+  brandColor?: string | null;
+  customTemplate?: CustomEmailTemplate | null;
 }
 
 const OUTBOX_HEADINGS: Record<OutboxKind, { subjectPrefix: string; heading: string; intro: string }> = {
@@ -158,6 +162,93 @@ export function buildOutboxEmailContent(
     formatShiftWindow(s.starts_at, s.ends_at, input.timeZone),
   );
 
+  // Customized override path (only applies to editable engagement key: confirm).
+  const editableKey = mapOutboxKindToTemplateKey(input.kind);
+  if (editableKey && input.customTemplate) {
+    const locationValue = input.addressText ?? (input.joinUrl ? "Online" : "");
+    const variables: Record<string, string> = {
+      first_name: input.recipientFirstName,
+      org_name: input.orgName,
+      event_title: input.eventTitle,
+      location: locationValue,
+    };
+    const allowed = ALLOWED_TEMPLATE_TOKENS[editableKey];
+    const customSubject = interpolateSubject(
+      input.customTemplate.subject_template,
+      variables,
+      allowed,
+    );
+    const { text: customBodyText, htmlParagraphs } = renderCustomEmailParagraphs(
+      input.customTemplate.body_template,
+      variables,
+      allowed,
+    );
+    const buttonBg = resolveBrandColor(input.brandColor);
+    const buttonFg = getContrastInk(buttonBg);
+
+    const customTextLines: string[] = [
+      customBodyText,
+      "",
+      `Event: ${input.eventTitle}`,
+      `Organization: ${input.orgName}`,
+    ];
+    if (formattedShifts.length > 0) {
+      customTextLines.push("Shift(s):");
+      for (const line of formattedShifts) {
+        customTextLines.push(`  - ${line}`);
+      }
+    }
+    if (input.addressText) {
+      customTextLines.push(`Location: ${input.addressText}`);
+    }
+    if (input.joinUrl) {
+      customTextLines.push(`Join link: ${input.joinUrl}`);
+    }
+    if (input.manageUrl) {
+      customTextLines.push("", `Manage your RSVP: ${input.manageUrl}`);
+    }
+
+    const shiftsHtml = formattedShifts
+      .map((line) => `<li>${escapeHtml(line)}</li>`)
+      .join("");
+
+    const customHtml = `<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
+    ${htmlParagraphs}
+    <p><strong>${escapeHtml(input.eventTitle)}</strong></p>
+    ${
+      formattedShifts.length > 0
+        ? `<p style="margin-bottom: 4px;"><strong>Shift(s):</strong></p><ul style="margin-top: 4px;">${shiftsHtml}</ul>`
+        : ""
+    }
+    ${
+      input.addressText
+        ? `<p><strong>Location:</strong> ${escapeHtml(input.addressText)}</p>`
+        : ""
+    }
+    ${
+      input.joinUrl
+        ? `<p><strong>Join link:</strong> <a href="${escapeHtml(input.joinUrl)}">${escapeHtml(input.joinUrl)}</a></p>`
+        : ""
+    }
+    ${
+      input.manageUrl
+        ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 10px 18px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>`
+        : ""
+    }
+  </body>
+</html>`;
+
+    return {
+      subject: customSubject,
+      html: customHtml,
+      text: customTextLines.join("\n"),
+    };
+  }
+
+  // Exact V0.1 default path (#5B3E8C preserved for byte-identical snapshots).
   const textLines: string[] = [
     `Hi ${input.recipientFirstName},`,
     "",
@@ -252,6 +343,8 @@ export interface ReminderEmailTemplateInput {
   joinUrl?: string | null;
   manageUrl?: string | null;
   unsubscribeUrl: string;
+  brandColor?: string | null;
+  customTemplate?: CustomEmailTemplate | null;
 }
 
 export function buildReminderEmailContent(
@@ -263,6 +356,90 @@ export function buildReminderEmailContent(
     input.endsAt,
     input.timeZone,
   );
+
+  // Customized override path (preserves shift window, location, join link, Manage RSVP, and unsubscribe footer).
+  if (input.customTemplate) {
+    const templateKey = mapReminderKindToTemplateKey(input.kind);
+    const locationValue = input.addressText ?? (input.joinUrl ? "Online" : "");
+    const variables: Record<string, string> = {
+      first_name: input.recipientFirstName,
+      org_name: input.orgName,
+      event_title: input.eventTitle,
+      shift_time: shiftLine,
+      location: locationValue,
+    };
+    const allowed = ALLOWED_TEMPLATE_TOKENS[templateKey];
+    const customSubject = interpolateSubject(
+      input.customTemplate.subject_template,
+      variables,
+      allowed,
+    );
+    const { text: customBodyText, htmlParagraphs } = renderCustomEmailParagraphs(
+      input.customTemplate.body_template,
+      variables,
+      allowed,
+    );
+    const buttonBg = resolveBrandColor(input.brandColor);
+    const buttonFg = getContrastInk(buttonBg);
+
+    const customTextLines: string[] = [
+      customBodyText,
+      "",
+      `Event: ${input.eventTitle}`,
+      `Organization: ${input.orgName}`,
+      `Shift: ${shiftLine}`,
+    ];
+    if (input.addressText) {
+      customTextLines.push(`Location: ${input.addressText}`);
+    }
+    if (input.joinUrl) {
+      customTextLines.push(`Join link: ${input.joinUrl}`);
+    }
+    if (input.manageUrl) {
+      customTextLines.push("", `Manage or cancel your RSVP: ${input.manageUrl}`);
+    }
+    customTextLines.push(
+      "",
+      `Unsubscribe from reminder and follow-up emails: ${input.unsubscribeUrl}`,
+    );
+
+    const customHtml = `<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
+    ${htmlParagraphs}
+    <p><strong>${escapeHtml(input.eventTitle)}</strong><br/>${escapeHtml(shiftLine)}</p>
+    ${
+      input.addressText
+        ? `<p><strong>Location:</strong> ${escapeHtml(input.addressText)}</p>`
+        : ""
+    }
+    ${
+      input.joinUrl
+        ? `<p><strong>Join link:</strong> <a href="${escapeHtml(input.joinUrl)}">${escapeHtml(input.joinUrl)}</a></p>`
+        : ""
+    }
+    ${
+      input.manageUrl
+        ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 10px 18px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>`
+        : ""
+    }
+    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 28px 0 16px;" />
+    <p style="font-size: 12px; color: #5b6375;">
+      You're receiving this reminder for an upcoming shift you signed up for.
+      <a href="${escapeHtml(input.unsubscribeUrl)}">Unsubscribe from reminder and follow-up emails</a>.
+    </p>
+  </body>
+</html>`;
+
+    return {
+      subject: customSubject,
+      html: customHtml,
+      text: customTextLines.join("\n"),
+    };
+  }
+
+  // Exact V0.1 default path (#5B3E8C preserved for byte-identical snapshots).
   const subject = `Reminder (${input.kind}): ${input.eventTitle} (${input.orgName})`;
 
   const textLines: string[] = [

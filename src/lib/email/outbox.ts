@@ -7,7 +7,12 @@ import {
   type IcsMethod,
   type ShiftIcsPayloadEntry,
 } from "@/lib/email/ics";
+import {
+  computeBoundedRetryDelayMs,
+  freezeOrLoadQueuePayload,
+} from "@/lib/email/payload-freeze";
 import { getFromAddress, sendSingleEmail } from "@/lib/email/resend";
+import type { CustomEmailTemplate } from "@/lib/email/template-renderer";
 import {
   buildManageUrl,
   buildOutboxEmailContent,
@@ -16,7 +21,8 @@ import {
 
 export const MAX_OUTBOX_ATTEMPTS = 3;
 export const DEFAULT_OUTBOX_BATCH_SIZE = 25;
-export const DEFAULT_OUTBOX_THROTTLE_MS = 25;
+export const DEFAULT_OUTBOX_THROTTLE_MS = 150;
+export const DEFAULT_MAX_RETRY_DELAY_MS = 5_000;
 
 interface ClaimedOutboxRow {
   id: string;
@@ -28,6 +34,11 @@ interface ClaimedOutboxRow {
   attempt_count: number;
   claim_expires_at: string;
   created_at: string;
+}
+
+interface OutboxFreezeState {
+  rendered_payload: Json | null;
+  payload_frozen_at: string | null;
 }
 
 interface ParsedOutboxPayload {
@@ -43,6 +54,7 @@ export interface OutboxDrainOptions {
   apiKey?: string;
   timeoutMs?: number;
   throttleMs?: number;
+  maxRetryDelayMs?: number;
 }
 
 export interface OutboxDrainSummary {
@@ -131,45 +143,81 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function loadConfirmTemplatesByOrg(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  rows: ReadonlyArray<ClaimedOutboxRow>,
+): Promise<Map<string, CustomEmailTemplate>> {
+  const map = new Map<string, CustomEmailTemplate>();
+  const confirmOrgIds = [
+    ...new Set(rows.filter((r) => r.kind === "confirm").map((r) => r.org_id)),
+  ];
+  if (confirmOrgIds.length === 0) {
+    return map;
+  }
+
+  const { data, error } = await admin
+    .from("org_email_templates")
+    .select("org_id, subject_template, body_template")
+    .eq("template_key", "confirm")
+    .in("org_id", confirmOrgIds);
+
+  if (error) {
+    logger.error(
+      "Failed to load org_email_templates for outbox; falling back to defaults",
+      { code: error.code },
+    );
+    return map;
+  }
+
+  for (const tpl of data ?? []) {
+    map.set(tpl.org_id, {
+      subject_template: tpl.subject_template,
+      body_template: tpl.body_template,
+    });
+  }
+  return map;
+}
+
+async function loadFreezeStates(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  ids: ReadonlyArray<string>,
+): Promise<Map<string, OutboxFreezeState>> {
+  const map = new Map<string, OutboxFreezeState>();
+  if (ids.length === 0) {
+    return map;
+  }
+  const { data, error } = await admin
+    .from("email_outbox")
+    .select("id, rendered_payload, payload_frozen_at")
+    .in("id", [...ids]);
+
+  if (error) {
+    logger.error("Failed to load email_outbox freeze state", {
+      code: error.code,
+    });
+    return map;
+  }
+
+  for (const row of data ?? []) {
+    map.set(row.id, {
+      rendered_payload: row.rendered_payload,
+      payload_frozen_at: row.payload_frozen_at,
+    });
+  }
+  return map;
+}
+
 async function deliverClaimedOutboxRow(
   row: ClaimedOutboxRow,
+  freezeState: OutboxFreezeState | undefined,
+  confirmTemplateMap: Map<string, CustomEmailTemplate>,
   options: OutboxDrainOptions = {},
 ): Promise<OutboxRowOutcome> {
   const admin = createSupabaseAdminClient();
   const env = getServerEnv();
 
-  const [
-    { data: person },
-    { data: org },
-    { data: orgSettings },
-    { data: event },
-  ] = await Promise.all([
-    admin
-      .from("people")
-      .select("id, first_name, last_name, email")
-      .eq("id", row.person_id)
-      .eq("org_id", row.org_id)
-      .maybeSingle(),
-    admin
-      .from("orgs")
-      .select("id, name, timezone")
-      .eq("id", row.org_id)
-      .maybeSingle(),
-    admin
-      .from("org_private_settings")
-      .select("contact_email")
-      .eq("org_id", row.org_id)
-      .maybeSingle(),
-    admin
-      .from("events")
-      .select("id, title, address_text, event_private_details(join_url)")
-      .eq("id", row.event_id)
-      .eq("org_id", row.org_id)
-      .maybeSingle(),
-  ]);
-
   const outboxKind = row.kind;
-  if (!person || !org || !event || !isOutboxKind(outboxKind)) {
+  if (!isOutboxKind(outboxKind)) {
     await admin
       .from("email_outbox")
       .update({
@@ -182,7 +230,31 @@ async function deliverClaimedOutboxRow(
     return "failed";
   }
 
+  const parsedPayload = parseOutboxPayload(row.payload);
+  const existingFrozenAt = freezeState?.payload_frozen_at ?? null;
+  const existingPayload = freezeState?.rendered_payload ?? null;
+
   // Transactional email ignores reminders_opt_out, but MUST respect global email_suppressions.
+  const { data: person } = await admin
+    .from("people")
+    .select("id, first_name, last_name, email")
+    .eq("id", row.person_id)
+    .eq("org_id", row.org_id)
+    .maybeSingle();
+
+  if (!person) {
+    await admin
+      .from("email_outbox")
+      .update({
+        status: "failed",
+        attempt_count: MAX_OUTBOX_ATTEMPTS,
+        last_error: "missing_related_record",
+        claim_expires_at: null,
+      })
+      .eq("id", row.id);
+    return "failed";
+  }
+
   const normalizedEmail = person.email.toLowerCase();
   const { data: suppression } = await admin
     .from("email_suppressions")
@@ -204,75 +276,174 @@ async function deliverClaimedOutboxRow(
     return "suppressed";
   }
 
-  const parsedPayload = parseOutboxPayload(row.payload);
+  // Only load org/event/token when we still need to render & freeze a fresh payload.
+  let org: { id: string; name: string; timezone: string; brand_color: string } | null =
+    null;
+  let orgSettings: { contact_email: string } | null = null;
+  let event: {
+    id: string;
+    title: string;
+    address_text: string | null;
+    event_private_details:
+      | { join_url: string | null }
+      | Array<{ join_url: string | null }>
+      | null;
+  } | null = null;
   let manageUrl: string | null = null;
-  if (parsedPayload.manageTokenId) {
-    const { data: tokenRow } = await admin
-      .from("event_manage_tokens")
-      .select("id, key_version")
-      .eq("id", parsedPayload.manageTokenId)
-      .eq("org_id", row.org_id)
-      .maybeSingle();
 
-    if (tokenRow && env.tokenSecrets[String(tokenRow.key_version)]) {
-      manageUrl = buildManageUrl(
-        env.APP_BASE_URL,
-        tokenRow.id,
-        tokenRow.key_version,
-        env.tokenSecrets,
-      );
+  if (existingFrozenAt === null) {
+    const [{ data: orgRow }, { data: settingsRow }, { data: eventRow }] =
+      await Promise.all([
+        admin
+          .from("orgs")
+          .select("id, name, timezone, brand_color")
+          .eq("id", row.org_id)
+          .maybeSingle(),
+        admin
+          .from("org_private_settings")
+          .select("contact_email")
+          .eq("org_id", row.org_id)
+          .maybeSingle(),
+        admin
+          .from("events")
+          .select("id, title, address_text, event_private_details(join_url)")
+          .eq("id", row.event_id)
+          .eq("org_id", row.org_id)
+          .maybeSingle(),
+      ]);
+
+    if (!orgRow || !eventRow) {
+      await admin
+        .from("email_outbox")
+        .update({
+          status: "failed",
+          attempt_count: MAX_OUTBOX_ATTEMPTS,
+          last_error: "missing_related_record",
+          claim_expires_at: null,
+        })
+        .eq("id", row.id);
+      return "failed";
+    }
+
+    org = orgRow;
+    orgSettings = settingsRow;
+    event = eventRow;
+
+    if (parsedPayload.manageTokenId) {
+      const { data: tokenRow } = await admin
+        .from("event_manage_tokens")
+        .select("id, key_version")
+        .eq("id", parsedPayload.manageTokenId)
+        .eq("org_id", row.org_id)
+        .maybeSingle();
+
+      if (tokenRow && env.tokenSecrets[String(tokenRow.key_version)]) {
+        manageUrl = buildManageUrl(
+          env.APP_BASE_URL,
+          tokenRow.id,
+          tokenRow.key_version,
+          env.tokenSecrets,
+        );
+      }
     }
   }
 
-  const privateDetails = Array.isArray(event.event_private_details)
-    ? event.event_private_details[0]
-    : event.event_private_details;
-  const joinUrl = privateDetails?.join_url ?? null;
+  const freezeResult = await freezeOrLoadQueuePayload({
+    admin,
+    table: "email_outbox",
+    id: row.id,
+    existingPayload,
+    existingFrozenAt,
+    buildPayload: () => {
+      const privateDetails = Array.isArray(event!.event_private_details)
+        ? event!.event_private_details[0]
+        : event!.event_private_details;
+      const joinUrl = privateDetails?.join_url ?? null;
+      const customTemplate =
+        outboxKind === "confirm"
+          ? (confirmTemplateMap.get(row.org_id) ?? null)
+          : null;
 
-  const content = buildOutboxEmailContent({
-    kind: outboxKind,
-    orgName: org.name,
-    eventTitle: event.title,
-    timeZone: org.timezone,
-    recipientFirstName: person.first_name,
-    addressText: event.address_text,
-    joinUrl,
-    shifts: parsedPayload.shifts,
-    cancelledShifts: parsedPayload.cancelledShifts,
-    manageUrl,
+      const content = buildOutboxEmailContent({
+        kind: outboxKind,
+        orgName: org!.name,
+        eventTitle: event!.title,
+        timeZone: org!.timezone,
+        recipientFirstName: person.first_name,
+        addressText: event!.address_text,
+        joinUrl,
+        shifts: parsedPayload.shifts,
+        cancelledShifts: parsedPayload.cancelledShifts,
+        manageUrl,
+        brandColor: org!.brand_color,
+        customTemplate,
+      });
+
+      const attachments = buildOutboxIcsAttachments({
+        kind: outboxKind,
+        icsMethod: parsedPayload.icsMethod,
+        shifts: parsedPayload.shifts,
+        cancelledShifts: parsedPayload.cancelledShifts,
+        appBaseUrl: env.APP_BASE_URL,
+        eventTitle: event!.title,
+        orgName: org!.name,
+        location: event!.address_text,
+        joinUrl,
+        manageUrl,
+      });
+
+      return {
+        from: getFromAddress(env.APP_BASE_URL),
+        to: normalizedEmail,
+        subject: content.subject,
+        html: content.html,
+        text: content.text,
+        ...(orgSettings?.contact_email
+          ? { reply_to: orgSettings.contact_email }
+          : {}),
+        ...(attachments.length > 0 ? { attachments } : {}),
+      };
+    },
   });
 
-  const attachments = buildOutboxIcsAttachments({
-    kind: outboxKind,
-    icsMethod: parsedPayload.icsMethod,
-    shifts: parsedPayload.shifts,
-    cancelledShifts: parsedPayload.cancelledShifts,
-    appBaseUrl: env.APP_BASE_URL,
-    eventTitle: event.title,
-    orgName: org.name,
-    location: event.address_text,
-    joinUrl,
-    manageUrl,
-  });
+  if (freezeResult.status === "expired") {
+    await admin
+      .from("email_outbox")
+      .update({
+        status: "unknown",
+        last_error: "idempotency_window_expired",
+        claim_expires_at: null,
+      })
+      .eq("id", row.id);
+    logger.error("Outbox delivery exceeded 23h idempotency cutoff", {
+      outbox_id: row.id,
+      org_id: row.org_id,
+      kind: row.kind,
+    });
+    return "unknown";
+  }
+
+  if (freezeResult.status === "error") {
+    await admin
+      .from("email_outbox")
+      .update({
+        status: "failed",
+        last_error: scrubPiiString(freezeResult.error).slice(0, 500),
+        claim_expires_at: null,
+      })
+      .eq("id", row.id);
+    return "failed";
+  }
 
   const sendResult = await sendSingleEmail({
     idempotencyKey: `outbox-${row.id}`,
     apiKey: options.apiKey,
     timeoutMs: options.timeoutMs,
-    email: {
-      from: getFromAddress(env.APP_BASE_URL),
-      to: normalizedEmail,
-      subject: content.subject,
-      html: content.html,
-      text: content.text,
-      ...(orgSettings?.contact_email
-        ? { reply_to: orgSettings.contact_email }
-        : {}),
-      ...(attachments.length > 0 ? { attachments } : {}),
-    },
+    email: freezeResult.payload,
   });
 
   if (sendResult.ok) {
+    // Always transition status = 'sent' BEFORE inserting into notification_log.
     await admin
       .from("email_outbox")
       .update({
@@ -311,6 +482,27 @@ async function deliverClaimedOutboxRow(
 
     await admin.from("notification_log").insert(logRows);
     return "sent";
+  }
+
+  // On HTTP 429, honor bounded Retry-After and release claim without burning an attempt.
+  if (sendResult.statusCode === 429) {
+    const delayMs = computeBoundedRetryDelayMs(
+      sendResult.retryAfterSeconds,
+      options.maxRetryDelayMs ?? DEFAULT_MAX_RETRY_DELAY_MS,
+    );
+    if (delayMs > 0) {
+      await sleep(delayMs);
+    }
+    await admin
+      .from("email_outbox")
+      .update({
+        status: "failed",
+        attempt_count: Math.max(0, row.attempt_count - 1),
+        last_error: scrubPiiString(sendResult.error).slice(0, 500),
+        claim_expires_at: new Date().toISOString(),
+      })
+      .eq("id", row.id);
+    return "failed";
   }
 
   const nextStatus: "failed" | "unknown" =
@@ -365,9 +557,22 @@ export async function drainSingleOutboxRow(
     return summary;
   }
 
+  const [freezeStates, confirmTemplates] = await Promise.all([
+    loadFreezeStates(
+      admin,
+      claimedRows.map((r) => r.id),
+    ),
+    loadConfirmTemplatesByOrg(admin, claimedRows),
+  ]);
+
   const row = claimedRows[0]!;
   summary.claimed = 1;
-  const outcome = await deliverClaimedOutboxRow(row, options);
+  const outcome = await deliverClaimedOutboxRow(
+    row,
+    freezeStates.get(row.id),
+    confirmTemplates,
+    options,
+  );
   summary[outcome] += 1;
   return summary;
 }
@@ -397,12 +602,25 @@ export async function drainOutboxBatch(
     return summary;
   }
 
+  const [freezeStates, confirmTemplates] = await Promise.all([
+    loadFreezeStates(
+      admin,
+      claimedRows.map((r) => r.id),
+    ),
+    loadConfirmTemplatesByOrg(admin, claimedRows),
+  ]);
+
   const throttleMs = options.throttleMs ?? DEFAULT_OUTBOX_THROTTLE_MS;
   summary.claimed = claimedRows.length;
 
   for (let i = 0; i < claimedRows.length; i += 1) {
     const row = claimedRows[i]!;
-    const outcome = await deliverClaimedOutboxRow(row, options);
+    const outcome = await deliverClaimedOutboxRow(
+      row,
+      freezeStates.get(row.id),
+      confirmTemplates,
+      options,
+    );
     summary[outcome] += 1;
     if (throttleMs > 0 && i < claimedRows.length - 1) {
       await sleep(throttleMs);

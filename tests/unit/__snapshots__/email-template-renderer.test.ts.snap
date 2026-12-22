@@ -1,0 +1,623 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">You&#39;re signed up!</h1>
+    <p>Hi Ada,</p>
+    <p>Thanks for volunteering. Your shift details and calendar invites are below.</p>
+    <p><strong>Weekend Canvass</strong></p>
+    <p style="margin-bottom: 4px;"><strong>Shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</li></ul>
+    
+    <p><strong>Location:</strong> 123 Main St</p>
+    
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+  </body>
+</html>",
+  "kind": "confirm",
+  "subject": "Confirmed: Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+Thanks for volunteering. Your shift details and calendar invites are below.
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Shift(s):
+  - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+Location: 123 Main St
+
+Manage your RSVP: https://app.example.com/m/tok123",
+  "variant": "in_person",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 2`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">Your RSVP details</h1>
+    <p>Hi Ada,</p>
+    <p>Here is a copy of your current RSVP details and manage link.</p>
+    <p><strong>Weekend Canvass</strong></p>
+    <p style="margin-bottom: 4px;"><strong>Shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</li></ul>
+    
+    <p><strong>Location:</strong> 123 Main St</p>
+    
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+  </body>
+</html>",
+  "kind": "confirm_resend",
+  "subject": "Your RSVP details: Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+Here is a copy of your current RSVP details and manage link.
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Shift(s):
+  - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+Location: 123 Main St
+
+Manage your RSVP: https://app.example.com/m/tok123",
+  "variant": "in_person",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 3`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">Your shifts were updated</h1>
+    <p>Hi Ada,</p>
+    <p>Your RSVP has been updated. Updated calendar invites are attached.</p>
+    <p><strong>Weekend Canvass</strong></p>
+    <p style="margin-bottom: 4px;"><strong>Shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</li></ul>
+    <p style="margin-bottom: 4px;"><strong>Removed shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 1:00 PM – 3:00 PM EST</li></ul>
+    <p><strong>Location:</strong> 123 Main St</p>
+    
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+  </body>
+</html>",
+  "kind": "rsvp_changed",
+  "subject": "RSVP updated: Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+Your RSVP has been updated. Updated calendar invites are attached.
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Shift(s):
+  - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+Removed shift(s):
+  - Sun, Jan 10, 2027, 1:00 PM – 3:00 PM EST
+Location: 123 Main St
+
+Manage your RSVP: https://app.example.com/m/tok123",
+  "variant": "in_person",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 4`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">Your shift RSVP was cancelled</h1>
+    <p>Hi Ada,</p>
+    <p>Your RSVP for the shift below has been cancelled.</p>
+    <p><strong>Weekend Canvass</strong></p>
+    <p style="margin-bottom: 4px;"><strong>Cancelled shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</li></ul>
+    
+    
+    
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+  </body>
+</html>",
+  "kind": "rsvp_cancelled",
+  "subject": "RSVP cancelled: Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+Your RSVP for the shift below has been cancelled.
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Cancelled shift(s):
+  - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+
+Manage your RSVP: https://app.example.com/m/tok123",
+  "variant": "in_person",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 5`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">A shift time has changed</h1>
+    <p>Hi Ada,</p>
+    <p>An organizer updated the time for your upcoming shift. An updated calendar invite is attached.</p>
+    <p><strong>Weekend Canvass</strong></p>
+    <p style="margin-bottom: 4px;"><strong>Shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</li></ul>
+    
+    <p><strong>Location:</strong> 123 Main St</p>
+    
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+  </body>
+</html>",
+  "kind": "shift_changed",
+  "subject": "Shift time updated: Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+An organizer updated the time for your upcoming shift. An updated calendar invite is attached.
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Shift(s):
+  - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+Location: 123 Main St
+
+Manage your RSVP: https://app.example.com/m/tok123",
+  "variant": "in_person",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 6`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">Your shift was cancelled</h1>
+    <p>Hi Ada,</p>
+    <p>An organizer cancelled the shift below. A cancellation calendar file is attached.</p>
+    <p><strong>Weekend Canvass</strong></p>
+    <p style="margin-bottom: 4px;"><strong>Cancelled shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</li></ul>
+    
+    
+    
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+  </body>
+</html>",
+  "kind": "shift_cancelled",
+  "subject": "Shift cancelled: Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+An organizer cancelled the shift below. A cancellation calendar file is attached.
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Cancelled shift(s):
+  - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+
+Manage your RSVP: https://app.example.com/m/tok123",
+  "variant": "in_person",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 7`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">This event has been cancelled</h1>
+    <p>Hi Ada,</p>
+    <p>An organizer cancelled this event and your upcoming shifts below.</p>
+    <p><strong>Weekend Canvass</strong></p>
+    <p style="margin-bottom: 4px;"><strong>Cancelled shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</li></ul>
+    
+    
+    
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+  </body>
+</html>",
+  "kind": "event_cancelled",
+  "subject": "Event cancelled: Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+An organizer cancelled this event and your upcoming shifts below.
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Cancelled shift(s):
+  - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+
+Manage your RSVP: https://app.example.com/m/tok123",
+  "variant": "in_person",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 8`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">Reminder: your shift is tomorrow</h1>
+    <p>Hi Ada,</p>
+    <p><strong>Weekend Canvass</strong><br/>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</p>
+    <p><strong>Location:</strong> 123 Main St</p>
+    
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 28px 0 16px;" />
+    <p style="font-size: 12px; color: #5b6375;">
+      You're receiving this reminder for an upcoming shift you signed up for.
+      <a href="https://app.example.com/unsubscribe/unsub123">Unsubscribe from reminder emails</a>.
+    </p>
+  </body>
+</html>",
+  "kind": "24h",
+  "subject": "Reminder (24h): Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+Friendly reminder that your volunteer shift is coming up tomorrow:
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Shift: Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+Location: 123 Main St
+
+Manage or cancel your RSVP: https://app.example.com/m/tok123
+
+Unsubscribe from reminder emails: https://app.example.com/unsubscribe/unsub123",
+  "variant": "in_person",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 9`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">Reminder: your shift is in about 2 hours</h1>
+    <p>Hi Ada,</p>
+    <p><strong>Weekend Canvass</strong><br/>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</p>
+    <p><strong>Location:</strong> 123 Main St</p>
+    
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 28px 0 16px;" />
+    <p style="font-size: 12px; color: #5b6375;">
+      You're receiving this reminder for an upcoming shift you signed up for.
+      <a href="https://app.example.com/unsubscribe/unsub123">Unsubscribe from reminder emails</a>.
+    </p>
+  </body>
+</html>",
+  "kind": "2h",
+  "subject": "Reminder (2h): Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+Friendly reminder that your volunteer shift is coming up in about 2 hours:
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Shift: Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+Location: 123 Main St
+
+Manage or cancel your RSVP: https://app.example.com/m/tok123
+
+Unsubscribe from reminder emails: https://app.example.com/unsubscribe/unsub123",
+  "variant": "in_person",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 10`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">You&#39;re signed up!</h1>
+    <p>Hi Ada,</p>
+    <p>Thanks for volunteering. Your shift details and calendar invites are below.</p>
+    <p><strong>Weekend Canvass</strong></p>
+    <p style="margin-bottom: 4px;"><strong>Shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</li></ul>
+    
+    
+    <p><strong>Join link:</strong> <a href="https://meet.example.com/abc">https://meet.example.com/abc</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+  </body>
+</html>",
+  "kind": "confirm",
+  "subject": "Confirmed: Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+Thanks for volunteering. Your shift details and calendar invites are below.
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Shift(s):
+  - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+Join link: https://meet.example.com/abc
+
+Manage your RSVP: https://app.example.com/m/tok123",
+  "variant": "virtual",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 11`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">Your RSVP details</h1>
+    <p>Hi Ada,</p>
+    <p>Here is a copy of your current RSVP details and manage link.</p>
+    <p><strong>Weekend Canvass</strong></p>
+    <p style="margin-bottom: 4px;"><strong>Shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</li></ul>
+    
+    
+    <p><strong>Join link:</strong> <a href="https://meet.example.com/abc">https://meet.example.com/abc</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+  </body>
+</html>",
+  "kind": "confirm_resend",
+  "subject": "Your RSVP details: Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+Here is a copy of your current RSVP details and manage link.
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Shift(s):
+  - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+Join link: https://meet.example.com/abc
+
+Manage your RSVP: https://app.example.com/m/tok123",
+  "variant": "virtual",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 12`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">Your shifts were updated</h1>
+    <p>Hi Ada,</p>
+    <p>Your RSVP has been updated. Updated calendar invites are attached.</p>
+    <p><strong>Weekend Canvass</strong></p>
+    <p style="margin-bottom: 4px;"><strong>Shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</li></ul>
+    <p style="margin-bottom: 4px;"><strong>Removed shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 1:00 PM – 3:00 PM EST</li></ul>
+    
+    <p><strong>Join link:</strong> <a href="https://meet.example.com/abc">https://meet.example.com/abc</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+  </body>
+</html>",
+  "kind": "rsvp_changed",
+  "subject": "RSVP updated: Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+Your RSVP has been updated. Updated calendar invites are attached.
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Shift(s):
+  - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+Removed shift(s):
+  - Sun, Jan 10, 2027, 1:00 PM – 3:00 PM EST
+Join link: https://meet.example.com/abc
+
+Manage your RSVP: https://app.example.com/m/tok123",
+  "variant": "virtual",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 13`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">Your shift RSVP was cancelled</h1>
+    <p>Hi Ada,</p>
+    <p>Your RSVP for the shift below has been cancelled.</p>
+    <p><strong>Weekend Canvass</strong></p>
+    <p style="margin-bottom: 4px;"><strong>Cancelled shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</li></ul>
+    
+    
+    
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+  </body>
+</html>",
+  "kind": "rsvp_cancelled",
+  "subject": "RSVP cancelled: Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+Your RSVP for the shift below has been cancelled.
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Cancelled shift(s):
+  - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+
+Manage your RSVP: https://app.example.com/m/tok123",
+  "variant": "virtual",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 14`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">A shift time has changed</h1>
+    <p>Hi Ada,</p>
+    <p>An organizer updated the time for your upcoming shift. An updated calendar invite is attached.</p>
+    <p><strong>Weekend Canvass</strong></p>
+    <p style="margin-bottom: 4px;"><strong>Shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</li></ul>
+    
+    
+    <p><strong>Join link:</strong> <a href="https://meet.example.com/abc">https://meet.example.com/abc</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+  </body>
+</html>",
+  "kind": "shift_changed",
+  "subject": "Shift time updated: Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+An organizer updated the time for your upcoming shift. An updated calendar invite is attached.
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Shift(s):
+  - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+Join link: https://meet.example.com/abc
+
+Manage your RSVP: https://app.example.com/m/tok123",
+  "variant": "virtual",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 15`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">Your shift was cancelled</h1>
+    <p>Hi Ada,</p>
+    <p>An organizer cancelled the shift below. A cancellation calendar file is attached.</p>
+    <p><strong>Weekend Canvass</strong></p>
+    <p style="margin-bottom: 4px;"><strong>Cancelled shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</li></ul>
+    
+    
+    
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+  </body>
+</html>",
+  "kind": "shift_cancelled",
+  "subject": "Shift cancelled: Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+An organizer cancelled the shift below. A cancellation calendar file is attached.
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Cancelled shift(s):
+  - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+
+Manage your RSVP: https://app.example.com/m/tok123",
+  "variant": "virtual",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 16`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">This event has been cancelled</h1>
+    <p>Hi Ada,</p>
+    <p>An organizer cancelled this event and your upcoming shifts below.</p>
+    <p><strong>Weekend Canvass</strong></p>
+    <p style="margin-bottom: 4px;"><strong>Cancelled shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</li></ul>
+    
+    
+    
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+  </body>
+</html>",
+  "kind": "event_cancelled",
+  "subject": "Event cancelled: Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+An organizer cancelled this event and your upcoming shifts below.
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Cancelled shift(s):
+  - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+
+Manage your RSVP: https://app.example.com/m/tok123",
+  "variant": "virtual",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 17`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">Reminder: your shift is tomorrow</h1>
+    <p>Hi Ada,</p>
+    <p><strong>Weekend Canvass</strong><br/>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</p>
+    
+    <p><strong>Join link:</strong> <a href="https://meet.example.com/abc">https://meet.example.com/abc</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 28px 0 16px;" />
+    <p style="font-size: 12px; color: #5b6375;">
+      You're receiving this reminder for an upcoming shift you signed up for.
+      <a href="https://app.example.com/unsubscribe/unsub123">Unsubscribe from reminder emails</a>.
+    </p>
+  </body>
+</html>",
+  "kind": "24h",
+  "subject": "Reminder (24h): Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+Friendly reminder that your volunteer shift is coming up tomorrow:
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Shift: Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+Join link: https://meet.example.com/abc
+
+Manage or cancel your RSVP: https://app.example.com/m/tok123
+
+Unsubscribe from reminder emails: https://app.example.com/unsubscribe/unsub123",
+  "variant": "virtual",
+}
+`;
+
+exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 18`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en">
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+    <h1 style="font-size: 22px; margin: 0 0 12px;">Reminder: your shift is in about 2 hours</h1>
+    <p>Hi Ada,</p>
+    <p><strong>Weekend Canvass</strong><br/>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</p>
+    
+    <p><strong>Join link:</strong> <a href="https://meet.example.com/abc">https://meet.example.com/abc</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 28px 0 16px;" />
+    <p style="font-size: 12px; color: #5b6375;">
+      You're receiving this reminder for an upcoming shift you signed up for.
+      <a href="https://app.example.com/unsubscribe/unsub123">Unsubscribe from reminder emails</a>.
+    </p>
+  </body>
+</html>",
+  "kind": "2h",
+  "subject": "Reminder (2h): Weekend Canvass (Maple Valley Neighbors)",
+  "text": "Hi Ada,
+
+Friendly reminder that your volunteer shift is coming up in about 2 hours:
+
+Event: Weekend Canvass
+Organization: Maple Valley Neighbors
+Shift: Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
+Join link: https://meet.example.com/abc
+
+Manage or cancel your RSVP: https://app.example.com/m/tok123
+
+Unsubscribe from reminder emails: https://app.example.com/unsubscribe/unsub123",
+  "variant": "virtual",
+}
+`;

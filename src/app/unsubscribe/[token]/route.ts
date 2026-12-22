@@ -29,7 +29,7 @@ function renderPage(content: string): string {
         ${content}
       </div>
     </main>
-    <p style="margin:20px 0 0;font-size:12px;color:#544A66;text-align:center;">Essential confirmations &amp; cancellations are unaffected.</p>
+    <p style="margin:20px 0 0;font-size:12px;color:#544A66;text-align:center;">Essential RSVP confirmations &amp; cancellations are unaffected.</p>
   </body>
 </html>`;
 }
@@ -78,20 +78,20 @@ export async function GET(
   }
 
   const statusNote = person.reminders_opt_out
-    ? "You are already unsubscribed from automated shift reminders."
-    : "Click below to stop receiving automated 24-hour and 2-hour shift reminder emails. You will still receive essential RSVP confirmations and cancellation notices.";
+    ? "You are already unsubscribed from automated shift reminders and post-shift follow-up emails."
+    : "Click below to stop receiving automated shift reminders and post-shift follow-up emails. You will still receive essential RSVP confirmations and cancellation notices.";
 
   return new NextResponse(
     renderPage(
       `<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2E6F5E;">AllPolitics</p>
-       <h1 style="margin:0 0 12px;font-size:24px;">Unsubscribe from reminders</h1>
+       <h1 style="margin:0 0 12px;font-size:24px;">Unsubscribe from reminders &amp; follow-ups</h1>
        <p style="margin:0 0 24px;line-height:1.5;color:#544A66;">${statusNote}</p>
        <form method="POST">
          <button
            type="submit"
            style="width:100%;background:#5B3E8C;color:#FFFFFF;border:none;border-radius:8px;padding:14px 20px;font-size:16px;font-weight:600;cursor:pointer;"
          >
-           Unsubscribe from Shift Reminders
+           Unsubscribe from Reminders &amp; Follow-Ups
          </button>
        </form>`,
     ),
@@ -182,7 +182,7 @@ export async function POST(
       `<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2E6F5E;">Preferences Updated</p>
        <h1 style="margin:0 0 12px;font-size:24px;">You&apos;re unsubscribed</h1>
        <p style="margin:0;line-height:1.5;color:#544A66;">
-         You will no longer receive 24-hour or 2-hour automated shift reminders. You will still receive confirmations and cancellation notices for events you RSVP to.
+         You will no longer receive automated shift reminders or post-shift follow-up emails. You will still receive essential RSVP confirmations and cancellation notices for events you RSVP to.
        </p>`,
     ),
     { status: 200, headers: TOKEN_HEADERS },

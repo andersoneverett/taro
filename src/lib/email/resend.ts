@@ -20,11 +20,46 @@ export interface ResendEmailInput {
 
 export type ResendSingleResult =
   | { ok: true; messageId: string | null }
-  | { ok: false; indeterminate: boolean; error: string; statusCode?: number };
+  | {
+      ok: false;
+      indeterminate: boolean;
+      error: string;
+      statusCode?: number;
+      retryAfterSeconds?: number;
+    };
 
 export type ResendBatchResult =
   | { ok: true; messageIds: Array<string | null> }
-  | { ok: false; indeterminate: boolean; error: string; statusCode?: number };
+  | {
+      ok: false;
+      indeterminate: boolean;
+      error: string;
+      statusCode?: number;
+      retryAfterSeconds?: number;
+    };
+
+export function parseRetryAfterSeconds(
+  headerValue: string | null,
+  nowMs: number = Date.now(),
+): number | undefined {
+  if (!headerValue) {
+    return undefined;
+  }
+  const trimmed = headerValue.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number.parseInt(trimmed, 10);
+    return Number.isSafeInteger(seconds) && seconds >= 0 ? seconds : undefined;
+  }
+  const parsedDateMs = Date.parse(trimmed);
+  if (Number.isFinite(parsedDateMs)) {
+    const deltaSeconds = Math.ceil((parsedDateMs - nowMs) / 1000);
+    return deltaSeconds > 0 ? deltaSeconds : 0;
+  }
+  return undefined;
+}
 
 export function getFromAddress(appBaseUrl: string): string {
   try {
@@ -102,11 +137,16 @@ export async function sendSingleEmail(params: {
 
   if (!response.ok) {
     const errorText = await readErrorBody(response);
+    const retryAfterSeconds =
+      response.status === 429
+        ? parseRetryAfterSeconds(response.headers.get("retry-after"))
+        : undefined;
     return {
       ok: false,
       indeterminate: isIndeterminateStatus(response.status),
       statusCode: response.status,
       error: errorText,
+      ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
     };
   }
 
@@ -171,11 +211,16 @@ export async function sendBatchEmails(params: {
 
   if (!response.ok) {
     const errorText = await readErrorBody(response);
+    const retryAfterSeconds =
+      response.status === 429
+        ? parseRetryAfterSeconds(response.headers.get("retry-after"))
+        : undefined;
     return {
       ok: false,
       indeterminate: isIndeterminateStatus(response.status),
       statusCode: response.status,
       error: errorText,
+      ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
     };
   }
 
