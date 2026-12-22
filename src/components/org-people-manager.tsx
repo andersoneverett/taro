@@ -26,7 +26,7 @@ export interface SupporterDirectoryRow {
   created_at: string;
   updated_at: string;
   has_portal_account: boolean;
-  attended_rsvp_count: number;
+  attended_count: number;
   upcoming_rsvp_count: number;
   activity_count: number;
   activity_types: string[];
@@ -471,7 +471,7 @@ export function OrgPeopleManager({
 
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--brand-muted)]">
                   <span className="rounded-md bg-[var(--brand-canvas)] px-2 py-0.5 font-medium text-[var(--brand-ink)]">
-                    Attended: {person.attended_rsvp_count}
+                    Attended: {person.attended_count}
                   </span>
                   <span className="rounded-md bg-[var(--brand-canvas)] px-2 py-0.5 font-medium text-[var(--brand-ink)]">
                     Upcoming: {person.upcoming_rsvp_count}

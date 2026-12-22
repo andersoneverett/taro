@@ -233,6 +233,7 @@ describe("Batch C1 Stage C1-1: Schema, RLS & 9 Supporter CRM RPCs", () => {
           activity_type: "yard_sign",
           status: "completed",
           occurred_on: orgToday,
+          fulfilled_on: null,
           title: "Front yard sign",
           notes: "Staff-only placement note",
           amount_cents: null,
@@ -245,6 +246,7 @@ describe("Batch C1 Stage C1-1: Schema, RLS & 9 Supporter CRM RPCs", () => {
           activity_type: "endorsement",
           status: "completed",
           occurred_on: orgToday,
+          fulfilled_on: null,
           title: "Public endorsement",
           notes: "Private endorsement note",
           amount_cents: null,
@@ -257,6 +259,7 @@ describe("Batch C1 Stage C1-1: Schema, RLS & 9 Supporter CRM RPCs", () => {
           activity_type: "donation_pledge",
           status: "completed",
           occurred_on: orgToday,
+          fulfilled_on: orgToday,
           title: "Call time pledge",
           notes: "Major donor note",
           amount_cents: 50000,
@@ -940,6 +943,7 @@ describe("Batch C1 Stage C1-1: Schema, RLS & 9 Supporter CRM RPCs", () => {
       activity_type: "donation_pledge",
       status: "completed",
       occurred_on: lapseToday,
+      fulfilled_on: lapseToday,
       title: "Big pledge",
       notes: "",
       amount_cents: 100000,
@@ -1028,6 +1032,9 @@ describe("Batch C1 Stage C1-1: Schema, RLS & 9 Supporter CRM RPCs", () => {
     expect(orgSum.data?.[0]).toMatchObject({
       total_supporters: 3,
       pledged_donors: null,
+      fulfilled_donors: null,
+      pledged_total_cents: null,
+      fulfilled_total_cents: null,
       portal_activated: 1,
       lapsed_count: 2, // pledgedLapsedId + optedOutLapsedId
       lapsed_days: 30,
@@ -1040,8 +1047,11 @@ describe("Batch C1 Stage C1-1: Schema, RLS & 9 Supporter CRM RPCs", () => {
       p_lapsed_days: 30,
     });
     expect(ctAal1Sum.data?.[0]?.pledged_donors).toBeNull();
+    expect(ctAal1Sum.data?.[0]?.fulfilled_donors).toBeNull();
+    expect(ctAal1Sum.data?.[0]?.pledged_total_cents).toBeNull();
+    expect(ctAal1Sum.data?.[0]?.fulfilled_total_cents).toBeNull();
 
-    // Admin aal2 & call-time organizer aal2 see pledged_donors = 1
+    // Admin aal2 & call-time organizer aal2 see completed pledge under fulfilled_donors/fulfilled_total_cents
     for (const [uid, aal] of [
       [lapseAdmin.id, "aal2"],
       [lapseCt.id, "aal2"],
@@ -1053,7 +1063,10 @@ describe("Batch C1 Stage C1-1: Schema, RLS & 9 Supporter CRM RPCs", () => {
         p_lapsed_days: 30,
       });
       expect(finSum.error).toBeNull();
-      expect(finSum.data?.[0]?.pledged_donors).toBe(1);
+      expect(finSum.data?.[0]?.pledged_donors).toBe(0);
+      expect(finSum.data?.[0]?.fulfilled_donors).toBe(1);
+      expect(finSum.data?.[0]?.pledged_total_cents).toBe(0);
+      expect(finSum.data?.[0]?.fulfilled_total_cents).toBe(100000);
       expect(finSum.data?.[0]?.lapsed_count).toBe(2);
     }
 

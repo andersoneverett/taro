@@ -219,6 +219,7 @@ describe("Batch C1 Stage C1-3: Supporter CRM, Activities, Member Capabilities & 
         activity_type: "donation_pledge",
         status: "completed",
         occurred_on: orgToday,
+        fulfilled_on: orgToday,
         title: "Call time pledge",
         notes: "Confidential pledge note",
         amount_cents: 50000,
@@ -294,9 +295,17 @@ describe("Batch C1 Stage C1-3: Supporter CRM, Activities, Member Capabilities & 
     expect(platList.status).toBe(200);
     expect(platList.headers.get("cache-control")).toBe("no-store");
     const platJson = (await platList.json()) as {
-      summary: { pledged_donors: number | null };
+      summary: {
+        pledged_donors: number | null;
+        fulfilled_donors: number | null;
+        pledged_total_cents: number | null;
+        fulfilled_total_cents: number | null;
+      };
     };
-    expect(platJson.summary.pledged_donors).toBe(1);
+    expect(platJson.summary.pledged_donors).toBe(0);
+    expect(platJson.summary.fulfilled_donors).toBe(1);
+    expect(platJson.summary.pledged_total_cents).toBe(0);
+    expect(platJson.summary.fulfilled_total_cents).toBe(50000);
 
     const platPost = await peoplePost(
       makeRequest(`/api/orgs/${orgASlug}/people`, {
@@ -653,10 +662,18 @@ describe("Batch C1 Stage C1-3: Supporter CRM, Activities, Member Capabilities & 
     );
     expect(ctAal2Filter.status).toBe(200);
     const ctAal2Json = (await ctAal2Filter.json()) as {
-      summary: { pledged_donors: number };
+      summary: {
+        pledged_donors: number;
+        fulfilled_donors: number;
+        pledged_total_cents: number;
+        fulfilled_total_cents: number;
+      };
       people: Array<{ person_id: string }>;
     };
-    expect(ctAal2Json.summary.pledged_donors).toBe(1);
+    expect(ctAal2Json.summary.pledged_donors).toBe(0);
+    expect(ctAal2Json.summary.fulfilled_donors).toBe(1);
+    expect(ctAal2Json.summary.pledged_total_cents).toBe(0);
+    expect(ctAal2Json.summary.fulfilled_total_cents).toBe(50000);
     expect(ctAal2Json.people.map((p) => p.person_id)).toEqual([
       lapsedPledgePersonId,
     ]);

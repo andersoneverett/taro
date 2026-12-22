@@ -405,14 +405,14 @@ isOneToOne: true
                   ]
                 },"people": {
                   Row: {
-                    "created_at": string,"email": string,"first_name": string,"id": string,"last_name": string,"notes": string,"org_id": string,"phone": string | null,"reminders_opt_out": boolean,"sms_consent": boolean,"unsubscribe_key_version": number,"unsubscribe_token_hash": string,"updated_at": string
+                    "availability": (string)[],"bad_email": boolean,"bad_phone": boolean,"created_at": string,"do_not_call": boolean,"do_not_call_at": string | null,"do_not_contact": boolean,"do_not_contact_at": string | null,"email": string,"first_name": string,"id": string,"interests": (string)[],"last_name": string,"next_action_at": string | null,"notes": string,"org_id": string,"owner_person_id": string | null,"phone": string | null,"pipeline_stage": string,"preferred_contact_method": string | null,"preferred_language": string | null,"referral_code": string | null,"referrer_person_id": string | null,"reminders_opt_out": boolean,"skills": (string)[],"sms_consent": boolean,"source_code": string | null,"unsubscribe_key_version": number,"unsubscribe_token_hash": string,"updated_at": string,"utm_campaign": string | null,"utm_medium": string | null,"utm_source": string | null,"ward_precinct": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"email": string,"first_name": string,"id": string,"last_name": string,"notes"?: string,"org_id": string,"phone"?: string | null,"reminders_opt_out"?: boolean,"sms_consent"?: boolean,"unsubscribe_key_version"?: number,"unsubscribe_token_hash": string,"updated_at"?: string
+                    "availability"?: (string)[],"bad_email"?: boolean,"bad_phone"?: boolean,"created_at"?: string,"do_not_call"?: boolean,"do_not_call_at"?: string | null,"do_not_contact"?: boolean,"do_not_contact_at"?: string | null,"email": string,"first_name": string,"id": string,"interests"?: (string)[],"last_name": string,"next_action_at"?: string | null,"notes"?: string,"org_id": string,"owner_person_id"?: string | null,"phone"?: string | null,"pipeline_stage"?: string,"preferred_contact_method"?: string | null,"preferred_language"?: string | null,"referral_code"?: string | null,"referrer_person_id"?: string | null,"reminders_opt_out"?: boolean,"skills"?: (string)[],"sms_consent"?: boolean,"source_code"?: string | null,"unsubscribe_key_version"?: number,"unsubscribe_token_hash": string,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null,"ward_precinct"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"email"?: string,"first_name"?: string,"id"?: string,"last_name"?: string,"notes"?: string,"org_id"?: string,"phone"?: string | null,"reminders_opt_out"?: boolean,"sms_consent"?: boolean,"unsubscribe_key_version"?: number,"unsubscribe_token_hash"?: string,"updated_at"?: string
+                    "availability"?: (string)[],"bad_email"?: boolean,"bad_phone"?: boolean,"created_at"?: string,"do_not_call"?: boolean,"do_not_call_at"?: string | null,"do_not_contact"?: boolean,"do_not_contact_at"?: string | null,"email"?: string,"first_name"?: string,"id"?: string,"interests"?: (string)[],"last_name"?: string,"next_action_at"?: string | null,"notes"?: string,"org_id"?: string,"owner_person_id"?: string | null,"phone"?: string | null,"pipeline_stage"?: string,"preferred_contact_method"?: string | null,"preferred_language"?: string | null,"referral_code"?: string | null,"referrer_person_id"?: string | null,"reminders_opt_out"?: boolean,"skills"?: (string)[],"sms_consent"?: boolean,"source_code"?: string | null,"unsubscribe_key_version"?: number,"unsubscribe_token_hash"?: string,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null,"ward_precinct"?: string | null
                   }
                   Relationships: [
                     {
@@ -427,6 +427,18 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "public_orgs"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "people_owner_org_fkey"
+      columns: ["owner_person_id","org_id"]
+isOneToOne: false
+      referencedRelation: "people"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "people_referrer_org_fkey"
+      columns: ["referrer_person_id","org_id"]
+isOneToOne: false
+      referencedRelation: "people"
+      referencedColumns: ["id","org_id"]
     }
                   ]
                 },"person_accounts": {
@@ -458,6 +470,76 @@ isOneToOne: false
       columns: ["person_id","org_id"]
 isOneToOne: false
       referencedRelation: "people"
+      referencedColumns: ["id","org_id"]
+    }
+                  ]
+                },"person_external_ids": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"external_id": string,"id": string,"org_id": string,"person_id": string,"system": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"external_id": string,"id"?: string,"org_id": string,"person_id": string,"system": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"external_id"?: string,"id"?: string,"org_id"?: string,"person_id"?: string,"system"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "person_external_ids_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_external_ids_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_external_ids_person_id_org_id_fkey"
+      columns: ["person_id","org_id"]
+isOneToOne: false
+      referencedRelation: "people"
+      referencedColumns: ["id","org_id"]
+    }
+                  ]
+                },"person_tags": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"org_id": string,"person_id": string,"tag_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"org_id": string,"person_id": string,"tag_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"org_id"?: string,"person_id"?: string,"tag_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "person_tags_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_tags_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "person_tags_person_id_org_id_fkey"
+      columns: ["person_id","org_id"]
+isOneToOne: false
+      referencedRelation: "people"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "person_tags_tag_id_org_id_fkey"
+      columns: ["tag_id","org_id"]
+isOneToOne: false
+      referencedRelation: "supporter_tags"
       referencedColumns: ["id","org_id"]
     }
                   ]
@@ -511,19 +593,25 @@ isOneToOne: false
                   ]
                 },"rsvps": {
                   Row: {
-                    "created_at": string,"event_id": string,"id": string,"org_id": string,"person_id": string,"shift_id": string,"status": string,"updated_at": string
+                    "created_at": string,"event_id": string,"id": string,"org_id": string,"person_id": string,"referrer_person_id": string | null,"shift_id": string,"source_code": string | null,"status": string,"updated_at": string,"utm_campaign": string | null,"utm_medium": string | null,"utm_source": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"event_id": string,"id"?: string,"org_id": string,"person_id": string,"shift_id": string,"status": string,"updated_at"?: string
+                    "created_at"?: string,"event_id": string,"id"?: string,"org_id": string,"person_id": string,"referrer_person_id"?: string | null,"shift_id": string,"source_code"?: string | null,"status": string,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"event_id"?: string,"id"?: string,"org_id"?: string,"person_id"?: string,"shift_id"?: string,"status"?: string,"updated_at"?: string
+                    "created_at"?: string,"event_id"?: string,"id"?: string,"org_id"?: string,"person_id"?: string,"referrer_person_id"?: string | null,"shift_id"?: string,"source_code"?: string | null,"status"?: string,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
                   }
                   Relationships: [
                     {
       foreignKeyName: "rsvps_person_id_org_id_fkey"
       columns: ["person_id","org_id"]
+isOneToOne: false
+      referencedRelation: "people"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "rsvps_referrer_org_fkey"
+      columns: ["referrer_person_id","org_id"]
 isOneToOne: false
       referencedRelation: "people"
       referencedColumns: ["id","org_id"]
@@ -539,6 +627,32 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "shifts"
       referencedColumns: ["id","event_id","org_id"]
+    }
+                  ]
+                },"saved_segments": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"description": string,"filter_spec": NonNullable<Json>,"id": string,"name": string,"org_id": string,"requires_financial_access": boolean,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"description"?: string,"filter_spec": NonNullable<Json>,"id"?: string,"name": string,"org_id": string,"requires_financial_access"?: boolean,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"description"?: string,"filter_spec"?: NonNullable<Json>,"id"?: string,"name"?: string,"org_id"?: string,"requires_financial_access"?: boolean,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "saved_segments_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "saved_segments_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
     }
                   ]
                 },"shifts": {
@@ -569,14 +683,14 @@ isOneToOne: false
                   ]
                 },"supporter_activities": {
                   Row: {
-                    "activity_type": string,"amount_cents": number | null,"created_at": string,"created_by": string | null,"created_by_person_id": string | null,"id": string,"notes": string,"occurred_on": string,"org_id": string,"person_id": string,"status": string,"title": string,"updated_at": string,"visibility": string
+                    "activity_type": string,"amount_cents": number | null,"created_at": string,"created_by": string | null,"created_by_person_id": string | null,"fulfilled_on": string | null,"id": string,"notes": string,"occurred_on": string,"org_id": string,"person_id": string,"status": string,"title": string,"updated_at": string,"visibility": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "activity_type": string,"amount_cents"?: number | null,"created_at"?: string,"created_by"?: string | null,"created_by_person_id"?: string | null,"id"?: string,"notes"?: string,"occurred_on": string,"org_id": string,"person_id": string,"status"?: string,"title": string,"updated_at"?: string,"visibility"?: string
+                    "activity_type": string,"amount_cents"?: number | null,"created_at"?: string,"created_by"?: string | null,"created_by_person_id"?: string | null,"fulfilled_on"?: string | null,"id"?: string,"notes"?: string,"occurred_on": string,"org_id": string,"person_id": string,"status"?: string,"title": string,"updated_at"?: string,"visibility"?: string
                   }
                   Update: {
-                    "activity_type"?: string,"amount_cents"?: number | null,"created_at"?: string,"created_by"?: string | null,"created_by_person_id"?: string | null,"id"?: string,"notes"?: string,"occurred_on"?: string,"org_id"?: string,"person_id"?: string,"status"?: string,"title"?: string,"updated_at"?: string,"visibility"?: string
+                    "activity_type"?: string,"amount_cents"?: number | null,"created_at"?: string,"created_by"?: string | null,"created_by_person_id"?: string | null,"fulfilled_on"?: string | null,"id"?: string,"notes"?: string,"occurred_on"?: string,"org_id"?: string,"person_id"?: string,"status"?: string,"title"?: string,"updated_at"?: string,"visibility"?: string
                   }
                   Relationships: [
                     {
@@ -603,6 +717,32 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "people"
       referencedColumns: ["id","org_id"]
+    }
+                  ]
+                },"supporter_tags": {
+                  Row: {
+                    "color": string,"created_at": string,"created_by": string | null,"id": string,"name": string,"org_id": string,"slug": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "color"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"org_id": string,"slug": string
+                  }
+                  Update: {
+                    "color"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"org_id"?: string,"slug"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "supporter_tags_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "supporter_tags_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
     }
                   ]
                 },"weekly_digest_sends": {
@@ -717,7 +857,50 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "cancel_event":
+            "assign_supporter_owner_and_next_action":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_next_action_at": string,"p_org_id": string,"p_owner_person_id": string,"p_person_id": string,"p_pipeline_stage"?: string }; Returns: {
+              "availability": (string)[],
+"bad_email": boolean,
+"bad_phone": boolean,
+"created_at": string,
+"do_not_call": boolean,
+"do_not_call_at": string | null,
+"do_not_contact": boolean,
+"do_not_contact_at": string | null,
+"email": string,
+"first_name": string,
+"id": string,
+"interests": (string)[],
+"last_name": string,
+"next_action_at": string | null,
+"notes": string,
+"org_id": string,
+"owner_person_id": string | null,
+"phone": string | null,
+"pipeline_stage": string,
+"preferred_contact_method": string | null,
+"preferred_language": string | null,
+"referral_code": string | null,
+"referrer_person_id": string | null,
+"reminders_opt_out": boolean,
+"skills": (string)[],
+"sms_consent": boolean,
+"source_code": string | null,
+"unsubscribe_key_version": number,
+"unsubscribe_token_hash": string,
+"updated_at": string,
+"utm_campaign": string | null,
+"utm_medium": string | null,
+"utm_source": string | null,
+"ward_precinct": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "people"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"cancel_event":
 { Args: { "p_event_id": string,"p_org_id": string }; Returns: {
               "cancelled_rsvp_count": number,"cancelled_shift_count": number,"event_id": string,"queued_outbox_count": number
             }[]
@@ -773,13 +956,32 @@ isOneToOne: false
               "manage_token_id": string,"outbox_id": string,"outcome": string,"person_id": string
             }[]
                            },
+"create_saved_segment":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_description": string,"p_filter_spec": Json,"p_name": string,"p_org_id": string }; Returns: {
+              "created_at": string,
+"created_by": string | null,
+"description": string,
+"filter_spec": NonNullable<Json>,
+"id": string,
+"name": string,
+"org_id": string,
+"requires_financial_access": boolean,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "saved_segments"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "create_supporter_activity":
-{ Args: { "p_activity_type": string,"p_actor_aal": string,"p_actor_user_id": string,"p_amount_cents": number,"p_notes": string,"p_occurred_on": string,"p_org_id": string,"p_person_id": string,"p_status": string,"p_title": string,"p_visibility"?: string }; Returns: {
+{ Args: { "p_activity_type": string,"p_actor_aal": string,"p_actor_user_id": string,"p_amount_cents": number,"p_fulfilled_on"?: string,"p_notes": string,"p_occurred_on": string,"p_org_id": string,"p_person_id": string,"p_status": string,"p_title": string,"p_visibility"?: string }; Returns: {
               "activity_type": string,
 "amount_cents": number | null,
 "created_at": string,
 "created_by": string | null,
 "created_by_person_id": string | null,
+"fulfilled_on": string | null,
 "id": string,
 "notes": string,
 "occurred_on": string,
@@ -797,20 +999,41 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "create_supporter_person":
-{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_email": string,"p_first_name": string,"p_last_name": string,"p_notes": string,"p_org_id": string,"p_person_id": string,"p_phone": string,"p_unsub_hash": string,"p_unsub_key_ver": number }; Returns: {
-              "created_at": string,
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_availability"?: (string)[],"p_bad_email"?: boolean,"p_bad_phone"?: boolean,"p_do_not_call"?: boolean,"p_do_not_contact"?: boolean,"p_email": string,"p_first_name": string,"p_interests"?: (string)[],"p_last_name": string,"p_next_action_at"?: string,"p_notes": string,"p_org_id": string,"p_owner_person_id"?: string,"p_person_id": string,"p_phone": string,"p_pipeline_stage"?: string,"p_preferred_contact_method"?: string,"p_preferred_language"?: string,"p_referrer_person_id"?: string,"p_skills"?: (string)[],"p_source_code"?: string,"p_unsub_hash": string,"p_unsub_key_ver": number,"p_utm_campaign"?: string,"p_utm_medium"?: string,"p_utm_source"?: string,"p_ward_precinct"?: string }; Returns: {
+              "availability": (string)[],
+"bad_email": boolean,
+"bad_phone": boolean,
+"created_at": string,
+"do_not_call": boolean,
+"do_not_call_at": string | null,
+"do_not_contact": boolean,
+"do_not_contact_at": string | null,
 "email": string,
 "first_name": string,
 "id": string,
+"interests": (string)[],
 "last_name": string,
+"next_action_at": string | null,
 "notes": string,
 "org_id": string,
+"owner_person_id": string | null,
 "phone": string | null,
+"pipeline_stage": string,
+"preferred_contact_method": string | null,
+"preferred_language": string | null,
+"referral_code": string | null,
+"referrer_person_id": string | null,
 "reminders_opt_out": boolean,
+"skills": (string)[],
 "sms_consent": boolean,
+"source_code": string | null,
 "unsubscribe_key_version": number,
 "unsubscribe_token_hash": string,
-"updated_at": string
+"updated_at": string,
+"utm_campaign": string | null,
+"utm_medium": string | null,
+"utm_source": string | null,
+"ward_precinct": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -818,11 +1041,36 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"create_supporter_tag":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_color"?: string,"p_name": string,"p_org_id": string,"p_slug": string }; Returns: {
+              "color": string,
+"created_at": string,
+"created_by": string | null,
+"id": string,
+"name": string,
+"org_id": string,
+"slug": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "supporter_tags"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "delete_field_log_entry":
 { Args: { "p_actor_user_id": string,"p_id": string,"p_org_id": string }; Returns: Json
                            },
+"delete_person_external_id":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_org_id": string,"p_person_id": string,"p_system": string }; Returns: string
+                           },
+"delete_saved_segment":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_org_id": string,"p_segment_id": string }; Returns: string
+                           },
 "delete_supporter_activity":
 { Args: { "p_activity_id": string,"p_actor_aal": string,"p_actor_user_id": string,"p_org_id": string,"p_person_id": string }; Returns: string
+                           },
+"delete_supporter_tag":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_org_id": string,"p_tag_id": string }; Returns: string
                            },
 "disable_org_weekly_digest_by_unsubscribe":
 { Args: { "p_org_id": string }; Returns: Json
@@ -830,12 +1078,15 @@ isOneToOne: false
 "duplicate_event":
 { Args: { "p_actor_id": string,"p_event_id": string,"p_new_shifts": Json,"p_org_id": string }; Returns: string
                            },
+"ensure_person_referral_code":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_code": string,"p_org_id": string,"p_person_id": string }; Returns: string
+                           },
 "find_auth_user_id_by_email":
 { Args: { "p_email": string }; Returns: string
                            },
 "get_org_supporter_summary":
 { Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_lapsed_days"?: number,"p_org_id": string }; Returns: {
-              "attended_volunteers": number,"endorsements": number,"house_party_hosts": number,"lapsed_count": number,"lapsed_days": number,"pledged_donors": number,"portal_activated": number,"total_supporters": number,"volunteers": number,"yard_sign_hosts": number
+              "attended_volunteers": number,"endorsements": number,"fulfilled_donors": number,"fulfilled_total_cents": number,"house_party_hosts": number,"lapsed_count": number,"lapsed_days": number,"pledged_donors": number,"pledged_total_cents": number,"portal_activated": number,"total_supporters": number,"volunteers": number,"yard_sign_hosts": number
             }[]
                            },
 "get_weekly_digest_stats":
@@ -860,8 +1111,13 @@ isOneToOne: false
             }[]
                            },
 "list_org_supporters":
-{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_lapsed_days"?: number,"p_org_id": string,"p_page"?: number,"p_page_size"?: number,"p_search"?: string,"p_type"?: string }; Returns: {
-              "activity_count": number,"activity_types": (string)[],"attended_rsvp_count": number,"created_at": string,"email": string,"first_name": string,"has_portal_account": boolean,"is_lapsed": boolean,"last_contacted_on": string,"last_engaged_on": string,"last_name": string,"person_id": string,"phone": string,"reminders_opt_out": boolean,"total_count": number,"upcoming_rsvp_count": number,"updated_at": string
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_filter_spec"?: Json,"p_include_dnc"?: boolean,"p_lapsed_days"?: number,"p_org_id": string,"p_page"?: number,"p_page_size"?: number,"p_search"?: string,"p_segment_id"?: string,"p_sort_by"?: string,"p_type"?: string }; Returns: {
+              "activity_count": number,"activity_types": (string)[],"attended_count": number,"bad_email": boolean,"bad_phone": boolean,"created_at": string,"do_not_call": boolean,"do_not_contact": boolean,"email": string,"first_name": string,"has_portal_account": boolean,"is_contactable_email": boolean,"is_contactable_phone": boolean,"is_email_suppressed": boolean,"is_lapsed": boolean,"is_repeat_volunteer": boolean,"last_attended_on": string,"last_contacted_on": string,"last_engaged_on": string,"last_name": string,"next_action_at": string,"no_show_count": number,"owner_person_id": string,"person_id": string,"phone": string,"pipeline_stage": string,"preferred_contact_method": string,"preferred_language": string,"reminders_opt_out": boolean,"show_rate": number,"source_code": string,"tag_ids": (string)[],"total_count": number,"upcoming_rsvp_count": number,"updated_at": string,"ward_precinct": string
+            }[]
+                           },
+"list_saved_segments_with_counts":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_org_id": string }; Returns: {
+              "created_at": string,"created_by": string,"description": string,"filter_spec": Json,"id": string,"match_count": number,"name": string,"org_id": string,"requires_financial_access": boolean,"updated_at": string
             }[]
                            },
 "prune_expired_email_payloads":
@@ -877,6 +1133,12 @@ isOneToOne: false
                            },
 "reset_org_email_template":
 { Args: { "p_actor_user_id": string,"p_org_id": string,"p_template_key": string }; Returns: Json
+                           },
+"rotate_person_referral_code":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_new_code"?: string,"p_org_id": string,"p_person_id": string }; Returns: string
+                           },
+"set_person_tags":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_org_id": string,"p_person_id": string,"p_tag_ids": (string)[] }; Returns: (string)[]
                            },
 "update_field_log_entry":
 { Args: { "p_activity_date": string,"p_activity_type": string,"p_actor_user_id": string,"p_attempts": number,"p_contacts": number,"p_event_id": string,"p_id": string,"p_notes": string,"p_org_id": string,"p_shift_id": string,"p_support_ids": number,"p_volunteers_attended": number }; Returns: {
@@ -932,18 +1194,37 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"update_saved_segment":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_description": string,"p_filter_spec": Json,"p_name": string,"p_org_id": string,"p_segment_id": string }; Returns: {
+              "created_at": string,
+"created_by": string | null,
+"description": string,
+"filter_spec": NonNullable<Json>,
+"id": string,
+"name": string,
+"org_id": string,
+"requires_financial_access": boolean,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "saved_segments"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "update_shift_times":
 { Args: { "p_ends_at": string,"p_org_id": string,"p_shift_id": string,"p_starts_at": string }; Returns: {
               "queued_outbox_count": number,"sequence": number,"shift_id": string
             }[]
                            },
 "update_supporter_activity":
-{ Args: { "p_activity_id": string,"p_activity_type"?: string,"p_actor_aal": string,"p_actor_user_id": string,"p_amount_cents": number,"p_notes": string,"p_occurred_on": string,"p_org_id": string,"p_person_id": string,"p_status": string,"p_title": string,"p_visibility": string }; Returns: {
+{ Args: { "p_activity_id": string,"p_activity_type"?: string,"p_actor_aal": string,"p_actor_user_id": string,"p_amount_cents": number,"p_fulfilled_on"?: string,"p_notes": string,"p_occurred_on": string,"p_org_id": string,"p_person_id": string,"p_status": string,"p_title": string,"p_visibility": string }; Returns: {
               "activity_type": string,
 "amount_cents": number | null,
 "created_at": string,
 "created_by": string | null,
 "created_by_person_id": string | null,
+"fulfilled_on": string | null,
 "id": string,
 "notes": string,
 "occurred_on": string,
@@ -961,20 +1242,41 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "update_supporter_person":
-{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_first_name": string,"p_last_name": string,"p_notes": string,"p_org_id": string,"p_person_id": string,"p_phone": string }; Returns: {
-              "created_at": string,
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_availability"?: (string)[],"p_bad_email"?: boolean,"p_bad_phone"?: boolean,"p_clear_next_action"?: boolean,"p_clear_owner"?: boolean,"p_clear_preferred_contact_method"?: boolean,"p_clear_preferred_language"?: boolean,"p_clear_ward_precinct"?: boolean,"p_do_not_call"?: boolean,"p_do_not_contact"?: boolean,"p_first_name": string,"p_interests"?: (string)[],"p_last_name": string,"p_next_action_at"?: string,"p_notes": string,"p_org_id": string,"p_owner_person_id"?: string,"p_person_id": string,"p_phone": string,"p_pipeline_stage"?: string,"p_preferred_contact_method"?: string,"p_preferred_language"?: string,"p_skills"?: (string)[],"p_ward_precinct"?: string }; Returns: {
+              "availability": (string)[],
+"bad_email": boolean,
+"bad_phone": boolean,
+"created_at": string,
+"do_not_call": boolean,
+"do_not_call_at": string | null,
+"do_not_contact": boolean,
+"do_not_contact_at": string | null,
 "email": string,
 "first_name": string,
 "id": string,
+"interests": (string)[],
 "last_name": string,
+"next_action_at": string | null,
 "notes": string,
 "org_id": string,
+"owner_person_id": string | null,
 "phone": string | null,
+"pipeline_stage": string,
+"preferred_contact_method": string | null,
+"preferred_language": string | null,
+"referral_code": string | null,
+"referrer_person_id": string | null,
 "reminders_opt_out": boolean,
+"skills": (string)[],
 "sms_consent": boolean,
+"source_code": string | null,
 "unsubscribe_key_version": number,
 "unsubscribe_token_hash": string,
-"updated_at": string
+"updated_at": string,
+"utm_campaign": string | null,
+"utm_medium": string | null,
+"utm_source": string | null,
+"ward_precinct": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -996,6 +1298,23 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "org_email_templates"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"upsert_person_external_id":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_external_id": string,"p_org_id": string,"p_person_id": string,"p_system": string }; Returns: {
+              "created_at": string,
+"created_by": string | null,
+"external_id": string,
+"id": string,
+"org_id": string,
+"person_id": string,
+"system": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "person_external_ids"
         isOneToOne: true
         isSetofReturn: false
       } },
