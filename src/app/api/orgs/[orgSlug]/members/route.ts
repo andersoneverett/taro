@@ -26,19 +26,38 @@ export async function GET(
   }
 
   const admin = createSupabaseAdminClient();
-  const { data: members, error } = await admin.rpc("list_org_members", {
-    p_org_id: guard.org.id,
-  });
+  const [{ data: members, error }, { data: capRows, error: capErr }] =
+    await Promise.all([
+      admin.rpc("list_org_members", {
+        p_org_id: guard.org.id,
+      }),
+      admin
+        .from("memberships")
+        .select("id, can_call_time")
+        .eq("org_id", guard.org.id),
+    ]);
 
-  if (error) {
+  if (error || capErr) {
     return guard.applyCookies(
-      NextResponse.json({ error: "Failed to load members" }, { status: 500 }),
+      NextResponse.json(
+        { error: "Failed to load members" },
+        { status: 500, headers: { "Cache-Control": "no-store" } },
+      ),
     );
   }
 
+  const capMap = new Map(
+    (capRows ?? []).map((row) => [row.id, Boolean(row.can_call_time)]),
+  );
+
   return guard.applyCookies(
     NextResponse.json(
-      { members: members ?? [] },
+      {
+        members: (members ?? []).map((member) => ({
+          ...member,
+          can_call_time: capMap.get(member.membership_id) ?? false,
+        })),
+      },
       { status: 200, headers: { "Cache-Control": "no-store" } },
     ),
   );
