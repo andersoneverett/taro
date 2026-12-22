@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import {
+  EventCheckInRoster,
+  type RosterRsvpItem,
+} from "@/components/event-checkin-roster";
 
 export interface EventDetailShift {
   id: string;
@@ -34,6 +38,8 @@ interface EventDetailEditorProps {
   orgTimezone: string;
   isSuspended: boolean;
   initialEvent: EventDetailData;
+  initialRsvps?: RosterRsvpItem[];
+  initialTab?: "checkin" | "edit";
 }
 
 function toLocalInputValue(iso: string): string {
@@ -47,8 +53,11 @@ export function EventDetailEditor({
   orgTimezone,
   isSuspended,
   initialEvent,
+  initialRsvps = [],
+  initialTab = "edit",
 }: EventDetailEditorProps) {
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<"checkin" | "edit">(initialTab);
   const [eventData, setEventData] = useState<EventDetailData>(initialEvent);
   const [title, setTitle] = useState(initialEvent.title);
   const [description, setDescription] = useState(initialEvent.description);
@@ -352,6 +361,47 @@ export function EventDetailEditor({
         </div>
       </div>
 
+      <div className="flex flex-wrap gap-2 border-b border-[var(--brand-border)] pb-3" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "checkin"}
+          onClick={() => setActiveTab("checkin")}
+          className={`min-h-[44px] rounded-lg px-4 text-sm font-semibold transition-colors ${
+            activeTab === "checkin"
+              ? "bg-[var(--brand-primary)] text-white"
+              : "bg-white text-[var(--brand-ink)] border border-[var(--brand-border)] hover:bg-[var(--brand-surface)]"
+          }`}
+        >
+          Check-In &amp; Roster
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "edit"}
+          onClick={() => setActiveTab("edit")}
+          className={`min-h-[44px] rounded-lg px-4 text-sm font-semibold transition-colors ${
+            activeTab === "edit"
+              ? "bg-[var(--brand-primary)] text-white"
+              : "bg-white text-[var(--brand-ink)] border border-[var(--brand-border)] hover:bg-[var(--brand-surface)]"
+          }`}
+        >
+          Edit Event &amp; Shifts
+        </button>
+      </div>
+
+      {activeTab === "checkin" ? (
+        <EventCheckInRoster
+          orgSlug={orgSlug}
+          orgTimezone={orgTimezone}
+          eventId={eventData.id}
+          isSuspended={isSuspended}
+          eventStatus={eventData.status}
+          shifts={eventData.shifts}
+          initialRsvps={initialRsvps}
+        />
+      ) : (
+      <>
       {error ? (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           {error}
@@ -647,6 +697,8 @@ export function EventDetailEditor({
           })}
         </ul>
       </section>
+      </>
+      )}
     </div>
   );
 }

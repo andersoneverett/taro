@@ -511,6 +511,12 @@ export function EventsManager({
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link
+                  href={`/app/${orgSlug}/events/${ev.id}?tab=checkin`}
+                  className="rounded-lg bg-[var(--brand-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+                >
+                  Check-In
+                </Link>
+                <Link
                   href={`/app/${orgSlug}/events/${ev.id}`}
                   className="rounded-lg border border-[var(--brand-border)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
                 >

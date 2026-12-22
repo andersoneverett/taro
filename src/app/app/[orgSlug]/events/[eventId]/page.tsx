@@ -9,10 +9,17 @@ import {
 
 interface EventDetailPageProps {
   params: Promise<{ orgSlug: string; eventId: string }>;
+  searchParams?: Promise<{ tab?: string }>;
 }
 
-export default async function EventDetailPage({ params }: EventDetailPageProps) {
+export default async function EventDetailPage({
+  params,
+  searchParams,
+}: EventDetailPageProps) {
   const { orgSlug, eventId } = await params;
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const initialTab: "checkin" | "edit" =
+    resolvedSearchParams?.tab === "checkin" ? "checkin" : "edit";
   const supabase = await createSupabaseServerClient();
   const auth = await resolveAuthState(supabase);
   if (!auth) {
@@ -38,18 +45,48 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
     redirect(mfaRedirectPath(auth, `/app/${org.slug}/events/${eventId}`));
   }
 
-  const { data: event } = await admin
-    .from("events")
-    .select(
-      "id, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name, event_private_details(join_url), shifts(id, starts_at, ends_at, capacity, status, sequence)",
-    )
-    .eq("id", eventId)
-    .eq("org_id", org.id)
-    .maybeSingle();
+  const [{ data: event }, { data: rsvpRows }] = await Promise.all([
+    admin
+      .from("events")
+      .select(
+        "id, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name, event_private_details(join_url), shifts(id, starts_at, ends_at, capacity, status, sequence)",
+      )
+      .eq("id", eventId)
+      .eq("org_id", org.id)
+      .maybeSingle(),
+    admin
+      .from("rsvps")
+      .select(
+        "id, shift_id, person_id, status, created_at, updated_at, people!inner(id, first_name, last_name, email, phone, reminders_opt_out)",
+      )
+      .eq("event_id", eventId)
+      .eq("org_id", org.id)
+      .order("created_at", { ascending: true }),
+  ]);
 
   if (!event) {
     notFound();
   }
+
+  const initialRsvps = (rsvpRows ?? []).map((row) => {
+    const person = Array.isArray(row.people) ? row.people[0]! : row.people;
+    return {
+      id: row.id,
+      shift_id: row.shift_id,
+      person_id: row.person_id,
+      status: row.status as "confirmed" | "cancelled" | "attended" | "no_show",
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+      person: {
+        id: person.id,
+        first_name: person.first_name,
+        last_name: person.last_name,
+        email: person.email,
+        phone: person.phone,
+        reminders_opt_out: person.reminders_opt_out,
+      },
+    };
+  });
 
   const priv = Array.isArray(event.event_private_details)
     ? event.event_private_details[0]
@@ -67,6 +104,8 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
       orgSlug={org.slug}
       orgTimezone={org.timezone}
       isSuspended={org.status !== "active"}
+      initialTab={initialTab}
+      initialRsvps={initialRsvps}
       initialEvent={{
         id: event.id,
         title: event.title,

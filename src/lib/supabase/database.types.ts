@@ -543,6 +543,11 @@ isOneToOne: false
 "prune_expired_rate_limits":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"record_walk_in":
+{ Args: { "p_event_id": string,"p_org_id": string,"p_person_id": string,"p_person_input": Json,"p_shift_id": string,"p_unsub_hash": string,"p_unsub_key_ver": number }; Returns: {
+              "person_id": string,"rsvp_id": string,"status": string,"was_existing_rsvp": boolean
+            }[]
+                           },
 "update_shift_times":
 { Args: { "p_ends_at": string,"p_org_id": string,"p_shift_id": string,"p_starts_at": string }; Returns: {
               "queued_outbox_count": number,"sequence": number,"shift_id": string

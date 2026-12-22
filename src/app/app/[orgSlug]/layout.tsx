@@ -60,7 +60,8 @@ export default async function OrgDashboardLayout({
           className="border-b border-amber-300 bg-amber-50 px-6 py-3 text-center text-sm font-medium text-amber-950"
         >
           This organization is currently suspended and read-only. Changes to
-          settings and team memberships are disabled.
+          events, check-ins, settings, people, and team memberships are disabled
+          (admins may still export CSV data).
         </div>
       ) : null}
 
