@@ -27,11 +27,12 @@ export async function GET(
     { data: people, error: peopleErr },
     { data: events, error: eventsErr },
     { data: rsvps, error: rsvpsErr },
+    { data: externalIds, error: externalIdsErr },
   ] = await Promise.all([
     admin
       .from("people")
       .select(
-        "id, first_name, last_name, email, phone, reminders_opt_out, sms_consent, created_at",
+        "id, first_name, last_name, email, phone, reminders_opt_out, sms_consent, created_at, source_code, ward_precinct, pipeline_stage, do_not_call, do_not_contact, bad_email, bad_phone, preferred_contact_method",
       )
       .eq("org_id", guard.org.id)
       .order("created_at", { ascending: true })
@@ -47,9 +48,13 @@ export async function GET(
       )
       .eq("org_id", guard.org.id)
       .order("created_at", { ascending: true }),
+    admin
+      .from("person_external_ids")
+      .select("person_id, system, external_id")
+      .eq("org_id", guard.org.id),
   ]);
 
-  if (peopleErr || eventsErr || rsvpsErr) {
+  if (peopleErr || eventsErr || rsvpsErr || externalIdsErr) {
     return guard.applyCookies(
       NextResponse.json(
         {
@@ -57,6 +62,7 @@ export async function GET(
             peopleErr?.message ??
             eventsErr?.message ??
             rsvpsErr?.message ??
+            externalIdsErr?.message ??
             "Failed to export people",
         },
         { status: 500 },
@@ -65,6 +71,36 @@ export async function GET(
   }
 
   const eventTitleMap = new Map((events ?? []).map((ev) => [ev.id, ev.title]));
+
+  const externalIdsByPerson = new Map<
+    string,
+    {
+      van: string | null;
+      actblue: string | null;
+      action_network: string | null;
+      ngp: string | null;
+    }
+  >();
+  for (const ext of externalIds ?? []) {
+    const entry = externalIdsByPerson.get(ext.person_id) ?? {
+      van: null,
+      actblue: null,
+      action_network: null,
+      ngp: null,
+    };
+    if (
+      ext.system === "van" ||
+      ext.system === "actblue" ||
+      ext.system === "action_network" ||
+      ext.system === "ngp"
+    ) {
+      entry[ext.system] = ext.external_id;
+    }
+    externalIdsByPerson.set(ext.person_id, entry);
+  }
+
+  const attendedShiftsByPerson = new Map<string, Set<string>>();
+  const noShowShiftsByPerson = new Map<string, Set<string>>();
 
   const rsvpsByPerson = new Map<
     string,
@@ -96,6 +132,16 @@ export async function GET(
       updated_at: row.updated_at,
     });
     rsvpsByPerson.set(row.person_id, list);
+
+    if (row.status === "attended") {
+      const set = attendedShiftsByPerson.get(row.person_id) ?? new Set<string>();
+      set.add(row.shift_id);
+      attendedShiftsByPerson.set(row.person_id, set);
+    } else if (row.status === "no_show") {
+      const set = noShowShiftsByPerson.get(row.person_id) ?? new Set<string>();
+      set.add(row.shift_id);
+      noShowShiftsByPerson.set(row.person_id, set);
+    }
   }
 
   const headers = [
@@ -116,10 +162,49 @@ export async function GET(
     "rsvp_status",
     "rsvp_created_at",
     "rsvp_updated_at",
+    "source_code",
+    "ward_precinct",
+    "pipeline_stage",
+    "do_not_call",
+    "do_not_contact",
+    "bad_email",
+    "bad_phone",
+    "preferred_contact_method",
+    "van_id",
+    "actblue_id",
+    "action_network_id",
+    "ngp_id",
+    "attended_count",
+    "no_show_count",
+    "show_rate",
   ];
 
-  const rows: Array<Array<string | boolean | null>> = [];
+  const rows: Array<Array<string | number | boolean | null>> = [];
   for (const person of people ?? []) {
+    const ext = externalIdsByPerson.get(person.id);
+    const attendedCount = attendedShiftsByPerson.get(person.id)?.size ?? 0;
+    const noShowCount = noShowShiftsByPerson.get(person.id)?.size ?? 0;
+    const denom = attendedCount + noShowCount;
+    const showRate =
+      denom > 0 ? Number((attendedCount / denom).toFixed(4)) : null;
+    const c15Cols: Array<string | number | boolean | null> = [
+      person.source_code,
+      person.ward_precinct,
+      person.pipeline_stage,
+      person.do_not_call,
+      person.do_not_contact,
+      person.bad_email,
+      person.bad_phone,
+      person.preferred_contact_method,
+      ext?.van ?? null,
+      ext?.actblue ?? null,
+      ext?.action_network ?? null,
+      ext?.ngp ?? null,
+      attendedCount,
+      noShowCount,
+      showRate,
+    ];
+
     const personRsvps = rsvpsByPerson.get(person.id) ?? [];
     if (personRsvps.length === 0) {
       rows.push([
@@ -140,6 +225,7 @@ export async function GET(
         null,
         null,
         null,
+        ...c15Cols,
       ]);
     } else {
       for (const rsvp of personRsvps) {
@@ -161,6 +247,7 @@ export async function GET(
           rsvp.status,
           rsvp.created_at,
           rsvp.updated_at,
+          ...c15Cols,
         ]);
       }
     }

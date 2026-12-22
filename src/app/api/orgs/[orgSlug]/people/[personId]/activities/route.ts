@@ -11,6 +11,7 @@ import {
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
   createSupporterActivitySchema,
+  validateActivityFulfilledOnForOrgToday,
   validateActivityOccurredOnForOrgToday,
 } from "@/lib/validation/supporters";
 
@@ -97,6 +98,21 @@ export async function POST(
     );
   }
 
+  const fulfilledCheck = validateActivityFulfilledOnForOrgToday(
+    parsed.data.activity_type,
+    parsed.data.status,
+    parsed.data.fulfilled_on,
+    orgToday,
+  );
+  if (!fulfilledCheck.ok) {
+    return guard.applyCookies(
+      NextResponse.json(
+        { error: fulfilledCheck.message, code: "validation_error" },
+        { status: 422, headers: NO_STORE },
+      ),
+    );
+  }
+
   const admin = createSupabaseAdminClient();
   const { data: activity, error } = await admin.rpc(
     "create_supporter_activity",
@@ -112,6 +128,7 @@ export async function POST(
       p_notes: parsed.data.notes,
       p_amount_cents: parsed.data.amount_cents as unknown as number,
       p_visibility: parsed.data.visibility,
+      p_fulfilled_on: parsed.data.fulfilled_on as unknown as string,
     },
   );
 

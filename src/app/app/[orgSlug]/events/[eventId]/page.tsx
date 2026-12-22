@@ -58,7 +58,7 @@ export default async function EventDetailPage({
     admin
       .from("rsvps")
       .select(
-        "id, shift_id, person_id, status, created_at, updated_at, people!inner(id, first_name, last_name, email, phone, reminders_opt_out)",
+        "id, shift_id, person_id, status, created_at, updated_at, people!rsvps_person_id_org_id_fkey!inner(id, first_name, last_name, email, phone, reminders_opt_out)",
       )
       .eq("event_id", eventId)
       .eq("org_id", org.id)

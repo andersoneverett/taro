@@ -7,7 +7,9 @@ import {
   writeAuditLog,
 } from "@/lib/auth/guards";
 import {
+  buildOrgReferralUrl,
   computeSupporterEngagement,
+  computeSupporterReliability,
   formatOrgLocalDate,
   mapSupporterRpcError,
   sanitizeStaffPersonRow,
@@ -88,7 +90,7 @@ export async function GET(
   const { data: person, error: personErr } = await admin
     .from("people")
     .select(
-      "id, org_id, first_name, last_name, email, phone, notes, reminders_opt_out, sms_consent, created_at, updated_at",
+      "id, org_id, first_name, last_name, email, phone, notes, reminders_opt_out, sms_consent, source_code, utm_source, utm_medium, utm_campaign, referrer_person_id, referral_code, ward_precinct, preferred_language, skills, availability, interests, owner_person_id, next_action_at, pipeline_stage, do_not_call, do_not_call_at, do_not_contact, do_not_contact_at, bad_email, bad_phone, preferred_contact_method, created_at, updated_at",
     )
     .eq("id", personId)
     .eq("org_id", guard.org.id)
@@ -114,7 +116,7 @@ export async function GET(
   let activitiesPageQuery = admin
     .from("supporter_activities")
     .select(
-      "id, org_id, person_id, activity_type, status, occurred_on, title, notes, amount_cents, visibility, created_by, created_by_person_id, created_at, updated_at",
+      "id, org_id, person_id, activity_type, status, occurred_on, fulfilled_on, title, notes, amount_cents, visibility, created_by, created_by_person_id, created_at, updated_at",
       { count: "exact" },
     )
     .eq("org_id", guard.org.id)
@@ -127,8 +129,27 @@ export async function GET(
     );
   }
 
+  let externalIdsQuery = admin
+    .from("person_external_ids")
+    .select("id, system, external_id, created_at, updated_at")
+    .eq("org_id", guard.org.id)
+    .eq("person_id", personId)
+    .order("system", { ascending: true });
+
+  if (!canFinancial) {
+    externalIdsQuery = externalIdsQuery.in("system", [
+      "van",
+      "action_network",
+    ]);
+  }
+
   const [
     portalRes,
+    tagsRes,
+    externalIdsRes,
+    suppressionRes,
+    ownerRes,
+    referrerRes,
     allRsvpsEngRes,
     allActivitiesEngRes,
     rsvpsPageRes,
@@ -140,10 +161,37 @@ export async function GET(
       .eq("org_id", guard.org.id)
       .eq("person_id", personId)
       .maybeSingle(),
-    // Full-history engagement queries (never truncated by the 50-row slice).
+    admin
+      .from("person_tags")
+      .select("supporter_tags!inner(id, name, slug, color)")
+      .eq("org_id", guard.org.id)
+      .eq("person_id", personId),
+    externalIdsQuery,
+    admin
+      .from("email_suppressions")
+      .select("email")
+      .eq("email", person.email.toLowerCase())
+      .maybeSingle(),
+    person.owner_person_id
+      ? admin
+          .from("people")
+          .select("id, first_name, last_name")
+          .eq("id", person.owner_person_id)
+          .eq("org_id", guard.org.id)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    person.referrer_person_id
+      ? admin
+          .from("people")
+          .select("id, first_name, last_name")
+          .eq("id", person.referrer_person_id)
+          .eq("org_id", guard.org.id)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    // Full-history engagement & reliability queries (never truncated by the 50-row slice).
     admin
       .from("rsvps")
-      .select("status, shifts!inner(status, starts_at)")
+      .select("shift_id, status, shifts!inner(status, starts_at)")
       .eq("org_id", guard.org.id)
       .eq("person_id", personId),
     admin
@@ -172,6 +220,11 @@ export async function GET(
 
   if (
     portalRes.error ||
+    tagsRes.error ||
+    externalIdsRes.error ||
+    suppressionRes.error ||
+    ownerRes.error ||
+    referrerRes.error ||
     allRsvpsEngRes.error ||
     allActivitiesEngRes.error ||
     rsvpsPageRes.error ||
@@ -185,25 +238,64 @@ export async function GET(
     );
   }
 
+  const normalizedRsvpsForMetrics = (allRsvpsEngRes.data ?? []).map((row) => {
+    const shift = Array.isArray(row.shifts) ? row.shifts[0]! : row.shifts;
+    return {
+      shiftId: row.shift_id,
+      status: row.status,
+      shiftStatus: shift.status,
+      shiftStartsAt: shift.starts_at,
+    };
+  });
+
   const orgToday = formatOrgLocalDate(new Date(), guard.org.timezone);
   const engagement = computeSupporterEngagement({
     createdAt: person.created_at,
     orgTimezone: guard.org.timezone,
     orgToday,
     lapsedDays,
-    rsvps: (allRsvpsEngRes.data ?? []).map((row) => {
-      const shift = Array.isArray(row.shifts) ? row.shifts[0]! : row.shifts;
-      return {
-        status: row.status,
-        shiftStatus: shift.status,
-        shiftStartsAt: shift.starts_at,
-      };
-    }),
+    doNotContact: person.do_not_contact,
+    rsvps: normalizedRsvpsForMetrics,
     activities: (allActivitiesEngRes.data ?? []).map((row) => ({
       activityType: row.activity_type,
       status: row.status,
       occurredOn: row.occurred_on,
     })),
+  });
+
+  const reliability = computeSupporterReliability({
+    orgTimezone: guard.org.timezone,
+    rsvps: normalizedRsvpsForMetrics,
+  });
+
+  const isEmailSuppressed = Boolean(suppressionRes.data);
+  const contactability = {
+    do_not_call: person.do_not_call,
+    do_not_call_at: person.do_not_call_at,
+    do_not_contact: person.do_not_contact,
+    do_not_contact_at: person.do_not_contact_at,
+    bad_email: person.bad_email,
+    bad_phone: person.bad_phone,
+    preferred_contact_method: person.preferred_contact_method,
+    reminders_opt_out: person.reminders_opt_out,
+    is_email_suppressed: isEmailSuppressed,
+    is_contactable_email:
+      !person.do_not_contact &&
+      !person.bad_email &&
+      !person.reminders_opt_out &&
+      !isEmailSuppressed,
+    is_contactable_phone:
+      !person.do_not_contact &&
+      !person.do_not_call &&
+      !person.bad_phone &&
+      Boolean(person.phone && person.phone.trim() !== ""),
+  };
+
+  const tags = (tagsRes.data ?? []).map((row) => {
+    const tag = Array.isArray(row.supporter_tags)
+      ? row.supporter_tags[0]!
+      : row.supporter_tags;
+    return tag;
   });
 
   const rsvpsTotal = rsvpsPageRes.count ?? 0;
@@ -214,11 +306,21 @@ export async function GET(
       {
         person: sanitizeStaffPersonRow(person),
         portal_activated: Boolean(portalRes.data),
+        referral_url: person.referral_code
+          ? buildOrgReferralUrl(guard.org.slug, person.referral_code)
+          : null,
+        tags,
+        external_ids: externalIdsRes.data ?? [],
+        owner: ownerRes.data ?? null,
+        referrer: referrerRes.data ?? null,
+        reliability,
+        contactability,
         engagement,
         permissions: {
           can_access_financials: canFinancial,
           needs_financial_mfa_step_up: needsFinancialMfaStepUp,
           can_delete: guard.role === "admin",
+          can_clear_dnc: guard.role === "admin",
         },
         rsvps: (rsvpsPageRes.data ?? []).map((row) => {
           const shiftRaw = Array.isArray(row.shifts) ? row.shifts[0]! : row.shifts;
@@ -321,6 +423,55 @@ export async function PATCH(
     p_last_name: parsed.data.last_name,
     p_phone: parsed.data.phone as unknown as string,
     p_notes: parsed.data.notes,
+    ...(parsed.data.ward_precinct === null
+      ? { p_clear_ward_precinct: true }
+      : parsed.data.ward_precinct !== undefined
+        ? { p_ward_precinct: parsed.data.ward_precinct }
+        : {}),
+    ...(parsed.data.preferred_language === null
+      ? { p_clear_preferred_language: true }
+      : parsed.data.preferred_language !== undefined
+        ? { p_preferred_language: parsed.data.preferred_language }
+        : {}),
+    ...(parsed.data.skills !== undefined
+      ? { p_skills: parsed.data.skills }
+      : {}),
+    ...(parsed.data.availability !== undefined
+      ? { p_availability: parsed.data.availability }
+      : {}),
+    ...(parsed.data.interests !== undefined
+      ? { p_interests: parsed.data.interests }
+      : {}),
+    ...(parsed.data.owner_person_id === null
+      ? { p_clear_owner: true }
+      : parsed.data.owner_person_id !== undefined
+        ? { p_owner_person_id: parsed.data.owner_person_id }
+        : {}),
+    ...(parsed.data.next_action_at === null
+      ? { p_clear_next_action: true }
+      : parsed.data.next_action_at !== undefined
+        ? { p_next_action_at: parsed.data.next_action_at }
+        : {}),
+    ...(parsed.data.pipeline_stage !== undefined
+      ? { p_pipeline_stage: parsed.data.pipeline_stage }
+      : {}),
+    ...(parsed.data.do_not_call !== undefined
+      ? { p_do_not_call: parsed.data.do_not_call }
+      : {}),
+    ...(parsed.data.do_not_contact !== undefined
+      ? { p_do_not_contact: parsed.data.do_not_contact }
+      : {}),
+    ...(parsed.data.bad_email !== undefined
+      ? { p_bad_email: parsed.data.bad_email }
+      : {}),
+    ...(parsed.data.bad_phone !== undefined
+      ? { p_bad_phone: parsed.data.bad_phone }
+      : {}),
+    ...(parsed.data.preferred_contact_method === null
+      ? { p_clear_preferred_contact_method: true }
+      : parsed.data.preferred_contact_method !== undefined
+        ? { p_preferred_contact_method: parsed.data.preferred_contact_method }
+        : {}),
   });
 
   if (error || !updated) {

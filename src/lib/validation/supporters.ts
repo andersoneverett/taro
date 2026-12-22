@@ -122,6 +122,27 @@ export const isoCalendarDateSchema = z
     { message: "Date must be a valid YYYY-MM-DD calendar date" },
   );
 
+const optionalTrimmedText = (maxLen: number, label: string) =>
+  z
+    .union([z.string(), z.null(), z.undefined()])
+    .transform((value) => {
+      if (value === undefined) return undefined;
+      if (value === null) return null;
+      const trimmed = value.trim();
+      return trimmed === "" ? null : trimmed;
+    })
+    .refine((value) => value === undefined || value === null || value.length <= maxLen, {
+      message: `${label} must be at most ${maxLen} characters`,
+    });
+
+const booleanQueryParamSchema = z
+  .union([z.boolean(), z.enum(["true", "false", "1", "0"]), z.undefined()])
+  .transform((value) => {
+    if (value === undefined) return undefined;
+    if (typeof value === "boolean") return value;
+    return value === "true" || value === "1";
+  });
+
 export const createSupporterSchema = z.object({
   first_name: z
     .string()
@@ -140,6 +161,55 @@ export const createSupporterSchema = z.object({
     .max(4000, "Notes must be at most 4000 characters")
     .optional()
     .default(""),
+  source_code: optionalTrimmedText(64, "source_code"),
+  utm_source: optionalTrimmedText(100, "utm_source"),
+  utm_medium: optionalTrimmedText(100, "utm_medium"),
+  utm_campaign: optionalTrimmedText(100, "utm_campaign"),
+  referrer_person_id: z
+    .string()
+    .uuid("Invalid referrer_person_id")
+    .nullable()
+    .optional(),
+  ward_precinct: optionalTrimmedText(64, "ward_precinct"),
+  preferred_language: optionalTrimmedText(32, "preferred_language"),
+  skills: z.array(z.string()).optional(),
+  availability: z.array(z.string()).optional(),
+  interests: z.array(z.string()).optional(),
+  owner_person_id: z
+    .string()
+    .uuid("Invalid owner_person_id")
+    .nullable()
+    .optional(),
+  next_action_at: isoCalendarDateSchema.nullable().optional(),
+  pipeline_stage: z.enum(SUPPORTER_PIPELINE_STAGES).optional(),
+  do_not_call: z.boolean().optional(),
+  do_not_contact: z.boolean().optional(),
+  bad_email: z.boolean().optional(),
+  bad_phone: z.boolean().optional(),
+  preferred_contact_method: z
+    .enum(SUPPORTER_PREFERRED_CONTACT_METHODS)
+    .nullable()
+    .optional(),
+}).superRefine((val, ctx) => {
+  for (const [key, max] of [
+    ["skills", 20],
+    ["availability", 14],
+    ["interests", 20],
+  ] as const) {
+    const arr = val[key];
+    if (arr !== undefined) {
+      const check = normalizedSupporterTextArraySchema(max).safeParse(arr);
+      if (!check.success) {
+        for (const issue of check.error.issues) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [key, ...issue.path],
+            message: issue.message,
+          });
+        }
+      }
+    }
+  }
 });
 
 export const updateSupporterSchema = z.object({
@@ -159,6 +229,46 @@ export const updateSupporterSchema = z.object({
     .max(4000, "Notes must be at most 4000 characters")
     .optional()
     .default(""),
+  ward_precinct: optionalTrimmedText(64, "ward_precinct"),
+  preferred_language: optionalTrimmedText(32, "preferred_language"),
+  skills: z.array(z.string()).optional(),
+  availability: z.array(z.string()).optional(),
+  interests: z.array(z.string()).optional(),
+  owner_person_id: z
+    .string()
+    .uuid("Invalid owner_person_id")
+    .nullable()
+    .optional(),
+  next_action_at: isoCalendarDateSchema.nullable().optional(),
+  pipeline_stage: z.enum(SUPPORTER_PIPELINE_STAGES).optional(),
+  do_not_call: z.boolean().optional(),
+  do_not_contact: z.boolean().optional(),
+  bad_email: z.boolean().optional(),
+  bad_phone: z.boolean().optional(),
+  preferred_contact_method: z
+    .enum(SUPPORTER_PREFERRED_CONTACT_METHODS)
+    .nullable()
+    .optional(),
+}).superRefine((val, ctx) => {
+  for (const [key, max] of [
+    ["skills", 20],
+    ["availability", 14],
+    ["interests", 20],
+  ] as const) {
+    const arr = val[key];
+    if (arr !== undefined) {
+      const check = normalizedSupporterTextArraySchema(max).safeParse(arr);
+      if (!check.success) {
+        for (const issue of check.error.issues) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [key, ...issue.path],
+            message: issue.message,
+          });
+        }
+      }
+    }
+  }
 });
 
 const amountCentsSchema = z
@@ -378,6 +488,31 @@ export const supporterDirectoryQuerySchema = z.object({
     .max(100, "page_size must be between 1 and 100")
     .optional()
     .default(25),
+  segment_id: z
+    .string()
+    .uuid("Invalid segment_id")
+    .optional(),
+  include_dnc: booleanQueryParamSchema.transform((v) => v ?? false),
+  sort_by: z.enum(SUPPORTER_SORT_OPTIONS).optional().default("last_engaged"),
+  tag_ids: z
+    .array(z.string().uuid("Invalid tag_id"))
+    .max(10, "At most 10 tags may be filtered at once")
+    .optional(),
+  source_code: z.string().trim().max(64).optional(),
+  pipeline_stage: z.enum(SUPPORTER_PIPELINE_STAGES).optional(),
+  owner_person_id: z.string().uuid("Invalid owner_person_id").optional(),
+  ward_precinct: z.string().trim().max(64).optional(),
+  preferred_language: z.string().trim().max(32).optional(),
+  skill: z.string().trim().toLowerCase().min(1).max(40).optional(),
+  availability: z.string().trim().toLowerCase().min(1).max(40).optional(),
+  interest: z.string().trim().toLowerCase().min(1).max(40).optional(),
+  min_show_rate: z.coerce
+    .number()
+    .min(0, "min_show_rate must be between 0 and 1")
+    .max(1, "min_show_rate must be between 0 and 1")
+    .optional(),
+  repeat_only: booleanQueryParamSchema,
+  contactable_channel: z.enum(SEGMENT_CONTACTABLE_CHANNELS).optional(),
 });
 
 export const supporterAccessRequestSchema = z.object({

@@ -72,7 +72,7 @@ export async function GET(
   let query = admin
     .from("rsvps")
     .select(
-      "id, shift_id, status, created_at, updated_at, shifts!inner(starts_at, ends_at, status), people!inner(first_name, last_name, email, phone, reminders_opt_out)",
+      "id, shift_id, status, created_at, updated_at, shifts!inner(starts_at, ends_at, status), people!rsvps_person_id_org_id_fkey!inner(first_name, last_name, email, phone, reminders_opt_out)",
     )
     .eq("org_id", guard.org.id)
     .eq("event_id", eventId)

@@ -10,7 +10,9 @@ import {
 } from "@/lib/crm/supporter-data";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
+  type SupporterActivityType,
   updateSupporterActivitySchema,
+  validateActivityFulfilledOnForOrgToday,
   validateActivityOccurredOnForOrgToday,
 } from "@/lib/validation/supporters";
 
@@ -174,6 +176,21 @@ export async function PATCH(
     );
   }
 
+  const fulfilledCheck = validateActivityFulfilledOnForOrgToday(
+    stored.activity_type as SupporterActivityType,
+    parsed.data.status,
+    parsed.data.fulfilled_on,
+    orgToday,
+  );
+  if (!fulfilledCheck.ok) {
+    return guard.applyCookies(
+      NextResponse.json(
+        { error: fulfilledCheck.message, code: "validation_error" },
+        { status: 422, headers: NO_STORE },
+      ),
+    );
+  }
+
   const { data: updated, error } = await admin.rpc(
     "update_supporter_activity",
     {
@@ -189,6 +206,7 @@ export async function PATCH(
       p_amount_cents: parsed.data.amount_cents as unknown as number,
       p_visibility: parsed.data.visibility,
       p_activity_type: parsed.data.activity_type ?? undefined,
+      p_fulfilled_on: parsed.data.fulfilled_on as unknown as string,
     },
   );
 
