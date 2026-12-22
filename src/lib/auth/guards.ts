@@ -342,6 +342,173 @@ export async function requireOrgRole(
   return { ok: true, auth, org, role: membership.role, applyCookies };
 }
 
+export type OrgOrPlatformAdminGuardResult =
+  | {
+      ok: true;
+      auth: AuthState;
+      org: OrgSummary;
+      role: OrgRole | "platform_admin";
+      applyCookies: (response: NextResponse) => NextResponse;
+    }
+  | {
+      ok: false;
+      response: NextResponse;
+    };
+
+/**
+ * Guard allowing org members matching `allowedRoles` OR an `aal2` platform_admin
+ * (for Batch A Win Plan onboarding and read-only views without requiring a membership row).
+ */
+export async function requireOrgRoleOrPlatformAdmin(
+  request: NextRequest,
+  options: {
+    orgSlug: string;
+    allowedRoles: OrgRole[];
+    requireActiveOrg: boolean;
+  },
+): Promise<OrgOrPlatformAdminGuardResult> {
+  const { supabase, applyCookies } = createSupabaseRouteClient(request);
+  const auth = await resolveAuthState(supabase);
+
+  if (!auth) {
+    return {
+      ok: false,
+      response: applyCookies(
+        NextResponse.json(
+          { error: "Authentication required", code: "unauthenticated" },
+          { status: 401 },
+        ),
+      ),
+    };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: orgRow } = await admin
+    .from("orgs")
+    .select(
+      "id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, suspended_at",
+    )
+    .eq("slug", options.orgSlug.trim().toLowerCase())
+    .maybeSingle();
+
+  if (!orgRow) {
+    return {
+      ok: false,
+      response: applyCookies(
+        NextResponse.json(
+          { error: "Organization not found", code: "not_found" },
+          { status: 404 },
+        ),
+      ),
+    };
+  }
+
+  const org: OrgSummary = {
+    id: orgRow.id,
+    name: orgRow.name,
+    slug: orgRow.slug,
+    brand_color: orgRow.brand_color,
+    timezone: orgRow.timezone,
+    logo_url: orgRow.logo_url,
+    external_donate_url: orgRow.external_donate_url,
+    status: orgRow.status as "active" | "suspended",
+    suspended_at: orgRow.suspended_at,
+  };
+
+  const membership = auth.memberships.find((m) => m.org.id === orgRow.id);
+  let resolvedRole: OrgRole | "platform_admin";
+
+  if (membership) {
+    if (membership.role === "admin" && auth.aal !== "aal2") {
+      return {
+        ok: false,
+        response: applyCookies(
+          NextResponse.json(
+            {
+              error: "Multi-factor authentication (TOTP) is required for admin actions",
+              code: "mfa_required",
+            },
+            { status: 403 },
+          ),
+        ),
+      };
+    }
+
+    if (options.allowedRoles.includes(membership.role)) {
+      resolvedRole = membership.role;
+    } else if (auth.isPlatformAdmin) {
+      if (auth.aal !== "aal2") {
+        return {
+          ok: false,
+          response: applyCookies(
+            NextResponse.json(
+              {
+                error: "Multi-factor authentication (TOTP) is required for operator actions",
+                code: "mfa_required",
+              },
+              { status: 403 },
+            ),
+          ),
+        };
+      }
+      resolvedRole = "platform_admin";
+    } else {
+      return {
+        ok: false,
+        response: applyCookies(
+          NextResponse.json(
+            { error: "Insufficient role for this action", code: "forbidden" },
+            { status: 403 },
+          ),
+        ),
+      };
+    }
+  } else if (auth.isPlatformAdmin) {
+    if (auth.aal !== "aal2") {
+      return {
+        ok: false,
+        response: applyCookies(
+          NextResponse.json(
+            {
+              error: "Multi-factor authentication (TOTP) is required for operator actions",
+              code: "mfa_required",
+            },
+            { status: 403 },
+          ),
+        ),
+      };
+    }
+    resolvedRole = "platform_admin";
+  } else {
+    return {
+      ok: false,
+      response: applyCookies(
+        NextResponse.json(
+          { error: "Organization membership required", code: "forbidden" },
+          { status: 403 },
+        ),
+      ),
+    };
+  }
+
+  if (options.requireActiveOrg && org.status !== "active") {
+    return {
+      ok: false,
+      response: applyCookies(
+        NextResponse.json(
+          {
+            error: "Organization is suspended and currently read-only",
+            code: "org_suspended",
+          },
+          { status: 403 },
+        ),
+      ),
+    };
+  }
+
+  return { ok: true, auth, org, role: resolvedRole, applyCookies };
+}
+
 export async function writeAuditLog(params: {
   orgId: string | null;
   actorUserId: string | null;
