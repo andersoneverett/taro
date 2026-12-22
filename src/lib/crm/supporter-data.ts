@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 export function formatOrgLocalDate(
   input: Date | string,
   timezone: string,
@@ -157,16 +159,60 @@ export function sanitizeStaffPersonRow(row: StaffPersonProjection): StaffPersonP
   };
 }
 
-export function mapSupporterRpcError(error: {
-  code?: string;
-  message?: string;
-}): { status: number; code: string; error: string } {
+const REFERRAL_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
+
+/**
+ * Generates an unbiased CSPRNG base36 referral code using rejection sampling.
+ */
+export function generateCsprngReferralCode(length = 10): string {
+  const maxAcceptableByte = 252; // 36 * 7
+  let result = "";
+  while (result.length < length) {
+    const bytes = randomBytes(Math.max(16, length - result.length));
+    for (const byte of bytes) {
+      if (byte < maxAcceptableByte) {
+        result += REFERRAL_ALPHABET[byte % REFERRAL_ALPHABET.length]!;
+        if (result.length === length) {
+          break;
+        }
+      }
+    }
+  }
+  return result;
+}
+
+export function mapSupporterRpcError(
+  error: {
+    code?: string;
+    message?: string;
+  },
+  options?: {
+    conflictCode?: string;
+    conflictMessage?: string;
+  },
+): { status: number; code: string; error: string } {
   switch (error.code) {
     case "23505":
       return {
         status: 409,
-        code: "duplicate_email",
-        error: "A supporter with this email already exists in this organization",
+        code: options?.conflictCode ?? "duplicate_email",
+        error:
+          options?.conflictMessage ??
+          "A supporter with this email already exists in this organization",
+      };
+    case "23503":
+      if (error.message?.includes("tag_in_use")) {
+        return {
+          status: 409,
+          code: "tag_in_use",
+          error:
+            "This tag is referenced by one or more saved segments and cannot be deleted",
+        };
+      }
+      return {
+        status: 422,
+        code: "validation_error",
+        error: error.message || "Referenced record is invalid",
       };
     case "42501":
       return {

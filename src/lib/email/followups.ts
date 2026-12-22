@@ -142,7 +142,7 @@ export async function processDueFollowups(
     admin
       .from("people")
       .select(
-        "id, org_id, first_name, email, reminders_opt_out, unsubscribe_key_version",
+        "id, org_id, first_name, email, reminders_opt_out, do_not_contact, bad_email, unsubscribe_key_version",
       )
       .in("id", personIds),
     admin
@@ -242,20 +242,27 @@ export async function processDueFollowups(
     // Terminal ineligibility (always skip without notification_log).
     if (
       rsvp.status === "cancelled" ||
+      person.do_not_contact ||
+      person.bad_email ||
       person.reminders_opt_out ||
       suppressedSet.has(normalizedEmail)
     ) {
+      const suppressionReason =
+        rsvp.status === "cancelled"
+          ? "rsvp_cancelled"
+          : person.do_not_contact
+            ? "do_not_contact"
+            : person.bad_email
+              ? "bad_email"
+              : person.reminders_opt_out
+                ? "reminders_opt_out"
+                : "suppressed";
       await admin
         .from("followup_sends")
         .update({
           status: "failed",
           attempt_count: MAX_FOLLOWUP_ATTEMPTS,
-          last_error:
-            rsvp.status === "cancelled"
-              ? "rsvp_cancelled"
-              : person.reminders_opt_out
-                ? "reminders_opt_out"
-                : "suppressed",
+          last_error: suppressionReason,
           claim_expires_at: new Date().toISOString(),
         })
         .eq("id", row.id);

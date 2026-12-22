@@ -44,6 +44,57 @@ export const SUPPORTER_FILTER_TYPES = [
 
 export type SupporterFilterType = (typeof SUPPORTER_FILTER_TYPES)[number];
 
+export const SUPPORTER_PIPELINE_STAGES = [
+  "prospect",
+  "active",
+  "leader",
+  "inactive",
+] as const;
+
+export type SupporterPipelineStage = (typeof SUPPORTER_PIPELINE_STAGES)[number];
+
+export const SUPPORTER_PREFERRED_CONTACT_METHODS = [
+  "email",
+  "phone",
+  "sms",
+  "any",
+] as const;
+
+export type SupporterPreferredContactMethod =
+  (typeof SUPPORTER_PREFERRED_CONTACT_METHODS)[number];
+
+export const EXTERNAL_ID_SYSTEMS = [
+  "van",
+  "actblue",
+  "action_network",
+  "ngp",
+] as const;
+
+export type ExternalIdSystem = (typeof EXTERNAL_ID_SYSTEMS)[number];
+
+export const FINANCIAL_EXTERNAL_ID_SYSTEMS = new Set<ExternalIdSystem>([
+  "actblue",
+  "ngp",
+]);
+
+export const SEGMENT_CONTACTABLE_CHANNELS = [
+  "any",
+  "email",
+  "phone",
+] as const;
+
+export type SegmentContactableChannel =
+  (typeof SEGMENT_CONTACTABLE_CHANNELS)[number];
+
+export const SUPPORTER_SORT_OPTIONS = [
+  "last_engaged",
+  "show_rate",
+  "attended_count",
+  "next_action_at",
+] as const;
+
+export type SupporterSortOption = (typeof SUPPORTER_SORT_OPTIONS)[number];
+
 const ISO_DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export const isoCalendarDateSchema = z
@@ -122,11 +173,16 @@ const amountCentsSchema = z
   ])
   .transform((value) => (value === undefined ? null : value));
 
+const optionalFulfilledOnSchema = z
+  .union([isoCalendarDateSchema, z.null(), z.undefined()])
+  .transform((value) => (value === undefined ? null : value));
+
 export const createSupporterActivitySchema = z
   .object({
     activity_type: z.enum(SUPPORTER_ACTIVITY_TYPES),
     status: z.enum(SUPPORTER_ACTIVITY_STATUSES).optional().default("completed"),
     occurred_on: isoCalendarDateSchema,
+    fulfilled_on: optionalFulfilledOnSchema,
     title: z
       .string()
       .trim()
@@ -158,6 +214,21 @@ export const createSupporterActivitySchema = z
         message: "Only donation pledges may include an amount",
       });
     }
+    if (val.fulfilled_on !== null) {
+      if (val.activity_type !== "donation_pledge") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fulfilled_on"],
+          message: "Only donation pledges may include fulfilled_on",
+        });
+      } else if (val.status !== "completed") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fulfilled_on"],
+          message: "fulfilled_on may only be set on completed donation pledges",
+        });
+      }
+    }
   });
 
 export const updateSupporterActivitySchema = z
@@ -165,6 +236,7 @@ export const updateSupporterActivitySchema = z
     activity_type: z.enum(SUPPORTER_ACTIVITY_TYPES).optional(),
     status: z.enum(SUPPORTER_ACTIVITY_STATUSES),
     occurred_on: isoCalendarDateSchema,
+    fulfilled_on: optionalFulfilledOnSchema,
     title: z
       .string()
       .trim()
@@ -200,6 +272,20 @@ export const updateSupporterActivitySchema = z
           message: "Only donation pledges may include an amount",
         });
       }
+      if (val.fulfilled_on !== null && val.activity_type !== "donation_pledge") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fulfilled_on"],
+          message: "Only donation pledges may include fulfilled_on",
+        });
+      }
+    }
+    if (val.fulfilled_on !== null && val.status !== "completed") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["fulfilled_on"],
+        message: "fulfilled_on may only be set on completed donation pledges",
+      });
     }
   });
 
@@ -212,6 +298,36 @@ export function validateActivityOccurredOnForOrgToday(
     return {
       ok: false,
       message: "Completed activities cannot have a future occurred_on date",
+    };
+  }
+  return { ok: true };
+}
+
+export function validateActivityFulfilledOnForOrgToday(
+  activityType: SupporterActivityType,
+  status: SupporterActivityStatus,
+  fulfilledOn: string | null,
+  orgToday: string,
+): { ok: true } | { ok: false; message: string } {
+  if (fulfilledOn === null) {
+    return { ok: true };
+  }
+  if (activityType !== "donation_pledge") {
+    return {
+      ok: false,
+      message: "Only donation pledges may include fulfilled_on",
+    };
+  }
+  if (status !== "completed") {
+    return {
+      ok: false,
+      message: "fulfilled_on may only be set on completed donation pledges",
+    };
+  }
+  if (fulfilledOn > orgToday) {
+    return {
+      ok: false,
+      message: "fulfilled_on cannot be in the future",
     };
   }
   return { ok: true };
@@ -271,3 +387,254 @@ export const supporterAccessRequestSchema = z.object({
     .trim()
     .min(1, "Please complete the human verification check"),
 });
+
+// ---------------------------------------------------------------------------
+// Batch C1.5 — Structured fields, tags, segments, external IDs, attribution
+// ---------------------------------------------------------------------------
+
+const TAG_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const TAG_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
+
+export function normalizedSupporterTextArraySchema(maxLen: number) {
+  return z
+    .array(z.string())
+    .superRefine((values, ctx) => {
+      const seen = new Set<string>();
+      for (let i = 0; i < values.length; i += 1) {
+        const normalized = values[i]!.trim().toLowerCase();
+        if (normalized.length < 1 || normalized.length > 40) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [i],
+            message: "Each entry must be between 1 and 40 characters",
+          });
+        } else {
+          seen.add(normalized);
+        }
+      }
+      if (seen.size > maxLen) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Too many entries (max ${maxLen})`,
+        });
+      }
+    })
+    .transform((values) => {
+      const result: string[] = [];
+      const seen = new Set<string>();
+      for (const value of values) {
+        const normalized = value.trim().toLowerCase();
+        if (normalized.length >= 1 && !seen.has(normalized)) {
+          seen.add(normalized);
+          result.push(normalized);
+        }
+      }
+      return result;
+    });
+}
+
+export const supporterSkillsSchema = normalizedSupporterTextArraySchema(20);
+export const supporterAvailabilitySchema =
+  normalizedSupporterTextArraySchema(14);
+export const supporterInterestsSchema = normalizedSupporterTextArraySchema(20);
+
+export function slugifyTagName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48)
+    .replace(/-+$/g, "");
+}
+
+export const createSupporterTagSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, "Tag name is required")
+      .max(40, "Tag name must be at most 40 characters"),
+    slug: z.string().trim().optional(),
+    color: z
+      .string()
+      .trim()
+      .regex(TAG_COLOR_REGEX, "Color must be a 6-digit hex code (e.g. #5B3E8C)")
+      .optional()
+      .default("#5B3E8C")
+      .transform((value) => value.toUpperCase()),
+  })
+  .superRefine((val, ctx) => {
+    const resolvedSlug =
+      val.slug === undefined || val.slug === ""
+        ? slugifyTagName(val.name)
+        : val.slug.toLowerCase();
+    if (
+      !resolvedSlug ||
+      resolvedSlug.length > 48 ||
+      !TAG_SLUG_REGEX.test(resolvedSlug)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["slug"],
+        message:
+          "Tag slug must be lowercase letters, numbers, and hyphens (max 48 chars)",
+      });
+    }
+  })
+  .transform((val) => ({
+    name: val.name,
+    slug:
+      val.slug === undefined || val.slug === ""
+        ? slugifyTagName(val.name)
+        : val.slug.toLowerCase(),
+    color: val.color,
+  }));
+
+export const setPersonTagsSchema = z.object({
+  tag_ids: z
+    .array(z.string().uuid("Invalid tag ID"))
+    .transform((ids) => [...new Set(ids)])
+    .refine((ids) => ids.length <= 20, {
+      message: "At most 20 tags may be assigned to a supporter",
+    }),
+});
+
+export const segmentFilterSpecSchema = z
+  .object({
+    tag_ids: z
+      .array(z.string().uuid("Invalid tag ID"))
+      .max(10, "Segments support at most 10 tags")
+      .nullable()
+      .optional(),
+    activity_type: supporterFilterInputSchema.nullable().optional(),
+    lapsed_days: z
+      .number()
+      .int("lapsed_days must be an integer")
+      .min(7, "lapsed_days must be between 7 and 365")
+      .max(365, "lapsed_days must be between 7 and 365")
+      .nullable()
+      .optional(),
+    source_code: z
+      .string()
+      .trim()
+      .max(64, "source_code must be at most 64 characters")
+      .nullable()
+      .optional(),
+    pipeline_stage: z.enum(SUPPORTER_PIPELINE_STAGES).nullable().optional(),
+    owner_person_id: z
+      .string()
+      .uuid("Invalid owner_person_id")
+      .nullable()
+      .optional(),
+    ward_precinct: z
+      .string()
+      .trim()
+      .max(64, "ward_precinct must be at most 64 characters")
+      .nullable()
+      .optional(),
+    preferred_language: z
+      .string()
+      .trim()
+      .max(32, "preferred_language must be at most 32 characters")
+      .nullable()
+      .optional(),
+    skill: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .min(1, "skill must not be empty")
+      .max(40, "skill must be at most 40 characters")
+      .nullable()
+      .optional(),
+    availability: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .min(1, "availability must not be empty")
+      .max(40, "availability must be at most 40 characters")
+      .nullable()
+      .optional(),
+    interest: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .min(1, "interest must not be empty")
+      .max(40, "interest must be at most 40 characters")
+      .nullable()
+      .optional(),
+    min_show_rate: z
+      .number()
+      .min(0, "min_show_rate must be between 0 and 1")
+      .max(1, "min_show_rate must be between 0 and 1")
+      .nullable()
+      .optional(),
+    repeat_only: z.boolean().nullable().optional(),
+    contactable_channel: z
+      .enum(SEGMENT_CONTACTABLE_CHANNELS)
+      .nullable()
+      .optional(),
+  })
+  .strict();
+
+export type SegmentFilterSpec = z.infer<typeof segmentFilterSpecSchema>;
+
+export const createSavedSegmentSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, "Segment name is required")
+      .max(80, "Segment name must be at most 80 characters"),
+    description: z
+      .string()
+      .max(400, "Description must be at most 400 characters")
+      .optional()
+      .default(""),
+    filter_spec: segmentFilterSpecSchema,
+  })
+  .strict();
+
+export const updateSavedSegmentSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, "Segment name is required")
+      .max(80, "Segment name must be at most 80 characters"),
+    description: z
+      .string()
+      .max(400, "Description must be at most 400 characters")
+      .optional()
+      .default(""),
+    filter_spec: segmentFilterSpecSchema,
+  })
+  .strict();
+
+export const upsertExternalIdSchema = z.object({
+  system: z.enum(EXTERNAL_ID_SYSTEMS),
+  external_id: z
+    .string()
+    .trim()
+    .min(1, "external_id is required")
+    .max(64, "external_id must be at most 64 characters"),
+});
+
+export const deleteExternalIdSchema = z.object({
+  system: z.enum(EXTERNAL_ID_SYSTEMS),
+});
+
+export const referralLinkPostSchema = z.object({
+  rotate: z.boolean().optional().default(false),
+});
+
+export const updateSupporterAssignmentSchema = z.object({
+  owner_person_id: z.string().uuid("Invalid owner_person_id").nullable(),
+  next_action_at: isoCalendarDateSchema.nullable(),
+  pipeline_stage: z.enum(SUPPORTER_PIPELINE_STAGES).optional(),
+});
+
+export {
+  sanitizePublicAttribution,
+  type SanitizedPublicAttribution,
+} from "@/lib/validation/rsvp";

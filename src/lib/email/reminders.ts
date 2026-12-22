@@ -497,7 +497,7 @@ export async function processDueReminders(
       ? admin
           .from("people")
           .select(
-            "id, org_id, first_name, email, reminders_opt_out, unsubscribe_key_version",
+            "id, org_id, first_name, email, reminders_opt_out, do_not_contact, bad_email, unsubscribe_key_version",
           )
           .in("id", personIds)
       : Promise.resolve({ data: [] }),
@@ -598,15 +598,25 @@ export async function processDueReminders(
     }
 
     const normalizedEmail = person.email.toLowerCase();
-    if (person.reminders_opt_out || suppressedSet.has(normalizedEmail)) {
+    if (
+      person.do_not_contact ||
+      person.bad_email ||
+      person.reminders_opt_out ||
+      suppressedSet.has(normalizedEmail)
+    ) {
+      const suppressionReason = person.do_not_contact
+        ? "do_not_contact"
+        : person.bad_email
+          ? "bad_email"
+          : person.reminders_opt_out
+            ? "reminders_opt_out"
+            : "suppressed";
       await admin
         .from("reminder_sends")
         .update({
           status: "failed",
           attempt_count: MAX_REMINDER_ATTEMPTS,
-          last_error: person.reminders_opt_out
-            ? "reminders_opt_out"
-            : "suppressed",
+          last_error: suppressionReason,
           claim_expires_at: new Date().toISOString(),
         })
         .eq("id", row.id);
