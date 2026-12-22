@@ -94,6 +94,24 @@ export function PublicRsvpForm({
     setSubmitting(true);
 
     try {
+      const qs =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search)
+          : null;
+      const attrPayload: Record<string, string> = {};
+      if (qs) {
+        const ref = qs.get("ref")?.trim();
+        const src = qs.get("src")?.trim();
+        const utmSource = qs.get("utm_source")?.trim();
+        const utmMedium = qs.get("utm_medium")?.trim();
+        const utmCampaign = qs.get("utm_campaign")?.trim();
+        if (ref) attrPayload.referral_code = ref;
+        if (src) attrPayload.source_code = src;
+        if (utmSource) attrPayload.utm_source = utmSource;
+        if (utmMedium) attrPayload.utm_medium = utmMedium;
+        if (utmCampaign) attrPayload.utm_campaign = utmCampaign;
+      }
+
       const res = await fetch(
         `/api/public/${orgSlug}/events/${eventId}/rsvp`,
         {
@@ -106,6 +124,7 @@ export function PublicRsvpForm({
             phone: phone.trim() ? phone.trim() : null,
             shift_ids: selectedShiftIds,
             turnstile_token: turnstileToken,
+            ...attrPayload,
           }),
         },
       );

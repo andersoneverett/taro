@@ -3,7 +3,10 @@ import { z } from "zod";
 import {
   SupporterProfileClient,
   type ProfileActivityItem,
+  type ProfileContactability,
+  type ProfileExternalIdItem,
   type ProfileRsvpItem,
+  type ProfileTagItem,
 } from "@/components/supporter-profile-client";
 import {
   canAccessOrgFinancials,
@@ -11,8 +14,11 @@ import {
   resolveAuthState,
 } from "@/lib/auth/guards";
 import {
+  buildOrgReferralUrl,
   computeSupporterEngagement,
+  computeSupporterReliability,
   formatOrgLocalDate,
+  loadOrgStaffOwners,
   sanitizeStaffPersonRow,
 } from "@/lib/crm/supporter-data";
 import {
@@ -51,7 +57,9 @@ export default async function SupporterProfilePage({
   }
 
   const membership = auth.memberships.find((m) => m.org.id === org.id);
-  const hasSupporterLink = auth.personAccounts.some((pa) => pa.org.id === org.id);
+  const hasSupporterLink = auth.personAccounts.some(
+    (pa) => pa.org.id === org.id,
+  );
   if (!membership && !auth.isPlatformAdmin) {
     redirect(hasSupporterLink ? `/app/${org.slug}/me` : "/app");
   }
@@ -70,7 +78,7 @@ export default async function SupporterProfilePage({
   const { data: person } = await admin
     .from("people")
     .select(
-      "id, org_id, first_name, last_name, email, phone, notes, reminders_opt_out, sms_consent, created_at, updated_at",
+      "id, org_id, first_name, last_name, email, phone, notes, reminders_opt_out, sms_consent, source_code, utm_source, utm_medium, utm_campaign, referrer_person_id, referral_code, ward_precinct, preferred_language, skills, availability, interests, owner_person_id, next_action_at, pipeline_stage, do_not_call, do_not_call_at, do_not_contact, do_not_contact_at, bad_email, bad_phone, preferred_contact_method, created_at, updated_at",
     )
     .eq("id", personId)
     .eq("org_id", org.id)
@@ -87,6 +95,7 @@ export default async function SupporterProfilePage({
     (effectiveRole === "admin" || effectiveRole === "organizer") &&
     org.status === "active";
   const canDelete = effectiveRole === "admin" && org.status === "active";
+  const canClearDnc = effectiveRole === "admin" && org.status === "active";
   const canAccessFinancials = canAccessOrgFinancials(auth, org.id);
   const needsFinancialMfaStepUp = Boolean(
     membership?.role === "organizer" &&
@@ -101,7 +110,7 @@ export default async function SupporterProfilePage({
   let activitiesPageQuery = admin
     .from("supporter_activities")
     .select(
-      "id, org_id, person_id, activity_type, status, occurred_on, title, notes, amount_cents, visibility, created_by, created_by_person_id, created_at, updated_at",
+      "id, org_id, person_id, activity_type, status, occurred_on, fulfilled_on, title, notes, amount_cents, visibility, created_by, created_by_person_id, created_at, updated_at",
       { count: "exact" },
     )
     .eq("org_id", org.id)
@@ -114,8 +123,28 @@ export default async function SupporterProfilePage({
     );
   }
 
+  let externalIdsQuery = admin
+    .from("person_external_ids")
+    .select("id, system, external_id, created_at, updated_at")
+    .eq("org_id", org.id)
+    .eq("person_id", personId)
+    .order("system", { ascending: true });
+
+  if (!canAccessFinancials) {
+    externalIdsQuery = externalIdsQuery.in("system", [
+      "van",
+      "action_network",
+    ]);
+  }
+
   const [
     portalRes,
+    personTagsRes,
+    orgTagsRes,
+    externalIdsRes,
+    suppressionRes,
+    referrerRes,
+    staffOwners,
     allRsvpsEngRes,
     allActivitiesEngRes,
     rsvpsPageRes,
@@ -128,8 +157,33 @@ export default async function SupporterProfilePage({
       .eq("person_id", personId)
       .maybeSingle(),
     admin
+      .from("person_tags")
+      .select("supporter_tags!inner(id, name, slug, color)")
+      .eq("org_id", org.id)
+      .eq("person_id", personId),
+    admin
+      .from("supporter_tags")
+      .select("id, name, slug, color")
+      .eq("org_id", org.id)
+      .order("name", { ascending: true }),
+    externalIdsQuery,
+    admin
+      .from("email_suppressions")
+      .select("email")
+      .eq("email", person.email.toLowerCase())
+      .maybeSingle(),
+    person.referrer_person_id
+      ? admin
+          .from("people")
+          .select("id, first_name, last_name")
+          .eq("id", person.referrer_person_id)
+          .eq("org_id", org.id)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    loadOrgStaffOwners(org.id),
+    admin
       .from("rsvps")
-      .select("status, shifts!inner(status, starts_at)")
+      .select("shift_id, status, shifts!inner(status, starts_at)")
       .eq("org_id", org.id)
       .eq("person_id", personId),
     admin
@@ -156,26 +210,82 @@ export default async function SupporterProfilePage({
       .range(0, PAGE_LIMIT - 1),
   ]);
 
+  const normalizedRsvps = (allRsvpsEngRes.data ?? []).map((row) => {
+    const shift = Array.isArray(row.shifts) ? row.shifts[0]! : row.shifts;
+    return {
+      shiftId: row.shift_id,
+      status: row.status,
+      shiftStatus: shift.status,
+      shiftStartsAt: shift.starts_at,
+    };
+  });
+
   const orgToday = formatOrgLocalDate(new Date(), org.timezone);
   const engagement = computeSupporterEngagement({
     createdAt: person.created_at,
     orgTimezone: org.timezone,
     orgToday,
     lapsedDays: 30,
-    rsvps: (allRsvpsEngRes.data ?? []).map((row) => {
-      const shift = Array.isArray(row.shifts) ? row.shifts[0]! : row.shifts;
-      return {
-        status: row.status,
-        shiftStatus: shift.status,
-        shiftStartsAt: shift.starts_at,
-      };
-    }),
+    doNotContact: person.do_not_contact,
+    rsvps: normalizedRsvps,
     activities: (allActivitiesEngRes.data ?? []).map((row) => ({
       activityType: row.activity_type,
       status: row.status,
       occurredOn: row.occurred_on,
     })),
   });
+
+  const reliability = computeSupporterReliability({
+    orgTimezone: org.timezone,
+    rsvps: normalizedRsvps,
+  });
+
+  const isEmailSuppressed = Boolean(suppressionRes.data);
+  const contactability: ProfileContactability = {
+    do_not_call: person.do_not_call,
+    do_not_call_at: person.do_not_call_at,
+    do_not_contact: person.do_not_contact,
+    do_not_contact_at: person.do_not_contact_at,
+    bad_email: person.bad_email,
+    bad_phone: person.bad_phone,
+    preferred_contact_method: person.preferred_contact_method,
+    reminders_opt_out: person.reminders_opt_out,
+    is_email_suppressed: isEmailSuppressed,
+    is_contactable_email:
+      !person.do_not_contact &&
+      !person.bad_email &&
+      !person.reminders_opt_out &&
+      !isEmailSuppressed,
+    is_contactable_phone:
+      !person.do_not_contact &&
+      !person.do_not_call &&
+      !person.bad_phone &&
+      Boolean(person.phone && person.phone.trim() !== ""),
+  };
+
+  const initialTags: ProfileTagItem[] = (personTagsRes.data ?? []).map((row) => {
+    const tag = Array.isArray(row.supporter_tags)
+      ? row.supporter_tags[0]!
+      : row.supporter_tags;
+    return { id: tag.id, name: tag.name, slug: tag.slug, color: tag.color };
+  });
+
+  const orgTags: ProfileTagItem[] = (orgTagsRes.data ?? []).map((t) => ({
+    id: t.id,
+    name: t.name,
+    slug: t.slug,
+    color: t.color,
+  }));
+
+  const initialExternalIds: ProfileExternalIdItem[] = (
+    externalIdsRes.data ?? []
+  ).map((e) => ({
+    id: e.id,
+    system: e.system,
+    external_id: e.external_id,
+    created_at: e.created_at,
+    updated_at: e.updated_at,
+  }));
 
   const initialRsvps: ProfileRsvpItem[] = (rsvpsPageRes.data ?? []).map(
     (row) => {
@@ -216,11 +326,24 @@ export default async function SupporterProfilePage({
       isSuspended={org.status !== "active"}
       canWrite={canWrite}
       canDelete={canDelete}
+      canClearDnc={canClearDnc}
       canAccessFinancials={canAccessFinancials}
       needsFinancialMfaStepUp={needsFinancialMfaStepUp}
       mfaStepUpHref={mfaStepUpHref}
       initialPerson={sanitizeStaffPersonRow(person)}
       initialPortalActivated={Boolean(portalRes.data)}
+      initialReferralUrl={
+        person.referral_code
+          ? buildOrgReferralUrl(org.slug, person.referral_code)
+          : null
+      }
+      initialTags={initialTags}
+      orgTags={orgTags}
+      initialExternalIds={initialExternalIds}
+      referrer={referrerRes.data ?? null}
+      staffOwners={staffOwners}
+      initialReliability={reliability}
+      initialContactability={contactability}
       initialEngagement={engagement}
       initialRsvps={initialRsvps}
       initialRsvpsPagination={{

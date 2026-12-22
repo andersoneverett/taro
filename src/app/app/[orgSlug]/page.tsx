@@ -1,6 +1,14 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import {
+  CaptainCandidatesCard,
+  type CaptainCandidateRow,
+} from "@/components/captain-candidates-card";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
+import {
+  loadOrgStaffOwners,
+  type OrgStaffOwnerOption,
+} from "@/lib/crm/supporter-data";
 import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
@@ -95,6 +103,38 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
       .in("status", ["confirmed", "attended"]),
     loadWinPlanDashboardData(org.id, auth.userId),
   ]);
+
+  let captainCandidateRows: CaptainCandidateRow[] = [];
+  let staffOwners: OrgStaffOwnerOption[] = [];
+  if (canSeeCaptainNames && winPlan.captainCandidates.length > 0) {
+    const topCandidates = winPlan.captainCandidates.slice(0, 5);
+    const [metaRes, owners] = await Promise.all([
+      admin
+        .from("people")
+        .select("id, owner_person_id, next_action_at")
+        .eq("org_id", org.id)
+        .in(
+          "id",
+          topCandidates.map((c) => c.person_id),
+        ),
+      loadOrgStaffOwners(org.id),
+    ]);
+    const metaById = new Map(
+      (metaRes.data ?? []).map((row) => [row.id, row]),
+    );
+    captainCandidateRows = topCandidates.map((person) => {
+      const meta = metaById.get(person.person_id);
+      return {
+        person_id: person.person_id,
+        first_name: person.first_name,
+        last_name: person.last_name,
+        attended_shift_count: person.attended_shift_count,
+        owner_person_id: meta?.owner_person_id ?? null,
+        next_action_at: meta?.next_action_at ?? null,
+      };
+    });
+    staffOwners = owners;
+  }
 
   const kpis = [
     {
@@ -428,31 +468,13 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
                   No volunteers have attended 2+ distinct shifts yet.
                 </p>
               ) : canSeeCaptainNames ? (
-                <div className="mt-3 space-y-2">
-                  <ul className="space-y-1.5">
-                    {winPlan.captainCandidates.slice(0, 5).map((person) => (
-                      <li
-                        key={person.person_id}
-                        className="flex items-center justify-between rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm"
-                      >
-                        <span className="font-medium text-[var(--brand-ink)]">
-                          {person.first_name} {person.last_name}
-                        </span>
-                        <span className="font-mono text-xs font-semibold text-[var(--brand-accent)]">
-                          {person.attended_shift_count} shifts
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  {effectiveRole === "admin" ? (
-                    <Link
-                      href={`/app/${org.slug}/people`}
-                      className="inline-block pt-1 text-xs font-semibold text-[var(--brand-primary)] hover:underline"
-                    >
-                      View all volunteers in People →
-                    </Link>
-                  ) : null}
-                </div>
+                <CaptainCandidatesCard
+                  orgSlug={org.slug}
+                  canWrite={effectiveRole === "admin" && org.status === "active"}
+                  canViewAllPeopleLink={effectiveRole === "admin"}
+                  candidates={captainCandidateRows}
+                  staffOwners={staffOwners}
+                />
               ) : (
                 <div className="mt-3 rounded-lg border border-[var(--brand-border)] bg-white p-3 text-sm text-[var(--brand-ink)]">
                   <span className="font-bold">{winPlan.captainCandidateCount}</span>{" "}

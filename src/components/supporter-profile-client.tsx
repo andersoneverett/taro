@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import type {
+  OrgStaffOwnerOption,
   StaffPersonProjection,
   SupporterEngagementSummary,
+  SupporterReliabilitySummary,
 } from "@/lib/crm/supporter-data";
 import { formatShiftTimeRange } from "@/lib/ui/format";
 
@@ -38,6 +40,7 @@ export interface ProfileActivityItem {
   activity_type: string;
   status: string;
   occurred_on: string;
+  fulfilled_on: string | null;
   title: string;
   notes: string;
   amount_cents: number | null;
@@ -46,6 +49,35 @@ export interface ProfileActivityItem {
   created_by_person_id: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface ProfileTagItem {
+  id: string;
+  name: string;
+  slug: string;
+  color: string;
+}
+
+export interface ProfileExternalIdItem {
+  id: string;
+  system: string;
+  external_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProfileContactability {
+  do_not_call: boolean;
+  do_not_call_at: string | null;
+  do_not_contact: boolean;
+  do_not_contact_at: string | null;
+  bad_email: boolean;
+  bad_phone: boolean;
+  preferred_contact_method: string | null;
+  reminders_opt_out: boolean;
+  is_email_suppressed: boolean;
+  is_contactable_email: boolean;
+  is_contactable_phone: boolean;
 }
 
 interface OffsetPagination {
@@ -62,11 +94,20 @@ interface SupporterProfileClientProps {
   isSuspended: boolean;
   canWrite: boolean;
   canDelete: boolean;
+  canClearDnc: boolean;
   canAccessFinancials: boolean;
   needsFinancialMfaStepUp: boolean;
   mfaStepUpHref: string;
   initialPerson: StaffPersonProjection;
   initialPortalActivated: boolean;
+  initialReferralUrl: string | null;
+  initialTags: ProfileTagItem[];
+  orgTags: ProfileTagItem[];
+  initialExternalIds: ProfileExternalIdItem[];
+  referrer: { id: string; first_name: string; last_name: string } | null;
+  staffOwners: OrgStaffOwnerOption[];
+  initialReliability: SupporterReliabilitySummary;
+  initialContactability: ProfileContactability;
   initialEngagement: SupporterEngagementSummary;
   initialRsvps: ProfileRsvpItem[];
   initialRsvpsPagination: OffsetPagination;
@@ -83,11 +124,45 @@ const ACTIVITY_LABELS: Record<string, string> = {
   custom: "Custom Activity",
 };
 
+const EXTERNAL_SYSTEM_LABELS: Record<string, string> = {
+  van: "VAN ID",
+  action_network: "Action Network ID",
+  actblue: "ActBlue ID",
+  ngp: "NGP ID",
+};
+
 function formatCurrency(cents: number): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
   }).format(cents / 100);
+}
+
+function isPledgeLapsed(act: ProfileActivityItem, orgToday: string): boolean {
+  if (act.activity_type !== "donation_pledge" || act.status !== "planned") {
+    return false;
+  }
+  const [oy, om, od] = act.occurred_on.split("-").map(Number);
+  const [ty, tm, td] = orgToday.split("-").map(Number);
+  const diffDays =
+    (Date.UTC(ty!, tm! - 1, td!) - Date.UTC(oy!, om! - 1, od!)) / 86_400_000;
+  return diffDays > 30;
+}
+
+function formatActivityStatusLabel(act: ProfileActivityItem): string {
+  if (act.activity_type === "donation_pledge") {
+    if (act.status === "planned") return "Pledged";
+    if (act.status === "completed") return "Fulfilled";
+    return "Cancelled";
+  }
+  return act.status;
+}
+
+function parseCommaList(raw: string): string[] {
+  return raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 export function SupporterProfileClient({
@@ -97,11 +172,20 @@ export function SupporterProfileClient({
   isSuspended,
   canWrite,
   canDelete,
+  canClearDnc,
   canAccessFinancials,
   needsFinancialMfaStepUp,
   mfaStepUpHref,
   initialPerson,
   initialPortalActivated,
+  initialReferralUrl,
+  initialTags,
+  orgTags,
+  initialExternalIds,
+  referrer,
+  staffOwners,
+  initialReliability,
+  initialContactability,
   initialEngagement,
   initialRsvps,
   initialRsvpsPagination,
@@ -111,6 +195,15 @@ export function SupporterProfileClient({
   const router = useRouter();
   const [person, setPerson] = useState(initialPerson);
   const [portalActivated] = useState(initialPortalActivated);
+  const [referralUrl, setReferralUrl] = useState<string | null>(
+    initialReferralUrl,
+  );
+  const [assignedTagIds, setAssignedTagIds] = useState<string[]>(
+    initialTags.map((t) => t.id),
+  );
+  const [externalIds, setExternalIds] = useState(initialExternalIds);
+  const [reliability, setReliability] = useState(initialReliability);
+  const [contactability, setContactability] = useState(initialContactability);
   const [engagement, setEngagement] = useState(initialEngagement);
   const [rsvps, setRsvps] = useState(initialRsvps);
   const [rsvpsPage, setRsvpsPage] = useState(initialRsvpsPagination);
@@ -119,6 +212,7 @@ export function SupporterProfileClient({
     initialActivitiesPagination,
   );
 
+  // Contact / notes
   const [editingContact, setEditingContact] = useState(false);
   const [firstName, setFirstName] = useState(person.first_name);
   const [lastName, setLastName] = useState(person.last_name);
@@ -127,11 +221,56 @@ export function SupporterProfileClient({
   const [savingProfile, setSavingProfile] = useState(false);
   const [confirmDeletePerson, setConfirmDeletePerson] = useState(false);
 
-  const [actType, setActType] = useState("outreach_touch");
-  const [actStatus, setActStatus] = useState<"completed" | "planned" | "cancelled">(
-    "completed",
+  // Structured fields, ownership & pipeline
+  const [wardPrecinct, setWardPrecinct] = useState(person.ward_precinct ?? "");
+  const [preferredLanguage, setPreferredLanguage] = useState(
+    person.preferred_language ?? "",
   );
+  const [skillsText, setSkillsText] = useState(
+    (person.skills ?? []).join(", "),
+  );
+  const [availabilityText, setAvailabilityText] = useState(
+    (person.availability ?? []).join(", "),
+  );
+  const [interestsText, setInterestsText] = useState(
+    (person.interests ?? []).join(", "),
+  );
+  const [ownerPersonId, setOwnerPersonId] = useState(
+    person.owner_person_id ?? "",
+  );
+  const [nextActionAt, setNextActionAt] = useState(person.next_action_at ?? "");
+  const [pipelineStage, setPipelineStage] = useState(
+    person.pipeline_stage ?? "prospect",
+  );
+
+  // Contactability draft
+  const [doNotCall, setDoNotCall] = useState(contactability.do_not_call);
+  const [doNotContact, setDoNotContact] = useState(
+    contactability.do_not_contact,
+  );
+  const [badEmail, setBadEmail] = useState(contactability.bad_email);
+  const [badPhone, setBadPhone] = useState(contactability.bad_phone);
+  const [preferredContactMethod, setPreferredContactMethod] = useState(
+    contactability.preferred_contact_method ?? "",
+  );
+
+  // External IDs drafts
+  const [extDrafts, setExtDrafts] = useState<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const e of initialExternalIds) map[e.system] = e.external_id;
+    return map;
+  });
+  const [extBusySystem, setExtBusySystem] = useState<string | null>(null);
+  const [referralBusy, setReferralBusy] = useState(false);
+  const [tagsBusy, setTagsBusy] = useState(false);
+
+  // Log activity form
+  const [actType, setActType] = useState("outreach_touch");
+  const [actStatus, setActStatus] = useState<
+    "completed" | "planned" | "cancelled"
+  >("completed");
   const [actDate, setActDate] = useState(orgToday);
+  const [actFulfilledOn, setActFulfilledOn] = useState(orgToday);
   const [actTitle, setActTitle] = useState("");
   const [actAmountDollars, setActAmountDollars] = useState("");
   const [actVisibility, setActVisibility] = useState<
@@ -140,6 +279,7 @@ export function SupporterProfileClient({
   const [actNotes, setActNotes] = useState("");
   const [busyActivity, setBusyActivity] = useState(false);
 
+  // Edit activity form
   const [editingActivityId, setEditingActivityId] = useState<string | null>(
     null,
   );
@@ -147,6 +287,7 @@ export function SupporterProfileClient({
     "completed" | "planned" | "cancelled"
   >("completed");
   const [editActDate, setEditActDate] = useState("");
+  const [editActFulfilledOn, setEditActFulfilledOn] = useState("");
   const [editActTitle, setEditActTitle] = useState("");
   const [editActAmountDollars, setEditActAmountDollars] = useState("");
   const [editActVisibility, setEditActVisibility] = useState<
@@ -158,6 +299,10 @@ export function SupporterProfileClient({
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const visibleExternalSystems = canAccessFinancials
+    ? ["van", "action_network", "actblue", "ngp"]
+    : ["van", "action_network"];
+
   async function refreshProfile() {
     const res = await fetch(`/api/orgs/${orgSlug}/people/${person.id}`, {
       cache: "no-store",
@@ -165,6 +310,11 @@ export function SupporterProfileClient({
     if (!res.ok) return;
     const data = (await res.json()) as {
       person: StaffPersonProjection;
+      referral_url: string | null;
+      tags: ProfileTagItem[];
+      external_ids: ProfileExternalIdItem[];
+      reliability: SupporterReliabilitySummary;
+      contactability: ProfileContactability;
       engagement: SupporterEngagementSummary;
       rsvps: ProfileRsvpItem[];
       rsvps_pagination: OffsetPagination;
@@ -176,6 +326,29 @@ export function SupporterProfileClient({
     setLastName(data.person.last_name);
     setPhone(data.person.phone ?? "");
     setNotes(data.person.notes);
+    setWardPrecinct(data.person.ward_precinct ?? "");
+    setPreferredLanguage(data.person.preferred_language ?? "");
+    setSkillsText((data.person.skills ?? []).join(", "));
+    setAvailabilityText((data.person.availability ?? []).join(", "));
+    setInterestsText((data.person.interests ?? []).join(", "));
+    setOwnerPersonId(data.person.owner_person_id ?? "");
+    setNextActionAt(data.person.next_action_at ?? "");
+    setPipelineStage(data.person.pipeline_stage ?? "prospect");
+    setReferralUrl(data.referral_url);
+    setAssignedTagIds(data.tags.map((t) => t.id));
+    setExternalIds(data.external_ids);
+    const nextExtDrafts: Record<string, string> = {};
+    for (const e of data.external_ids) nextExtDrafts[e.system] = e.external_id;
+    setExtDrafts(nextExtDrafts);
+    setReliability(data.reliability);
+    setContactability(data.contactability);
+    setDoNotCall(data.contactability.do_not_call);
+    setDoNotContact(data.contactability.do_not_contact);
+    setBadEmail(data.contactability.bad_email);
+    setBadPhone(data.contactability.bad_phone);
+    setPreferredContactMethod(
+      data.contactability.preferred_contact_method ?? "",
+    );
     setEngagement(data.engagement);
     setRsvps(data.rsvps);
     setRsvpsPage(data.rsvps_pagination);
@@ -200,21 +373,270 @@ export function SupporterProfileClient({
           notes,
         }),
       });
-      const data = (await res.json()) as {
-        error?: string;
-        person?: StaffPersonProjection;
-      };
-      if (!res.ok || !data.person) {
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
         setError(data.error ?? "Failed to save supporter details.");
         return;
       }
-      setPerson(data.person);
       setEditingContact(false);
       setFeedback("Supporter profile saved.");
+      await refreshProfile();
     } catch {
       setError("Network error while saving profile.");
     } finally {
       setSavingProfile(false);
+    }
+  }
+
+  async function saveStructuredFields(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!canWrite) return;
+    setSavingProfile(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/orgs/${orgSlug}/people/${person.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          first_name: person.first_name,
+          last_name: person.last_name,
+          phone: person.phone,
+          notes: person.notes,
+          ward_precinct: wardPrecinct.trim() || null,
+          preferred_language: preferredLanguage.trim() || null,
+          skills: parseCommaList(skillsText),
+          availability: parseCommaList(availabilityText),
+          interests: parseCommaList(interestsText),
+          owner_person_id: ownerPersonId || null,
+          next_action_at: nextActionAt || null,
+          pipeline_stage: pipelineStage,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to save supporter fields.");
+        return;
+      }
+      setFeedback("Profile fields and ownership updated.");
+      await refreshProfile();
+    } catch {
+      setError("Network error while saving fields.");
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function saveContactability(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!canWrite) return;
+    setSavingProfile(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/orgs/${orgSlug}/people/${person.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          first_name: person.first_name,
+          last_name: person.last_name,
+          phone: person.phone,
+          notes: person.notes,
+          do_not_call: doNotCall,
+          do_not_contact: doNotContact,
+          bad_email: badEmail,
+          bad_phone: badPhone,
+          preferred_contact_method: preferredContactMethod || null,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to update contactability.");
+        return;
+      }
+      setFeedback("Contactability preferences updated.");
+      await refreshProfile();
+    } catch {
+      setError("Network error while updating contactability.");
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function handleToggleTag(tagId: string) {
+    if (!canWrite) return;
+    const nextIds = assignedTagIds.includes(tagId)
+      ? assignedTagIds.filter((id) => id !== tagId)
+      : [...assignedTagIds, tagId];
+    setTagsBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/orgs/${orgSlug}/people/${person.id}/tags`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tag_ids: nextIds }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        tag_ids?: string[];
+      };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to update tags.");
+        return;
+      }
+      setAssignedTagIds(data.tag_ids ?? nextIds);
+      setFeedback("Tags updated.");
+    } catch {
+      setError("Network error while updating tags.");
+    } finally {
+      setTagsBusy(false);
+    }
+  }
+
+  async function handleSaveExternalId(system: string) {
+    if (!canWrite) return;
+    const value = (extDrafts[system] ?? "").trim();
+    if (!value) return;
+    setExtBusySystem(system);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(
+        `/api/orgs/${orgSlug}/people/${person.id}/external-ids`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ system, external_id: value }),
+        },
+      );
+      const data = (await res.json()) as { error?: string; code?: string };
+      if (!res.ok) {
+        setError(
+          data.code === "external_id_conflict"
+            ? "This external ID is already assigned in this organization."
+            : (data.error ?? "Failed to save external ID."),
+        );
+        return;
+      }
+      setFeedback(`${EXTERNAL_SYSTEM_LABELS[system] ?? system} saved.`);
+      await refreshProfile();
+    } catch {
+      setError("Network error while saving external ID.");
+    } finally {
+      setExtBusySystem(null);
+    }
+  }
+
+  async function handleDeleteExternalId(system: string) {
+    if (!canWrite) return;
+    setExtBusySystem(system);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(
+        `/api/orgs/${orgSlug}/people/${person.id}/external-ids?system=${encodeURIComponent(system)}`,
+        { method: "DELETE" },
+      );
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to remove external ID.");
+        return;
+      }
+      setFeedback(`${EXTERNAL_SYSTEM_LABELS[system] ?? system} removed.`);
+      await refreshProfile();
+    } catch {
+      setError("Network error while removing external ID.");
+    } finally {
+      setExtBusySystem(null);
+    }
+  }
+
+  async function handleCopyReferralLink() {
+    setReferralBusy(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      let url = referralUrl;
+      if (!url && canWrite) {
+        const res = await fetch(
+          `/api/orgs/${orgSlug}/people/${person.id}/referral-link`,
+          { method: "POST" },
+        );
+        const data = (await res.json()) as {
+          error?: string;
+          referral_url?: string;
+        };
+        if (!res.ok || !data.referral_url) {
+          setError(data.error ?? "Failed to generate referral link.");
+          return;
+        }
+        url = data.referral_url;
+        setReferralUrl(url);
+      }
+      if (!url) return;
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(url);
+      }
+      setFeedback("Referral link copied to clipboard.");
+    } catch {
+      setError("Unable to copy referral link automatically.");
+    } finally {
+      setReferralBusy(false);
+    }
+  }
+
+  async function handleRotateReferralLink() {
+    if (!canClearDnc) return;
+    setReferralBusy(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(
+        `/api/orgs/${orgSlug}/people/${person.id}/referral-link`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rotate: true }),
+        },
+      );
+      const data = (await res.json()) as {
+        error?: string;
+        referral_url?: string;
+      };
+      if (!res.ok || !data.referral_url) {
+        setError(data.error ?? "Failed to rotate referral link.");
+        return;
+      }
+      setReferralUrl(data.referral_url);
+      setFeedback("Referral link rotated.");
+    } catch {
+      setError("Network error while rotating referral link.");
+    } finally {
+      setReferralBusy(false);
+    }
+  }
+
+  async function handleRevokeReferralLink() {
+    if (!canClearDnc) return;
+    setReferralBusy(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(
+        `/api/orgs/${orgSlug}/people/${person.id}/referral-link`,
+        { method: "DELETE" },
+      );
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to revoke referral link.");
+        return;
+      }
+      setReferralUrl(null);
+      setFeedback("Referral link revoked.");
+    } catch {
+      setError("Network error while revoking referral link.");
+    } finally {
+      setReferralBusy(false);
     }
   }
 
@@ -282,6 +704,10 @@ export function SupporterProfileClient({
             activity_type: actType,
             status: actStatus,
             occurred_on: actDate,
+            fulfilled_on:
+              actType === "donation_pledge" && actStatus === "completed"
+                ? actFulfilledOn || null
+                : null,
             title: actTitle,
             notes: actNotes,
             amount_cents: amountCents,
@@ -300,6 +726,7 @@ export function SupporterProfileClient({
       setActVisibility("staff_only");
       setActStatus("completed");
       setActDate(orgToday);
+      setActFulfilledOn(orgToday);
       setFeedback("Activity logged.");
       await refreshProfile();
     } catch {
@@ -313,6 +740,7 @@ export function SupporterProfileClient({
     setEditingActivityId(act.id);
     setEditActStatus(act.status as "completed" | "planned" | "cancelled");
     setEditActDate(act.occurred_on);
+    setEditActFulfilledOn(act.fulfilled_on ?? orgToday);
     setEditActTitle(act.title);
     setEditActAmountDollars(
       act.amount_cents !== null ? (act.amount_cents / 100).toFixed(2) : "",
@@ -349,6 +777,11 @@ export function SupporterProfileClient({
           body: JSON.stringify({
             status: editActStatus,
             occurred_on: editActDate,
+            fulfilled_on:
+              act.activity_type === "donation_pledge" &&
+              editActStatus === "completed"
+                ? editActFulfilledOn || null
+                : null,
             title: editActTitle,
             notes: editActNotes,
             amount_cents: amountCents,
@@ -399,20 +832,19 @@ export function SupporterProfileClient({
     setLoadingMore(true);
     setError(null);
     try {
-      const nextActOffset =
+      const offset =
         kind === "activities"
           ? activitiesPage.offset + activitiesPage.limit
-          : activitiesPage.offset;
-      const nextRsvpOffset =
-        kind === "rsvps"
-          ? rsvpsPage.offset + rsvpsPage.limit
-          : rsvpsPage.offset;
-      const res = await fetch(
-        `/api/orgs/${orgSlug}/people/${person.id}?activities_offset=${nextActOffset}&rsvps_offset=${nextRsvpOffset}`,
-        { cache: "no-store" },
-      );
+          : rsvpsPage.offset + rsvpsPage.limit;
+      const qs =
+        kind === "activities"
+          ? `activities_offset=${offset}`
+          : `rsvps_offset=${offset}`;
+      const res = await fetch(`/api/orgs/${orgSlug}/people/${person.id}?${qs}`, {
+        cache: "no-store",
+      });
       if (!res.ok) {
-        setError("Failed to load older history.");
+        setError("Failed to load older timeline records.");
         return;
       }
       const data = (await res.json()) as {
@@ -422,20 +854,14 @@ export function SupporterProfileClient({
         activities_pagination: OffsetPagination;
       };
       if (kind === "activities") {
-        setActivities((prev) => {
-          const seen = new Set(prev.map((a) => a.id));
-          return [...prev, ...data.activities.filter((a) => !seen.has(a.id))];
-        });
+        setActivities((prev) => [...prev, ...data.activities]);
         setActivitiesPage(data.activities_pagination);
       } else {
-        setRsvps((prev) => {
-          const seen = new Set(prev.map((r) => r.id));
-          return [...prev, ...data.rsvps.filter((r) => !seen.has(r.id))];
-        });
+        setRsvps((prev) => [...prev, ...data.rsvps]);
         setRsvpsPage(data.rsvps_pagination);
       }
     } catch {
-      setError("Network error loading older records.");
+      setError("Network error while loading older records.");
     } finally {
       setLoadingMore(false);
     }
@@ -465,7 +891,12 @@ export function SupporterProfileClient({
 
   const timelineItems = useMemo(() => {
     const items: Array<
-      | { kind: "activity"; sortKey: string; id: string; activity: ProfileActivityItem }
+      | {
+          kind: "activity";
+          sortKey: string;
+          id: string;
+          activity: ProfileActivityItem;
+        }
       | { kind: "rsvp"; sortKey: string; id: string; rsvp: ProfileRsvpItem }
     > = [
       ...activities.map((activity) => ({
@@ -512,7 +943,7 @@ export function SupporterProfileClient({
         </div>
       ) : null}
 
-      {/* Contact Header */}
+      {/* Contact Header & Reliability Strip */}
       <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
@@ -520,6 +951,14 @@ export function SupporterProfileClient({
               <h1 className="text-2xl font-bold text-[var(--brand-ink)]">
                 {person.first_name} {person.last_name}
               </h1>
+              <span className="inline-flex rounded-full border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--brand-muted)] uppercase">
+                {person.pipeline_stage ?? "prospect"}
+              </span>
+              {reliability.is_repeat_volunteer ? (
+                <span className="inline-flex rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-[10px] font-bold text-purple-900 uppercase">
+                  Repeat Volunteer
+                </span>
+              ) : null}
               {portalActivated ? (
                 <span className="inline-flex rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-900 uppercase">
                   Portal Activated
@@ -528,6 +967,16 @@ export function SupporterProfileClient({
               {engagement.is_lapsed ? (
                 <span className="inline-flex rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-950 uppercase">
                   Needs Follow-Up
+                </span>
+              ) : null}
+              {contactability.is_email_suppressed ? (
+                <span className="inline-flex rounded-full border border-red-300 bg-red-100 px-2.5 py-0.5 text-[10px] font-bold text-red-900 uppercase">
+                  Email Suppressed
+                </span>
+              ) : null}
+              {contactability.do_not_contact ? (
+                <span className="inline-flex rounded-full border border-red-300 bg-red-100 px-2.5 py-0.5 text-[10px] font-bold text-red-900 uppercase">
+                  Do Not Contact
                 </span>
               ) : null}
               {person.reminders_opt_out ? (
@@ -593,33 +1042,70 @@ export function SupporterProfileClient({
           </div>
         </div>
 
-        <dl className="mt-5 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 py-3">
-            <dt className="text-xs font-medium text-[var(--brand-muted)]">
+        {/* Reliability Strip */}
+        <dl className="mt-5 grid gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 py-2.5">
+            <dt className="text-[11px] font-medium text-[var(--brand-muted)]">
+              Attended
+            </dt>
+            <dd className="mt-0.5 text-sm font-bold text-[var(--brand-ink)]">
+              {reliability.attended_count}
+            </dd>
+          </div>
+          <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 py-2.5">
+            <dt className="text-[11px] font-medium text-[var(--brand-muted)]">
+              No-Show
+            </dt>
+            <dd className="mt-0.5 text-sm font-bold text-[var(--brand-ink)]">
+              {reliability.no_show_count}
+            </dd>
+          </div>
+          <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 py-2.5">
+            <dt className="text-[11px] font-medium text-[var(--brand-muted)]">
+              Show Rate
+            </dt>
+            <dd className="mt-0.5 text-sm font-bold text-[var(--brand-ink)]">
+              {reliability.show_rate !== null
+                ? `${Math.round(reliability.show_rate * 100)}%`
+                : "—"}
+            </dd>
+          </div>
+          <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 py-2.5">
+            <dt className="text-[11px] font-medium text-[var(--brand-muted)]">
+              Last Attended
+            </dt>
+            <dd className="mt-0.5 text-sm font-bold text-[var(--brand-ink)]">
+              {reliability.last_attended_on ?? "Never"}
+            </dd>
+          </div>
+          <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 py-2.5">
+            <dt className="text-[11px] font-medium text-[var(--brand-muted)]">
               Last Contacted
             </dt>
-            <dd className="mt-1 text-sm font-bold text-[var(--brand-ink)]">
+            <dd className="mt-0.5 text-sm font-bold text-[var(--brand-ink)]">
               {engagement.last_contacted_on ?? "Never"}
             </dd>
           </div>
-          <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 py-3">
-            <dt className="text-xs font-medium text-[var(--brand-muted)]">
+          <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 py-2.5">
+            <dt className="text-[11px] font-medium text-[var(--brand-muted)]">
               Last Engaged
             </dt>
-            <dd className="mt-1 text-sm font-bold text-[var(--brand-ink)]">
+            <dd className="mt-0.5 text-sm font-bold text-[var(--brand-ink)]">
               {engagement.last_engaged_on}
             </dd>
           </div>
-          <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 py-3">
-            <dt className="text-xs font-medium text-[var(--brand-muted)]">
+          <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 py-2.5">
+            <dt className="text-[11px] font-medium text-[var(--brand-muted)]">
               Status
             </dt>
-            <dd className="mt-1 text-sm font-bold text-[var(--brand-ink)]">
-              {engagement.has_upcoming_confirmed_rsvp
-                ? "Upcoming Shift Confirmed"
-                : engagement.is_lapsed
-                  ? `Lapsed (${engagement.lapsed_days}d+)`
-                  : "Active"}
+            <dd className="mt-0.5 text-sm font-bold text-[var(--brand-ink)]">
+              {contactability.do_not_contact
+                ? "DNC"
+                : engagement.has_upcoming_confirmed_rsvp
+                  ? "Upcoming"
+                  : engagement.is_lapsed
+                    ? "Lapsed"
+                    : "Active"}
             </dd>
           </div>
         </dl>
@@ -673,6 +1159,456 @@ export function SupporterProfileClient({
             </div>
           </form>
         ) : null}
+      </section>
+
+      {/* Contactability & Referral Link */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[var(--brand-ink)]">
+              Contactability
+            </h2>
+            <div className="flex flex-wrap gap-1.5">
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                  contactability.is_contactable_email
+                    ? "bg-emerald-50 text-emerald-900"
+                    : "bg-red-50 text-red-900"
+                }`}
+              >
+                {contactability.is_contactable_email
+                  ? "Email OK"
+                  : "Email Blocked"}
+              </span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                  contactability.is_contactable_phone
+                    ? "bg-emerald-50 text-emerald-900"
+                    : "bg-red-50 text-red-900"
+                }`}
+              >
+                {contactability.is_contactable_phone
+                  ? "Phone OK"
+                  : "Phone Blocked"}
+              </span>
+            </div>
+          </div>
+          {contactability.is_email_suppressed ? (
+            <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
+              <strong>Email Suppressed:</strong> This address bounced or
+              complained and is blocked by the global suppression list.
+            </p>
+          ) : null}
+          {!canClearDnc &&
+          (contactability.do_not_call || contactability.do_not_contact) ? (
+            <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+              Admin required to clear DNC flags.
+            </p>
+          ) : null}
+          <form onSubmit={saveContactability} className="mt-3 space-y-2.5 text-sm">
+            <div className="grid grid-cols-2 gap-2.5">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--brand-ink)]">
+                <input
+                  type="checkbox"
+                  checked={doNotCall}
+                  disabled={
+                    !canWrite ||
+                    (contactability.do_not_call && !canClearDnc)
+                  }
+                  onChange={(e) => setDoNotCall(e.target.checked)}
+                  className="h-4 w-4 accent-red-700"
+                />
+                Do Not Call
+              </label>
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--brand-ink)]">
+                <input
+                  type="checkbox"
+                  checked={doNotContact}
+                  disabled={
+                    !canWrite ||
+                    (contactability.do_not_contact && !canClearDnc)
+                  }
+                  onChange={(e) => setDoNotContact(e.target.checked)}
+                  className="h-4 w-4 accent-red-700"
+                />
+                Do Not Contact (All)
+              </label>
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--brand-ink)]">
+                <input
+                  type="checkbox"
+                  checked={badEmail}
+                  disabled={!canWrite}
+                  onChange={(e) => setBadEmail(e.target.checked)}
+                  className="h-4 w-4 accent-amber-700"
+                />
+                Bad Email
+              </label>
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--brand-ink)]">
+                <input
+                  type="checkbox"
+                  checked={badPhone}
+                  disabled={!canWrite}
+                  onChange={(e) => setBadPhone(e.target.checked)}
+                  className="h-4 w-4 accent-amber-700"
+                />
+                Bad Phone
+              </label>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+                Preferred Contact Method
+              </label>
+              <select
+                value={preferredContactMethod}
+                disabled={!canWrite}
+                onChange={(e) => setPreferredContactMethod(e.target.value)}
+                className="mt-1 min-h-[38px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs disabled:bg-neutral-100"
+              >
+                <option value="">Not specified</option>
+                <option value="email">Email</option>
+                <option value="phone">Phone</option>
+                <option value="sms">SMS</option>
+                <option value="any">Any</option>
+              </select>
+            </div>
+            {canWrite ? (
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="min-h-[38px] rounded-xl bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+              >
+                Save Contactability
+              </button>
+            ) : null}
+          </form>
+        </section>
+
+        <section className="space-y-4 rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
+          <div>
+            <h2 className="text-base font-bold text-[var(--brand-ink)]">
+              Referral Link
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
+              Share to attribute new volunteer signups to this supporter.
+            </p>
+            {referralUrl ? (
+              <p className="mt-2 truncate rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 py-2 font-mono text-xs text-[var(--brand-ink)]">
+                {referralUrl}
+              </p>
+            ) : null}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={referralBusy || (!referralUrl && !canWrite)}
+                onClick={() => void handleCopyReferralLink()}
+                className="min-h-[38px] rounded-xl bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+              >
+                {referralBusy ? "Working..." : "Copy Referral Link"}
+              </button>
+              {canClearDnc ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={referralBusy}
+                    onClick={() => void handleRotateReferralLink()}
+                    className="min-h-[38px] rounded-xl border border-[var(--brand-border)] px-3.5 text-xs font-semibold hover:bg-[var(--brand-surface)] disabled:opacity-50"
+                  >
+                    Rotate
+                  </button>
+                  {referralUrl ? (
+                    <button
+                      type="button"
+                      disabled={referralBusy}
+                      onClick={() => void handleRevokeReferralLink()}
+                      className="min-h-[38px] rounded-xl border border-red-200 bg-red-50 px-3.5 text-xs font-semibold text-red-800 hover:bg-red-100 disabled:opacity-50"
+                    >
+                      Revoke
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="border-t border-[var(--brand-border)] pt-4">
+            <h3 className="text-sm font-bold text-[var(--brand-ink)]">
+              External System IDs
+            </h3>
+            {needsFinancialMfaStepUp ? (
+              <p className="mt-1.5 text-xs text-amber-950">
+                Verify 2FA to view or edit <strong>ActBlue</strong> and{" "}
+                <strong>NGP</strong> IDs.
+              </p>
+            ) : null}
+            <div className="mt-2.5 space-y-2">
+              {visibleExternalSystems.map((sys) => {
+                const stored = externalIds.find((e) => e.system === sys);
+                return (
+                  <div
+                    key={sys}
+                    className="flex flex-wrap items-center gap-2 text-xs"
+                  >
+                    <label className="w-32 font-semibold text-[var(--brand-ink)]">
+                      {EXTERNAL_SYSTEM_LABELS[sys] ?? sys}
+                    </label>
+                    <input
+                      disabled={!canWrite}
+                      value={extDrafts[sys] ?? ""}
+                      onChange={(e) =>
+                        setExtDrafts((prev) => ({
+                          ...prev,
+                          [sys]: e.target.value,
+                        }))
+                      }
+                      placeholder="Not set"
+                      className="min-h-[34px] min-w-[140px] flex-1 rounded-lg border border-[var(--brand-border)] px-2.5 text-xs disabled:bg-neutral-100"
+                    />
+                    {canWrite ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={
+                            extBusySystem === sys ||
+                            !(extDrafts[sys] ?? "").trim()
+                          }
+                          onClick={() => void handleSaveExternalId(sys)}
+                          className="min-h-[34px] rounded-lg bg-[var(--brand-primary)] px-3 font-semibold text-white disabled:opacity-40"
+                        >
+                          Save
+                        </button>
+                        {stored ? (
+                          <button
+                            type="button"
+                            disabled={extBusySystem === sys}
+                            onClick={() => void handleDeleteExternalId(sys)}
+                            className="min-h-[34px] rounded-lg border border-red-200 bg-red-50 px-2.5 font-semibold text-red-800 disabled:opacity-40"
+                          >
+                            Remove
+                          </button>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Tags, Structured Fields, Ownership/Pipeline & Attribution */}
+      <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
+        <h2 className="text-base font-bold text-[var(--brand-ink)]">
+          Tags, Fields, Ownership &amp; Attribution
+        </h2>
+
+        {/* Tags */}
+        <div className="mt-3">
+          <p className="text-xs font-semibold text-[var(--brand-ink)]">Tags</p>
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            {orgTags.length === 0 ? (
+              <span className="text-xs text-[var(--brand-muted)]">
+                No tags created yet. Manage tags in People Directory.
+              </span>
+            ) : (
+              orgTags.map((tag) => {
+                const active = assignedTagIds.includes(tag.id);
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    disabled={!canWrite || tagsBusy}
+                    onClick={() => void handleToggleTag(tag.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                      active
+                        ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white"
+                        : "border-[var(--brand-border)] bg-[var(--brand-canvas)] text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                    }`}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{
+                        backgroundColor: active ? "#FFFFFF" : tag.color,
+                      }}
+                    />
+                    {tag.name}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Structured fields & ownership */}
+        <form
+          onSubmit={saveStructuredFields}
+          className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        >
+          <div>
+            <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+              Pipeline Stage
+            </label>
+            <select
+              value={pipelineStage}
+              disabled={!canWrite}
+              onChange={(e) => setPipelineStage(e.target.value)}
+              className="mt-1 min-h-[38px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs disabled:bg-neutral-100"
+            >
+              <option value="prospect">Prospect</option>
+              <option value="active">Active</option>
+              <option value="leader">Leader</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+              Owner (Staff)
+            </label>
+            <select
+              value={ownerPersonId}
+              disabled={!canWrite}
+              onChange={(e) => setOwnerPersonId(e.target.value)}
+              className="mt-1 min-h-[38px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs disabled:bg-neutral-100"
+            >
+              <option value="">Unassigned</option>
+              {staffOwners.map((o) => (
+                <option key={o.person_id} value={o.person_id}>
+                  {o.first_name} {o.last_name} ({o.role})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+              Next Action Date
+            </label>
+            <input
+              type="date"
+              value={nextActionAt}
+              disabled={!canWrite}
+              onChange={(e) => setNextActionAt(e.target.value)}
+              className="mt-1 min-h-[38px] w-full rounded-lg border border-[var(--brand-border)] px-2.5 text-xs disabled:bg-neutral-100"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+              Ward / Precinct
+            </label>
+            <input
+              maxLength={64}
+              value={wardPrecinct}
+              disabled={!canWrite}
+              onChange={(e) => setWardPrecinct(e.target.value)}
+              className="mt-1 min-h-[38px] w-full rounded-lg border border-[var(--brand-border)] px-2.5 text-xs disabled:bg-neutral-100"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+              Preferred Language
+            </label>
+            <input
+              maxLength={32}
+              value={preferredLanguage}
+              disabled={!canWrite}
+              onChange={(e) => setPreferredLanguage(e.target.value)}
+              className="mt-1 min-h-[38px] w-full rounded-lg border border-[var(--brand-border)] px-2.5 text-xs disabled:bg-neutral-100"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+              Skills (comma-separated)
+            </label>
+            <input
+              value={skillsText}
+              disabled={!canWrite}
+              onChange={(e) => setSkillsText(e.target.value)}
+              placeholder="spanish, driving"
+              className="mt-1 min-h-[38px] w-full rounded-lg border border-[var(--brand-border)] px-2.5 text-xs disabled:bg-neutral-100"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+              Availability (comma-separated)
+            </label>
+            <input
+              value={availabilityText}
+              disabled={!canWrite}
+              onChange={(e) => setAvailabilityText(e.target.value)}
+              placeholder="weekends, evenings"
+              className="mt-1 min-h-[38px] w-full rounded-lg border border-[var(--brand-border)] px-2.5 text-xs disabled:bg-neutral-100"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+              Interests (comma-separated)
+            </label>
+            <input
+              value={interestsText}
+              disabled={!canWrite}
+              onChange={(e) => setInterestsText(e.target.value)}
+              placeholder="housing, schools"
+              className="mt-1 min-h-[38px] w-full rounded-lg border border-[var(--brand-border)] px-2.5 text-xs disabled:bg-neutral-100"
+            />
+          </div>
+          {canWrite ? (
+            <div className="sm:col-span-2 lg:col-span-4 flex justify-end">
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="min-h-[38px] rounded-xl bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+              >
+                Save Fields &amp; Ownership
+              </button>
+            </div>
+          ) : null}
+        </form>
+
+        {/* Read-only First-Touch Attribution */}
+        <dl className="mt-4 grid gap-2 border-t border-[var(--brand-border)] pt-4 text-xs sm:grid-cols-5">
+          <div>
+            <dt className="font-medium text-[var(--brand-muted)]">Source</dt>
+            <dd className="font-semibold text-[var(--brand-ink)]">
+              {person.source_code ?? "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="font-medium text-[var(--brand-muted)]">UTM Source</dt>
+            <dd className="font-semibold text-[var(--brand-ink)]">
+              {person.utm_source ?? "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="font-medium text-[var(--brand-muted)]">UTM Medium</dt>
+            <dd className="font-semibold text-[var(--brand-ink)]">
+              {person.utm_medium ?? "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="font-medium text-[var(--brand-muted)]">
+              UTM Campaign
+            </dt>
+            <dd className="font-semibold text-[var(--brand-ink)]">
+              {person.utm_campaign ?? "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="font-medium text-[var(--brand-muted)]">
+              Referred By
+            </dt>
+            <dd className="font-semibold text-[var(--brand-ink)]">
+              {referrer ? (
+                <Link
+                  href={`/app/${orgSlug}/people/${referrer.id}`}
+                  className="text-[var(--brand-primary)] hover:underline"
+                >
+                  {referrer.first_name} {referrer.last_name}
+                </Link>
+              ) : (
+                "—"
+              )}
+            </dd>
+          </div>
+        </dl>
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -765,8 +1701,12 @@ export function SupporterProfileClient({
                     }
                     className="mt-1 min-h-[40px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-sm"
                   >
-                    <option value="completed">Completed</option>
-                    <option value="planned">Planned</option>
+                    <option value="completed">
+                      {actType === "donation_pledge" ? "Fulfilled" : "Completed"}
+                    </option>
+                    <option value="planned">
+                      {actType === "donation_pledge" ? "Pledged" : "Planned"}
+                    </option>
                     <option value="cancelled">Cancelled</option>
                   </select>
                 </div>
@@ -775,7 +1715,7 @@ export function SupporterProfileClient({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-                    Date
+                    {actType === "donation_pledge" ? "Pledge Date" : "Date"}
                   </label>
                   <input
                     type="date"
@@ -803,6 +1743,23 @@ export function SupporterProfileClient({
                   </select>
                 </div>
               </div>
+
+              {actType === "donation_pledge" &&
+              actStatus === "completed" &&
+              canAccessFinancials ? (
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+                    Fulfilled On
+                  </label>
+                  <input
+                    type="date"
+                    value={actFulfilledOn}
+                    max={orgToday}
+                    onChange={(e) => setActFulfilledOn(e.target.value)}
+                    className="mt-1 min-h-[40px] w-full rounded-lg border border-[var(--brand-border)] px-2.5 text-sm"
+                  />
+                </div>
+              ) : null}
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--brand-ink)]">
@@ -922,12 +1879,14 @@ export function SupporterProfileClient({
 
               const { activity: act } = item;
               const isEditing = editingActivityId === act.id;
+              const pledgeLapsed = isPledgeLapsed(act, orgToday);
               return (
                 <li key={item.id} className="py-4">
                   {isEditing ? (
                     <div className="space-y-3 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
                       <p className="text-xs font-bold text-[var(--brand-ink)]">
-                        Editing {ACTIVITY_LABELS[act.activity_type] ?? act.activity_type}
+                        Editing{" "}
+                        {ACTIVITY_LABELS[act.activity_type] ?? act.activity_type}
                       </p>
                       <div className="grid gap-3 sm:grid-cols-3">
                         <input
@@ -948,8 +1907,16 @@ export function SupporterProfileClient({
                           }
                           className="min-h-[38px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-sm"
                         >
-                          <option value="completed">Completed</option>
-                          <option value="planned">Planned</option>
+                          <option value="completed">
+                            {act.activity_type === "donation_pledge"
+                              ? "Fulfilled"
+                              : "Completed"}
+                          </option>
+                          <option value="planned">
+                            {act.activity_type === "donation_pledge"
+                              ? "Pledged"
+                              : "Planned"}
+                          </option>
                           <option value="cancelled">Cancelled</option>
                         </select>
                         <select
@@ -969,6 +1936,23 @@ export function SupporterProfileClient({
                           </option>
                         </select>
                       </div>
+                      {act.activity_type === "donation_pledge" &&
+                      editActStatus === "completed" ? (
+                        <div>
+                          <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+                            Fulfilled On
+                          </label>
+                          <input
+                            type="date"
+                            max={orgToday}
+                            value={editActFulfilledOn}
+                            onChange={(e) =>
+                              setEditActFulfilledOn(e.target.value)
+                            }
+                            className="mt-1 min-h-[38px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-sm"
+                          />
+                        </div>
+                      ) : null}
                       <input
                         value={editActTitle}
                         onChange={(e) => setEditActTitle(e.target.value)}
@@ -1028,9 +2012,21 @@ export function SupporterProfileClient({
                               {formatCurrency(act.amount_cents)}
                             </span>
                           ) : null}
-                          <span className="rounded-full bg-[var(--brand-canvas)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-muted)] uppercase">
-                            {act.status}
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                              act.activity_type === "donation_pledge" &&
+                              act.status === "completed"
+                                ? "bg-emerald-100 text-emerald-950"
+                                : "bg-[var(--brand-canvas)] text-[var(--brand-muted)]"
+                            }`}
+                          >
+                            {formatActivityStatusLabel(act)}
                           </span>
+                          {pledgeLapsed ? (
+                            <span className="rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-950 uppercase">
+                              Lapsed
+                            </span>
+                          ) : null}
                           <span className="rounded-full border border-[var(--brand-border)] px-2 py-0.5 text-[10px] font-medium text-[var(--brand-muted)]">
                             {act.visibility === "supporter_visible"
                               ? "Supporter Visible"
@@ -1039,6 +2035,9 @@ export function SupporterProfileClient({
                         </div>
                         <p className="mt-1 text-xs text-[var(--brand-muted)]">
                           {act.occurred_on}
+                          {act.fulfilled_on
+                            ? ` · Fulfilled on ${act.fulfilled_on}`
+                            : ""}
                         </p>
                         {act.notes ? (
                           <p className="mt-1.5 text-xs text-[var(--brand-ink)]">

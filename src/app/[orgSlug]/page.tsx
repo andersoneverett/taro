@@ -12,6 +12,30 @@ import {
 
 interface PublicOrgPageProps {
   params: Promise<{ orgSlug: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}
+
+const ATTRIBUTION_QUERY_KEYS = [
+  "ref",
+  "src",
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+] as const;
+
+function buildAttributionQuerySuffix(
+  sp: Record<string, string | string[] | undefined>,
+): string {
+  const qs = new URLSearchParams();
+  for (const key of ATTRIBUTION_QUERY_KEYS) {
+    const raw = sp[key];
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    if (typeof value === "string" && value.trim() !== "") {
+      qs.set(key, value.trim());
+    }
+  }
+  const encoded = qs.toString();
+  return encoded ? `?${encoded}` : "";
 }
 
 export async function generateMetadata({
@@ -33,8 +57,13 @@ export async function generateMetadata({
   };
 }
 
-export default async function PublicOrgPage({ params }: PublicOrgPageProps) {
+export default async function PublicOrgPage({
+  params,
+  searchParams,
+}: PublicOrgPageProps) {
   const { orgSlug } = await params;
+  const sp = searchParams ? await searchParams : {};
+  const attrSuffix = buildAttributionQuerySuffix(sp);
   const data = await loadPublicOrgPageData(orgSlug);
   if (!data) {
     notFound();
@@ -201,7 +230,7 @@ export default async function PublicOrgPage({ params }: PublicOrgPageProps) {
 
                       <h3 className="mt-2.5 text-xl font-bold tracking-tight text-[var(--brand-ink)]">
                         <Link
-                          href={`/${org.slug}/events/${event.id}`}
+                          href={`/${org.slug}/events/${event.id}${attrSuffix}`}
                           className="transition-colors hover:text-[var(--brand-primary)] hover:underline"
                         >
                           {event.title}
@@ -241,7 +270,7 @@ export default async function PublicOrgPage({ params }: PublicOrgPageProps) {
 
                     <div className="shrink-0 sm:self-center">
                       <Link
-                        href={`/${org.slug}/events/${event.id}`}
+                        href={`/${org.slug}/events/${event.id}${attrSuffix}`}
                         className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl px-5 text-sm font-semibold shadow-sm transition-opacity hover:opacity-92 sm:w-auto"
                         style={{
                           backgroundColor: org.brand_color,

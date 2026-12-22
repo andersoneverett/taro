@@ -1,5 +1,73 @@
 import { randomBytes } from "node:crypto";
 import { getServerEnv } from "@/lib/env";
+import { createSupabaseAdminClient } from "@/lib/supabase/server";
+
+export interface OrgStaffOwnerOption {
+  person_id: string;
+  first_name: string;
+  last_name: string;
+  role: "admin" | "organizer";
+}
+
+/**
+ * Loads active staff members (admin/organizer) linked to a `people` row in the org.
+ * Matches the exact validation rule enforced by `assign_supporter_owner_and_next_action`.
+ */
+export async function loadOrgStaffOwners(
+  orgId: string,
+): Promise<OrgStaffOwnerOption[]> {
+  const admin = createSupabaseAdminClient();
+  const [membersRes, accountsRes] = await Promise.all([
+    admin
+      .from("memberships")
+      .select("user_id, role")
+      .eq("org_id", orgId)
+      .in("role", ["admin", "organizer"]),
+    admin
+      .from("person_accounts")
+      .select("user_id, person_id, people!inner(id, first_name, last_name)")
+      .eq("org_id", orgId),
+  ]);
+
+  if (membersRes.error || accountsRes.error) {
+    return [];
+  }
+
+  const roleByUser = new Map<string, "admin" | "organizer">();
+  for (const m of membersRes.data ?? []) {
+    if (m.role === "admin" || m.role === "organizer") {
+      roleByUser.set(m.user_id, m.role);
+    }
+  }
+
+  const seenPersonIds = new Set<string>();
+  const owners: OrgStaffOwnerOption[] = [];
+  for (const acc of accountsRes.data ?? []) {
+    const role = roleByUser.get(acc.user_id);
+    if (!role || seenPersonIds.has(acc.person_id)) {
+      continue;
+    }
+    const person = Array.isArray(acc.people) ? acc.people[0] : acc.people;
+    if (!person) {
+      continue;
+    }
+    seenPersonIds.add(acc.person_id);
+    owners.push({
+      person_id: acc.person_id,
+      first_name: person.first_name,
+      last_name: person.last_name,
+      role,
+    });
+  }
+
+  owners.sort((a, b) => {
+    const lastCmp = a.last_name.localeCompare(b.last_name);
+    if (lastCmp !== 0) return lastCmp;
+    return a.first_name.localeCompare(b.first_name);
+  });
+
+  return owners;
+}
 
 export function buildOrgReferralUrl(orgSlug: string, code: string): string {
   const baseUrl = getServerEnv().APP_BASE_URL.replace(/\/+$/, "");
