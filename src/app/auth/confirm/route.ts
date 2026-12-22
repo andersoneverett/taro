@@ -2,7 +2,11 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { postLoginDestination, resolveAuthState } from "@/lib/auth/guards";
 import { getServerEnv } from "@/lib/env";
-import { createSupabaseRouteClient } from "@/lib/supabase/server";
+import { logger } from "@/lib/logger";
+import {
+  createSupabaseAdminClient,
+  createSupabaseRouteClient,
+} from "@/lib/supabase/server";
 import { sanitizeNextPath } from "@/lib/validation/org";
 
 const ALLOWED_OTP_TYPES = new Set<EmailOtpType>([
@@ -81,6 +85,41 @@ function isAllowedOrigin(request: NextRequest): boolean {
   return allowedOrigins.has(origin);
 }
 
+function resolveNextFromRequest(request: NextRequest): string {
+  const directNext = request.nextUrl.searchParams.get("next");
+  if (directNext && directNext.trim() !== "") {
+    return sanitizeNextPath(directNext, "");
+  }
+
+  const redirectTo = request.nextUrl.searchParams.get("redirect_to");
+  if (!redirectTo || redirectTo.trim() === "") {
+    return "";
+  }
+
+  const allowedOrigins = new Set<string>([request.nextUrl.origin]);
+  try {
+    allowedOrigins.add(new URL(getServerEnv().APP_BASE_URL).origin);
+  } catch {
+    // Ignore invalid APP_BASE_URL if env not loaded in unit tests.
+  }
+
+  try {
+    const parsed = new URL(redirectTo, request.nextUrl.origin);
+    if (!allowedOrigins.has(parsed.origin)) {
+      return "";
+    }
+    if (parsed.pathname === "/auth/confirm") {
+      return sanitizeNextPath(parsed.searchParams.get("next"), "");
+    }
+    if (parsed.pathname !== "/") {
+      return sanitizeNextPath(`${parsed.pathname}${parsed.search}`, "");
+    }
+    return "";
+  } catch {
+    return "";
+  }
+}
+
 /**
  * Scanner-safe GET handler: NEVER consumes token_hash.
  * Renders a confirmation page with a POST form button immune to SafeLinks/Mimecast prefetching.
@@ -88,8 +127,7 @@ function isAllowedOrigin(request: NextRequest): boolean {
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const tokenHash = request.nextUrl.searchParams.get("token_hash")?.trim() ?? "";
   const typeRaw = request.nextUrl.searchParams.get("type")?.trim() ?? "";
-  const nextRaw = request.nextUrl.searchParams.get("next");
-  const safeNext = sanitizeNextPath(nextRaw, "");
+  const safeNext = resolveNextFromRequest(request);
 
   if (!tokenHash || !ALLOWED_OTP_TYPES.has(typeRaw as EmailOtpType)) {
     const html = renderHtmlPage(`
@@ -221,6 +259,34 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { status: 303, headers: securityHeaders() },
       ),
     );
+  }
+
+  // Strictly post-verification linking: link matching active-org people rows
+  // only after verifyOtp succeeds (never on request).
+  const {
+    data: { user: verifiedUser },
+  } = await supabase.auth.getUser();
+  if (verifiedUser?.id && verifiedUser.email) {
+    try {
+      const admin = createSupabaseAdminClient();
+      const { error: linkError } = await admin.rpc(
+        "link_verified_person_accounts",
+        {
+          p_user_id: verifiedUser.id,
+          p_verified_email: verifiedUser.email,
+        },
+      );
+      if (linkError) {
+        logger.warn("link_verified_person_accounts returned an error", {
+          code: linkError.code,
+          message: linkError.message,
+        });
+      }
+    } catch (err) {
+      logger.warn("Failed to run link_verified_person_accounts after verifyOtp", {
+        err: err instanceof Error ? err.message : "unknown_error",
+      });
+    }
   }
 
   const authState = await resolveAuthState(supabase);

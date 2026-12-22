@@ -25,6 +25,13 @@ export interface OrgSummary {
 export interface MembershipWithOrg {
   membershipId: string;
   role: OrgRole;
+  canCallTime: boolean;
+  org: OrgSummary;
+}
+
+export interface PersonAccountWithOrg {
+  personAccountId: string;
+  personId: string;
   org: OrgSummary;
 }
 
@@ -36,6 +43,7 @@ export interface AuthState {
   verifiedTotpFactorIds: string[];
   isPlatformAdmin: boolean;
   memberships: MembershipWithOrg[];
+  personAccounts: PersonAccountWithOrg[];
   requiresMfa: boolean;
 }
 
@@ -66,7 +74,11 @@ export async function resolveAuthState(
 
   const admin = createSupabaseAdminClient();
 
-  const [{ data: platformRow }, { data: membershipRows }] = await Promise.all([
+  const [
+    { data: platformRow },
+    { data: membershipRows },
+    { data: personAccountRows },
+  ] = await Promise.all([
     admin
       .from("platform_admins")
       .select("user_id")
@@ -75,7 +87,13 @@ export async function resolveAuthState(
     admin
       .from("memberships")
       .select(
-        "id, role, orgs!inner(id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, suspended_at)",
+        "id, role, can_call_time, orgs!inner(id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, suspended_at)",
+      )
+      .eq("user_id", user.id),
+    admin
+      .from("person_accounts")
+      .select(
+        "id, person_id, orgs!inner(id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, suspended_at)",
       )
       .eq("user_id", user.id),
   ]);
@@ -87,6 +105,7 @@ export async function resolveAuthState(
     return {
       membershipId: row.id,
       role: row.role as OrgRole,
+      canCallTime: Boolean(row.can_call_time),
       org: {
         id: orgRecord.id,
         name: orgRecord.name,
@@ -101,6 +120,28 @@ export async function resolveAuthState(
     };
   });
 
+  const personAccounts: PersonAccountWithOrg[] = (personAccountRows ?? []).map(
+    (row) => {
+      const orgRecord = Array.isArray(row.orgs) ? row.orgs[0]! : row.orgs;
+      return {
+        personAccountId: row.id,
+        personId: row.person_id,
+        org: {
+          id: orgRecord.id,
+          name: orgRecord.name,
+          slug: orgRecord.slug,
+          brand_color: orgRecord.brand_color,
+          timezone: orgRecord.timezone,
+          logo_url: orgRecord.logo_url,
+          external_donate_url: orgRecord.external_donate_url,
+          status: orgRecord.status as "active" | "suspended",
+          suspended_at: orgRecord.suspended_at,
+        },
+      };
+    },
+  );
+
+  // Per-org financial MFA is enforced on financial surfaces, NOT globally for organizers.
   const requiresMfa =
     isPlatformAdmin || memberships.some((m) => m.role === "admin");
 
@@ -112,6 +153,7 @@ export async function resolveAuthState(
     verifiedTotpFactorIds,
     isPlatformAdmin,
     memberships,
+    personAccounts,
     requiresMfa,
   };
 }
@@ -152,7 +194,303 @@ export function postLoginDestination(
   if (state.memberships.length === 1) {
     return `/app/${state.memberships[0]!.org.slug}`;
   }
+  if (state.memberships.length === 0 && !state.isPlatformAdmin) {
+    const activeAccounts = state.personAccounts.filter(
+      (pa) => pa.org.status === "active",
+    );
+    if (activeAccounts.length === 1) {
+      return `/app/${activeAccounts[0]!.org.slug}/me`;
+    }
+  }
   return "/app";
+}
+
+export function canAccessOrgFinancials(auth: AuthState, orgId: string): boolean {
+  if (auth.aal !== "aal2") {
+    return false;
+  }
+  if (auth.isPlatformAdmin) {
+    return true;
+  }
+  const membership = auth.memberships.find((m) => m.org.id === orgId);
+  if (!membership) {
+    return false;
+  }
+  return (
+    membership.role === "admin" ||
+    (membership.role === "organizer" && membership.canCallTime === true)
+  );
+}
+
+export async function requireOrgFinancialAccess(
+  request: NextRequest,
+  options: {
+    orgSlug: string;
+    requireActiveOrg: boolean;
+    allowPlatformAdmin?: boolean;
+  },
+): Promise<OrgOrPlatformAdminGuardResult> {
+  const { supabase, applyCookies } = createSupabaseRouteClient(request);
+  const auth = await resolveAuthState(supabase);
+
+  if (!auth) {
+    return {
+      ok: false,
+      response: applyCookies(
+        NextResponse.json(
+          { error: "Authentication required", code: "unauthenticated" },
+          { status: 401 },
+        ),
+      ),
+    };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: orgRow } = await admin
+    .from("orgs")
+    .select(
+      "id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, suspended_at",
+    )
+    .eq("slug", options.orgSlug.trim().toLowerCase())
+    .maybeSingle();
+
+  if (!orgRow) {
+    return {
+      ok: false,
+      response: applyCookies(
+        NextResponse.json(
+          { error: "Organization not found", code: "not_found" },
+          { status: 404 },
+        ),
+      ),
+    };
+  }
+
+  const org: OrgSummary = {
+    id: orgRow.id,
+    name: orgRow.name,
+    slug: orgRow.slug,
+    brand_color: orgRow.brand_color,
+    timezone: orgRow.timezone,
+    logo_url: orgRow.logo_url,
+    external_donate_url: orgRow.external_donate_url,
+    status: orgRow.status as "active" | "suspended",
+    suspended_at: orgRow.suspended_at,
+  };
+
+  const membership = auth.memberships.find((m) => m.org.id === orgRow.id);
+  let resolvedRole: OrgRole | "platform_admin";
+
+  if (membership) {
+    if (membership.role === "admin") {
+      if (auth.aal !== "aal2") {
+        return {
+          ok: false,
+          response: applyCookies(
+            NextResponse.json(
+              {
+                error: "Multi-factor authentication (TOTP) is required for financial records",
+                code: "mfa_required",
+              },
+              { status: 403 },
+            ),
+          ),
+        };
+      }
+      resolvedRole = "admin";
+    } else if (membership.canCallTime) {
+      if (auth.aal !== "aal2") {
+        return {
+          ok: false,
+          response: applyCookies(
+            NextResponse.json(
+              {
+                error: "Multi-factor authentication (TOTP) is required for financial records",
+                code: "mfa_required",
+              },
+              { status: 403 },
+            ),
+          ),
+        };
+      }
+      resolvedRole = "organizer";
+    } else if (options.allowPlatformAdmin && auth.isPlatformAdmin) {
+      if (auth.aal !== "aal2") {
+        return {
+          ok: false,
+          response: applyCookies(
+            NextResponse.json(
+              {
+                error: "Multi-factor authentication (TOTP) is required for operator actions",
+                code: "mfa_required",
+              },
+              { status: 403 },
+            ),
+          ),
+        };
+      }
+      resolvedRole = "platform_admin";
+    } else {
+      return {
+        ok: false,
+        response: applyCookies(
+          NextResponse.json(
+            {
+              error: "Call Time / donor access is required for financial records",
+              code: "forbidden",
+            },
+            { status: 403 },
+          ),
+        ),
+      };
+    }
+  } else if (options.allowPlatformAdmin && auth.isPlatformAdmin) {
+    if (auth.aal !== "aal2") {
+      return {
+        ok: false,
+        response: applyCookies(
+          NextResponse.json(
+            {
+              error: "Multi-factor authentication (TOTP) is required for operator actions",
+              code: "mfa_required",
+            },
+            { status: 403 },
+          ),
+        ),
+      };
+    }
+    resolvedRole = "platform_admin";
+  } else {
+    return {
+      ok: false,
+      response: applyCookies(
+        NextResponse.json(
+          { error: "Organization membership required", code: "forbidden" },
+          { status: 403 },
+        ),
+      ),
+    };
+  }
+
+  if (options.requireActiveOrg && org.status !== "active") {
+    return {
+      ok: false,
+      response: applyCookies(
+        NextResponse.json(
+          {
+            error: "Organization is suspended and currently read-only",
+            code: "org_suspended",
+          },
+          { status: 403 },
+        ),
+      ),
+    };
+  }
+
+  return { ok: true, auth, org, role: resolvedRole, applyCookies };
+}
+
+export type SupporterOrMemberGuardResult =
+  | {
+      ok: true;
+      auth: AuthState;
+      org: OrgSummary;
+      membership: MembershipWithOrg | null;
+      personAccount: PersonAccountWithOrg | null;
+      applyCookies: (response: NextResponse) => NextResponse;
+    }
+  | {
+      ok: false;
+      response: NextResponse;
+    };
+
+export async function requireSupporterOrMember(
+  request: NextRequest,
+  options: {
+    orgSlug: string;
+  },
+): Promise<SupporterOrMemberGuardResult> {
+  const { supabase, applyCookies } = createSupabaseRouteClient(request);
+  const auth = await resolveAuthState(supabase);
+
+  if (!auth) {
+    return {
+      ok: false,
+      response: applyCookies(
+        NextResponse.json(
+          { error: "Authentication required", code: "unauthenticated" },
+          { status: 401 },
+        ),
+      ),
+    };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: orgRow } = await admin
+    .from("orgs")
+    .select(
+      "id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, suspended_at",
+    )
+    .eq("slug", options.orgSlug.trim().toLowerCase())
+    .maybeSingle();
+
+  if (!orgRow) {
+    return {
+      ok: false,
+      response: applyCookies(
+        NextResponse.json(
+          { error: "Organization not found", code: "not_found" },
+          { status: 404 },
+        ),
+      ),
+    };
+  }
+
+  const org: OrgSummary = {
+    id: orgRow.id,
+    name: orgRow.name,
+    slug: orgRow.slug,
+    brand_color: orgRow.brand_color,
+    timezone: orgRow.timezone,
+    logo_url: orgRow.logo_url,
+    external_donate_url: orgRow.external_donate_url,
+    status: orgRow.status as "active" | "suspended",
+    suspended_at: orgRow.suspended_at,
+  };
+
+  const membership =
+    auth.memberships.find((m) => m.org.id === orgRow.id) ?? null;
+  const personAccount =
+    auth.personAccounts.find((pa) => pa.org.id === orgRow.id) ?? null;
+
+  if (membership?.role === "admin" && auth.aal !== "aal2") {
+    return {
+      ok: false,
+      response: applyCookies(
+        NextResponse.json(
+          {
+            error: "Multi-factor authentication (TOTP) is required for admin actions",
+            code: "mfa_required",
+          },
+          { status: 403 },
+        ),
+      ),
+    };
+  }
+
+  if (!membership && !personAccount) {
+    return {
+      ok: false,
+      response: applyCookies(
+        NextResponse.json(
+          { error: "Organization access required", code: "forbidden" },
+          { status: 403 },
+        ),
+      ),
+    };
+  }
+
+  return { ok: true, auth, org, membership, personAccount, applyCookies };
 }
 
 export type PlatformAdminGuardResult =

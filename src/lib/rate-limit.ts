@@ -7,6 +7,8 @@ export const FIFTEEN_MINUTES_SECONDS = 15 * 60;
 export const RSVP_IP_LIMIT = 10;
 export const RSVP_ORG_EMAIL_LIMIT = 5;
 export const MANAGE_IP_LIMIT = 20;
+export const SUPPORTER_ACCESS_IP_LIMIT = 10;
+export const SUPPORTER_ACCESS_ORG_EMAIL_LIMIT = 5;
 
 export function getClientIp(request: NextRequest): string {
   const forwarded = request.headers.get("x-forwarded-for");
