@@ -185,7 +185,6 @@ export async function POST(
   return NextResponse.json(
     {
       ok: true,
-      managePath: `/m/${manageToken.rawToken}`,
       shift_ids: parsed.data.shift_ids,
       location: {
         address_text: event.address_text,

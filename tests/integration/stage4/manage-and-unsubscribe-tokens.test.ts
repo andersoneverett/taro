@@ -125,7 +125,24 @@ describe("Stage 4 manage links, key rotation/revocation, dynamic expiry, and RFC
         { params: Promise.resolve({ orgSlug, eventId }) },
       );
       expect(r1.status).toBe(201);
-      const token1 = ((await r1.json()) as { managePath: string }).managePath.replace("/m/", "");
+      const r1Body = (await r1.json()) as Record<string, unknown>;
+      expect(r1Body).not.toHaveProperty("managePath");
+
+      // Derive token1 from the DB manage token row (matching what the confirmation email delivers)
+      const { data: token1Row } = await admin
+        .from("event_manage_tokens")
+        .select("id, key_version")
+        .eq("org_id", orgId)
+        .eq("event_id", eventId)
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .single();
+      const token1 = deriveVersionedToken({
+        purpose: "manage",
+        keyVersion: token1Row!.key_version,
+        rowId: token1Row!.id,
+        secrets: getServerEnv().tokenSecrets,
+      }).rawToken;
 
       // RSVP #2 -> token2; earlier token1 MUST keep working!
       const r2 = await rsvpPost(

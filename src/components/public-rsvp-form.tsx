@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import Script from "next/script";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { formatShiftTimeRange, getContrastInk } from "@/lib/ui/format";
@@ -56,7 +55,6 @@ export function PublicRsvpForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<{
-    managePath: string;
     addressText: string | null;
     joinUrl: string | null;
   } | null>(null);
@@ -114,7 +112,6 @@ export function PublicRsvpForm({
       const data = (await res.json()) as {
         error?: string;
         code?: string;
-        managePath?: string;
         location?: { address_text: string | null; join_url: string | null };
       };
       if (!res.ok) {
@@ -126,7 +123,6 @@ export function PublicRsvpForm({
         return;
       }
       setConfirmation({
-        managePath: data.managePath ?? "/",
         addressText: data.location?.address_text ?? null,
         joinUrl: data.location?.join_url ?? null,
       });
@@ -162,8 +158,9 @@ export function PublicRsvpForm({
 
         <div className="space-y-4 p-6">
           <p className="text-sm leading-relaxed text-[var(--brand-muted)]">
-            A confirmation email with calendar invites is on its way. Save your
-            private manage link below to change or cancel your shifts anytime.
+            A confirmation email with calendar invites and your private manage
+            link is on its way. Use the link in that email to change or cancel
+            your shifts anytime.
           </p>
 
           {confirmedShifts.length > 0 ? (
@@ -212,13 +209,6 @@ export function PublicRsvpForm({
             </div>
           ) : null}
 
-          <Link
-            href={confirmation.managePath}
-            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl px-5 text-sm font-semibold shadow-sm transition-opacity hover:opacity-92"
-            style={{ backgroundColor: brandColor, color: buttonInk }}
-          >
-            Manage My RSVP →
-          </Link>
         </div>
       </section>
     );

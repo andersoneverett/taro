@@ -249,6 +249,15 @@ describe("Stage 7 Full Acceptance & Security Audit", () => {
       const rel = path.relative(process.cwd(), file);
       expect(forbidden.test(rel), `Unexpected deferred route: ${rel}`).toBe(false);
     }
+
+    // Verify Vercel cron config uses the required "crons" key (never "schedules").
+    const vercelConfig = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), "vercel.json"), "utf8"),
+    ) as { crons?: Array<{ path: string; schedule: string }>; schedules?: unknown };
+    expect(vercelConfig.schedules).toBeUndefined();
+    expect(vercelConfig.crons).toEqual([
+      { path: "/api/cron/reminders", schedule: "*/15 * * * *" },
+    ]);
   });
 
   it("verifies cross-stage E2E lifecycle (AT 3 + AT 6 + AT 10): 2-shift RSVP -> single email with 2 .ics -> shift edit SEQ:1 -> shift cancel SEQ:2 CANCEL -> POST unsubscribe -> hard bounce suppression", async () => {
@@ -358,8 +367,8 @@ describe("Stage 7 Full Acceptance & Security Audit", () => {
         { params: Promise.resolve({ orgSlug, eventId }) },
       );
       expect(rsvpRes.status).toBe(201);
-      const rsvpBody = (await rsvpRes.json()) as { managePath: string };
-      expect(rsvpBody.managePath).toMatch(/^\/m\/[A-Za-z0-9_-]+$/);
+      const rsvpBody = (await rsvpRes.json()) as Record<string, unknown>;
+      expect(rsvpBody).not.toHaveProperty("managePath");
       expect(sentEmails).toHaveLength(1);
       expect(sentEmails[0]!.attachments).toHaveLength(2);
       const icsShift1V0 = Buffer.from(sentEmails[0]!.attachments![0]!.content, "base64").toString("utf8");
@@ -370,8 +379,10 @@ describe("Stage 7 Full Acceptance & Security Audit", () => {
       expect(icsShift2V0).toContain(`UID:${shift2Id}@`);
       expect(icsShift2V0).toContain("SEQUENCE:0\r\n");
 
-      // Manage API returns strict no-referrer & no-store headers.
-      const rawManageToken = rsvpBody.managePath.slice(3);
+      // Extract private manage link from the confirmation email (never from HTTP RSVP response).
+      const manageLinkMatch = sentEmails[0]!.text.match(/\/m\/([A-Za-z0-9_-]+)/);
+      expect(manageLinkMatch).not.toBeNull();
+      const rawManageToken = manageLinkMatch![1]!;
       const manageRes = await manageGet(
         new NextRequest(`http://localhost:3000/api/manage/${rawManageToken}`, {
           headers: { "x-forwarded-for": "198.51.100.71" },

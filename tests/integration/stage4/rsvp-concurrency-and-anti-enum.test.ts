@@ -149,10 +149,10 @@ describe("Stage 4 RSVP concurrency, strict anti-enumeration, atomic rollback, re
       const winnerIdx = raceResponses.findIndex((r) => r.status === 201);
       const winnerEmail = raceEmails[winnerIdx]!;
       const winnerBody = (await raceResponses[winnerIdx]!.json()) as {
-        managePath: string;
+        managePath?: string;
         location: { address_text: string; join_url: string };
       };
-      expect(winnerBody.managePath).toMatch(/^\/m\//);
+      expect(winnerBody.managePath).toBeUndefined();
       expect(winnerBody.location.address_text).toBe("777 Private Way");
       expect(winnerBody.location.join_url).toBe("https://meet.example.org/post-rsvp-room");
 
