@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TaroLogo } from "@/components/taro-logo";
 import { redirect } from "next/navigation";
 import { MfaSetupForm } from "@/components/mfa-forms";
 import { postLoginDestination, resolveAuthState } from "@/lib/auth/guards";
@@ -34,17 +35,11 @@ export default async function MfaSetupPage({ searchParams }: MfaSetupPageProps) 
             href="/"
             className="inline-flex items-center gap-2.5 text-[var(--brand-ink)]"
           >
-            <span
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--brand-primary)] text-sm font-bold text-white shadow-sm"
-              aria-hidden="true"
-            >
-              A
-            </span>
-            <span className="text-lg font-bold tracking-tight">AllPolitics</span>
+            <TaroLogo />
           </Link>
         </div>
 
-        <section className="overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
+        <section className="overflow-hidden rounded-[1.75rem] border border-[var(--brand-border)] bg-white shadow-sm">
           <div className="h-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />
           <div className="p-8">
             <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">

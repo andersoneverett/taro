@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { PoweredByTaro } from "@/components/taro-logo";
 
 interface OrgShellNavProps {
   orgSlug: string;
@@ -83,6 +84,10 @@ export function OrgShellNav({
               </span>
             </div>
           </div>
+        </div>
+
+        <div className="hidden xl:block">
+          <PoweredByTaro markClassName="h-8 w-7" />
         </div>
 
         <nav

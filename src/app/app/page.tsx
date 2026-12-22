@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TaroLogo } from "@/components/taro-logo";
 import { redirect } from "next/navigation";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -36,9 +37,7 @@ export default async function AppIndexPage() {
           <div className="p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
-                  AllPolitics
-                </p>
+                <TaroLogo markClassName="h-9 w-8" />
                 <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--brand-ink)]">
                   Select a campaign workspace
                 </h1>

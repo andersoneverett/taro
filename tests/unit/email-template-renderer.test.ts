@@ -41,8 +41,8 @@ const ALL_OUTBOX_KINDS: readonly OutboxKind[] = [
   "event_cancelled",
 ];
 
-describe("Stage D2 Email Template Renderer, Validation & V0.1 Snapshots", () => {
-  it("renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants", () => {
+describe("Stage D2 Email Template Renderer, Validation & Taro Snapshots", () => {
+  it("renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants", () => {
     for (const variant of ["in_person", "virtual"] as const) {
       const addressText = variant === "in_person" ? "123 Main St" : null;
       const joinUrl =
@@ -64,7 +64,7 @@ describe("Stage D2 Email Template Renderer, Validation & V0.1 Snapshots", () => 
           customTemplate: null,
         });
 
-        // No-override V0.1 path keeps #5B3E8C intact unconditionally.
+        // No-override default path keeps #5B3E8C intact unconditionally.
         expect(rendered.html).toContain("background: #5B3E8C;");
         expect(rendered.html).not.toContain("#00AA55");
         expect({ kind, variant, ...rendered }).toMatchSnapshot();

@@ -280,7 +280,7 @@ describe("Stage D2 Atomic Payload Freeze, Batched Templates, Batch-Key Stability
             attempt_count: 1,
             payload: {},
             rendered_payload: {
-              from: "AllPolitics <noreply@example.com>",
+              from: "Taro <noreply@example.com>",
               to: "elena@example.com",
               subject: "Expired",
               html: "<p>Expired</p>",

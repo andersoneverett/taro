@@ -1,11 +1,11 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 1`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 1`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">You&#39;re signed up!</h1>
     <p>Hi Ada,</p>
     <p>Thanks for volunteering. Your shift details and calendar invites are below.</p>
@@ -14,7 +14,8 @@ exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders
     
     <p><strong>Location:</strong> 123 Main St</p>
     
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "confirm",
@@ -29,17 +30,19 @@ Shift(s):
   - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
 Location: 123 Main St
 
-Manage your RSVP: https://app.example.com/m/tok123",
+Manage your RSVP: https://app.example.com/m/tok123
+
+Powered by Taro",
   "variant": "in_person",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 2`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 2`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">Your RSVP details</h1>
     <p>Hi Ada,</p>
     <p>Here is a copy of your current RSVP details and manage link.</p>
@@ -48,7 +51,8 @@ exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders
     
     <p><strong>Location:</strong> 123 Main St</p>
     
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "confirm_resend",
@@ -63,17 +67,19 @@ Shift(s):
   - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
 Location: 123 Main St
 
-Manage your RSVP: https://app.example.com/m/tok123",
+Manage your RSVP: https://app.example.com/m/tok123
+
+Powered by Taro",
   "variant": "in_person",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 3`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 3`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">Your shifts were updated</h1>
     <p>Hi Ada,</p>
     <p>Your RSVP has been updated. Updated calendar invites are attached.</p>
@@ -82,7 +88,8 @@ exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders
     <p style="margin-bottom: 4px;"><strong>Removed shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 1:00 PM – 3:00 PM EST</li></ul>
     <p><strong>Location:</strong> 123 Main St</p>
     
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "rsvp_changed",
@@ -99,17 +106,19 @@ Removed shift(s):
   - Sun, Jan 10, 2027, 1:00 PM – 3:00 PM EST
 Location: 123 Main St
 
-Manage your RSVP: https://app.example.com/m/tok123",
+Manage your RSVP: https://app.example.com/m/tok123
+
+Powered by Taro",
   "variant": "in_person",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 4`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 4`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">Your shift RSVP was cancelled</h1>
     <p>Hi Ada,</p>
     <p>Your RSVP for the shift below has been cancelled.</p>
@@ -118,7 +127,8 @@ exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders
     
     
     
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "rsvp_cancelled",
@@ -132,17 +142,19 @@ Organization: Maple Valley Neighbors
 Cancelled shift(s):
   - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
 
-Manage your RSVP: https://app.example.com/m/tok123",
+Manage your RSVP: https://app.example.com/m/tok123
+
+Powered by Taro",
   "variant": "in_person",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 5`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 5`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">A shift time has changed</h1>
     <p>Hi Ada,</p>
     <p>An organizer updated the time for your upcoming shift. An updated calendar invite is attached.</p>
@@ -151,7 +163,8 @@ exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders
     
     <p><strong>Location:</strong> 123 Main St</p>
     
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "shift_changed",
@@ -166,17 +179,19 @@ Shift(s):
   - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
 Location: 123 Main St
 
-Manage your RSVP: https://app.example.com/m/tok123",
+Manage your RSVP: https://app.example.com/m/tok123
+
+Powered by Taro",
   "variant": "in_person",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 6`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 6`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">Your shift was cancelled</h1>
     <p>Hi Ada,</p>
     <p>An organizer cancelled the shift below. A cancellation calendar file is attached.</p>
@@ -185,7 +200,8 @@ exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders
     
     
     
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "shift_cancelled",
@@ -199,17 +215,19 @@ Organization: Maple Valley Neighbors
 Cancelled shift(s):
   - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
 
-Manage your RSVP: https://app.example.com/m/tok123",
+Manage your RSVP: https://app.example.com/m/tok123
+
+Powered by Taro",
   "variant": "in_person",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 7`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 7`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">This event has been cancelled</h1>
     <p>Hi Ada,</p>
     <p>An organizer cancelled this event and your upcoming shifts below.</p>
@@ -218,7 +236,8 @@ exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders
     
     
     
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "event_cancelled",
@@ -232,28 +251,31 @@ Organization: Maple Valley Neighbors
 Cancelled shift(s):
   - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
 
-Manage your RSVP: https://app.example.com/m/tok123",
+Manage your RSVP: https://app.example.com/m/tok123
+
+Powered by Taro",
   "variant": "in_person",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 8`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 8`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">Reminder: your shift is tomorrow</h1>
     <p>Hi Ada,</p>
     <p><strong>Weekend Canvass</strong><br/>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</p>
     <p><strong>Location:</strong> 123 Main St</p>
     
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
-    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 28px 0 16px;" />
-    <p style="font-size: 12px; color: #5b6375;">
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+    <hr style="border: 0; border-top: 1px solid #D8CCE8; margin: 28px 0 16px;" />
+    <p style="font-size: 12px; color: #544A66;">
       You're receiving this reminder for an upcoming shift you signed up for.
       <a href="https://app.example.com/unsubscribe/unsub123">Unsubscribe from reminder emails</a>.
     </p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 16px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "24h",
@@ -269,28 +291,31 @@ Location: 123 Main St
 
 Manage or cancel your RSVP: https://app.example.com/m/tok123
 
-Unsubscribe from reminder emails: https://app.example.com/unsubscribe/unsub123",
+Unsubscribe from reminder emails: https://app.example.com/unsubscribe/unsub123
+
+Powered by Taro",
   "variant": "in_person",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 9`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 9`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">Reminder: your shift is in about 2 hours</h1>
     <p>Hi Ada,</p>
     <p><strong>Weekend Canvass</strong><br/>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</p>
     <p><strong>Location:</strong> 123 Main St</p>
     
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
-    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 28px 0 16px;" />
-    <p style="font-size: 12px; color: #5b6375;">
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+    <hr style="border: 0; border-top: 1px solid #D8CCE8; margin: 28px 0 16px;" />
+    <p style="font-size: 12px; color: #544A66;">
       You're receiving this reminder for an upcoming shift you signed up for.
       <a href="https://app.example.com/unsubscribe/unsub123">Unsubscribe from reminder emails</a>.
     </p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 16px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "2h",
@@ -306,17 +331,19 @@ Location: 123 Main St
 
 Manage or cancel your RSVP: https://app.example.com/m/tok123
 
-Unsubscribe from reminder emails: https://app.example.com/unsubscribe/unsub123",
+Unsubscribe from reminder emails: https://app.example.com/unsubscribe/unsub123
+
+Powered by Taro",
   "variant": "in_person",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 10`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 10`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">You&#39;re signed up!</h1>
     <p>Hi Ada,</p>
     <p>Thanks for volunteering. Your shift details and calendar invites are below.</p>
@@ -325,7 +352,8 @@ exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders
     
     
     <p><strong>Join link:</strong> <a href="https://meet.example.com/abc">https://meet.example.com/abc</a></p>
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "confirm",
@@ -340,17 +368,19 @@ Shift(s):
   - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
 Join link: https://meet.example.com/abc
 
-Manage your RSVP: https://app.example.com/m/tok123",
+Manage your RSVP: https://app.example.com/m/tok123
+
+Powered by Taro",
   "variant": "virtual",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 11`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 11`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">Your RSVP details</h1>
     <p>Hi Ada,</p>
     <p>Here is a copy of your current RSVP details and manage link.</p>
@@ -359,7 +389,8 @@ exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders
     
     
     <p><strong>Join link:</strong> <a href="https://meet.example.com/abc">https://meet.example.com/abc</a></p>
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "confirm_resend",
@@ -374,17 +405,19 @@ Shift(s):
   - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
 Join link: https://meet.example.com/abc
 
-Manage your RSVP: https://app.example.com/m/tok123",
+Manage your RSVP: https://app.example.com/m/tok123
+
+Powered by Taro",
   "variant": "virtual",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 12`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 12`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">Your shifts were updated</h1>
     <p>Hi Ada,</p>
     <p>Your RSVP has been updated. Updated calendar invites are attached.</p>
@@ -393,7 +426,8 @@ exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders
     <p style="margin-bottom: 4px;"><strong>Removed shift(s):</strong></p><ul style="margin-top: 4px;"><li>Sun, Jan 10, 2027, 1:00 PM – 3:00 PM EST</li></ul>
     
     <p><strong>Join link:</strong> <a href="https://meet.example.com/abc">https://meet.example.com/abc</a></p>
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "rsvp_changed",
@@ -410,17 +444,19 @@ Removed shift(s):
   - Sun, Jan 10, 2027, 1:00 PM – 3:00 PM EST
 Join link: https://meet.example.com/abc
 
-Manage your RSVP: https://app.example.com/m/tok123",
+Manage your RSVP: https://app.example.com/m/tok123
+
+Powered by Taro",
   "variant": "virtual",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 13`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 13`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">Your shift RSVP was cancelled</h1>
     <p>Hi Ada,</p>
     <p>Your RSVP for the shift below has been cancelled.</p>
@@ -429,7 +465,8 @@ exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders
     
     
     
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "rsvp_cancelled",
@@ -443,17 +480,19 @@ Organization: Maple Valley Neighbors
 Cancelled shift(s):
   - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
 
-Manage your RSVP: https://app.example.com/m/tok123",
+Manage your RSVP: https://app.example.com/m/tok123
+
+Powered by Taro",
   "variant": "virtual",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 14`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 14`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">A shift time has changed</h1>
     <p>Hi Ada,</p>
     <p>An organizer updated the time for your upcoming shift. An updated calendar invite is attached.</p>
@@ -462,7 +501,8 @@ exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders
     
     
     <p><strong>Join link:</strong> <a href="https://meet.example.com/abc">https://meet.example.com/abc</a></p>
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "shift_changed",
@@ -477,17 +517,19 @@ Shift(s):
   - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
 Join link: https://meet.example.com/abc
 
-Manage your RSVP: https://app.example.com/m/tok123",
+Manage your RSVP: https://app.example.com/m/tok123
+
+Powered by Taro",
   "variant": "virtual",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 15`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 15`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">Your shift was cancelled</h1>
     <p>Hi Ada,</p>
     <p>An organizer cancelled the shift below. A cancellation calendar file is attached.</p>
@@ -496,7 +538,8 @@ exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders
     
     
     
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "shift_cancelled",
@@ -510,17 +553,19 @@ Organization: Maple Valley Neighbors
 Cancelled shift(s):
   - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
 
-Manage your RSVP: https://app.example.com/m/tok123",
+Manage your RSVP: https://app.example.com/m/tok123
+
+Powered by Taro",
   "variant": "virtual",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 16`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 16`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">This event has been cancelled</h1>
     <p>Hi Ada,</p>
     <p>An organizer cancelled this event and your upcoming shifts below.</p>
@@ -529,7 +574,8 @@ exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders
     
     
     
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "event_cancelled",
@@ -543,28 +589,31 @@ Organization: Maple Valley Neighbors
 Cancelled shift(s):
   - Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST
 
-Manage your RSVP: https://app.example.com/m/tok123",
+Manage your RSVP: https://app.example.com/m/tok123
+
+Powered by Taro",
   "variant": "virtual",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 17`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 17`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">Reminder: your shift is tomorrow</h1>
     <p>Hi Ada,</p>
     <p><strong>Weekend Canvass</strong><br/>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</p>
     
     <p><strong>Join link:</strong> <a href="https://meet.example.com/abc">https://meet.example.com/abc</a></p>
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
-    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 28px 0 16px;" />
-    <p style="font-size: 12px; color: #5b6375;">
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+    <hr style="border: 0; border-top: 1px solid #D8CCE8; margin: 28px 0 16px;" />
+    <p style="font-size: 12px; color: #544A66;">
       You're receiving this reminder for an upcoming shift you signed up for.
       <a href="https://app.example.com/unsubscribe/unsub123">Unsubscribe from reminder emails</a>.
     </p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 16px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "24h",
@@ -580,28 +629,31 @@ Join link: https://meet.example.com/abc
 
 Manage or cancel your RSVP: https://app.example.com/m/tok123
 
-Unsubscribe from reminder emails: https://app.example.com/unsubscribe/unsub123",
+Unsubscribe from reminder emails: https://app.example.com/unsubscribe/unsub123
+
+Powered by Taro",
   "variant": "virtual",
 }
 `;
 
-exports[`Stage D2 Email Template Renderer, Validation & V0.1 Snapshots > renders byte-identical V0.1 defaults (including #5B3E8C) across all 9 existing kinds for in-person and virtual variants 18`] = `
+exports[`Stage D2 Email Template Renderer, Validation & Taro Snapshots > renders Taro-branded defaults (including #5B3E8C and Powered by Taro) across all 9 existing kinds for in-person and virtual variants 18`] = `
 {
   "html": "<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">Maple Valley Neighbors</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">Maple Valley Neighbors</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">Reminder: your shift is in about 2 hours</h1>
     <p>Hi Ada,</p>
     <p><strong>Weekend Canvass</strong><br/>Sun, Jan 10, 2027, 10:00 AM – 12:00 PM EST</p>
     
     <p><strong>Join link:</strong> <a href="https://meet.example.com/abc">https://meet.example.com/abc</a></p>
-    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>
-    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 28px 0 16px;" />
-    <p style="font-size: 12px; color: #5b6375;">
+    <p style="margin-top: 20px;"><a href="https://app.example.com/m/tok123" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>
+    <hr style="border: 0; border-top: 1px solid #D8CCE8; margin: 28px 0 16px;" />
+    <p style="font-size: 12px; color: #544A66;">
       You're receiving this reminder for an upcoming shift you signed up for.
       <a href="https://app.example.com/unsubscribe/unsub123">Unsubscribe from reminder emails</a>.
     </p>
+      <p style="font-size: 12px; color: #544A66; margin-top: 16px;">Powered by <strong style="color: #472F70;">Taro</strong></p>
   </body>
 </html>",
   "kind": "2h",
@@ -617,7 +669,9 @@ Join link: https://meet.example.com/abc
 
 Manage or cancel your RSVP: https://app.example.com/m/tok123
 
-Unsubscribe from reminder emails: https://app.example.com/unsubscribe/unsub123",
+Unsubscribe from reminder emails: https://app.example.com/unsubscribe/unsub123
+
+Powered by Taro",
   "variant": "virtual",
 }
 `;

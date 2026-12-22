@@ -179,7 +179,7 @@ export function renderWeeklyDigestEmail(input: RenderWeeklyDigestInput): {
 
     const warningsHtml =
       winPlanSummary.liveRateWarnings.length > 0
-        ? `<ul style="margin:8px 0 0;padding-left:18px;color:#78350f;font-size:12px;">${winPlanSummary.liveRateWarnings.map((w) => `<li>${escapeHtml(WARNING_LABELS[w])}</li>`).join("")}</ul>`
+        ? `<ul style="margin:8px 0 0;padding-left:18px;color:#472F70;font-size:12px;">${winPlanSummary.liveRateWarnings.map((w) => `<li>${escapeHtml(WARNING_LABELS[w])}</li>`).join("")}</ul>`
         : "";
 
     pacingHtml = `<h2 style="font-size:15px;margin:20px 0 8px;">Win Plan Pacing</h2>
@@ -199,7 +199,7 @@ export function renderWeeklyDigestEmail(input: RenderWeeklyDigestInput): {
       "",
     );
     pacingHtml = `<h2 style="font-size:15px;margin:20px 0 8px;">Win Plan Pacing</h2>
-    <p style="margin:0;color:#5b6375;">Set up your Win Plan in the dashboard to unlock live pacing and weekly volunteer attendance targets.</p>`;
+    <p style="margin:0;color:#544A66;">Set up your Win Plan in the dashboard to unlock live pacing and weekly volunteer attendance targets.</p>`;
   }
 
   textLines.push(
@@ -248,10 +248,10 @@ export function renderWeeklyDigestEmail(input: RenderWeeklyDigestInput): {
 
   const html = `<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 6px;">${escapeHtml(input.orgName)} · ${escapeHtml(input.isoWeek)}</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 6px;">${escapeHtml(input.orgName)} · ${escapeHtml(input.isoWeek)}</p>
     <h1 style="font-size: 22px; margin: 0 0 4px;">Weekly Coordinator Digest</h1>
-    <p style="font-size: 12px; color: #5b6375; margin: 0 0 16px;">As of ${escapeHtml(agg.today_date)} (${escapeHtml(input.timeZone)})</p>
+    <p style="font-size: 12px; color: #544A66; margin: 0 0 16px;">As of ${escapeHtml(agg.today_date)} (${escapeHtml(input.timeZone)})</p>
     ${pacingHtml}
     <h2 style="font-size:15px;margin:20px 0 8px;">Last 7 Days Field Log</h2>
     <ul style="margin:0;padding-left:18px;">
@@ -266,19 +266,23 @@ export function renderWeeklyDigestEmail(input: RenderWeeklyDigestInput): {
     ${underfilledHtml}
     <h2 style="font-size:15px;margin:20px 0 8px;">Captain Candidates</h2>
     <p style="margin:0;"><strong>${agg.captain_candidate_count}</strong> volunteer(s) with 2+ distinct attended shifts. Individual names are only visible inside the authenticated admin dashboard.</p>
-    <p style="margin-top: 24px;"><a href="${escapeHtml(input.dashboardUrl)}" style="display: inline-block; padding: 10px 18px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 6px; font-weight: 600;">Open Dashboard</a></p>
-    <p style="font-size: 11px; color: #5b6375; margin-top: 20px;">Win Plan metrics are operational planning estimates based on aggregate activity counts rather than deduplicated unique-voter totals or election forecasts.</p>
-    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 20px 0 14px;" />
-    <p style="font-size: 12px; color: #5b6375;">
+    <p style="margin-top: 24px;"><a href="${escapeHtml(input.dashboardUrl)}" style="display: inline-block; padding: 10px 18px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 999px; font-weight: 600;">Open Dashboard</a></p>
+    <p style="font-size: 11px; color: #544A66; margin-top: 20px;">Win Plan metrics are operational planning estimates based on aggregate activity counts rather than deduplicated unique-voter totals or election forecasts.</p>
+    <hr style="border: 0; border-top: 1px solid #D8CCE8; margin: 20px 0 14px;" />
+    <p style="font-size: 12px; color: #544A66;">
       You're receiving this weekly summary for ${escapeHtml(input.orgName)}.
       <a href="${escapeHtml(input.unsubscribeUrl)}">Unsubscribe from weekly digest emails</a>.
     </p>
   </body>
 </html>`;
 
+  textLines.push("", "Powered by Taro");
   return {
     subject,
-    html,
+    html: html.replace(
+      "</body>",
+      '    <p style="font-size: 12px; color: #544A66; margin-top: 16px;">Powered by <strong style="color: #472F70;">Taro</strong></p>\n  </body>',
+    ),
     text: textLines.join("\n"),
   };
 }

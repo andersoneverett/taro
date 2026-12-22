@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { TaroLogo } from "@/components/taro-logo";
 import { useState, type FormEvent } from "react";
 
 export interface AdminOrgMemberSummary {
@@ -192,7 +193,8 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
         <div className="h-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />
         <div className="flex flex-wrap items-center justify-between gap-4 p-6">
           <div>
-            <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
+            <TaroLogo markClassName="h-9 w-8" />
+            <p className="mt-3 text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
               Platform Operator Console
             </p>
             <h1 className="mt-1 text-3xl font-bold tracking-tight text-[var(--brand-ink)]">

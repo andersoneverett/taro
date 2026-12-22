@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PoweredByTaro } from "@/components/taro-logo";
 
 export default function GlobalError({
   reset,
@@ -10,7 +11,7 @@ export default function GlobalError({
 }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--brand-canvas)] px-6 py-12 text-[var(--brand-ink)]">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
+      <div className="w-full max-w-md overflow-hidden rounded-[1.75rem] border border-[var(--brand-border)] bg-white shadow-sm">
         <div className="h-1.5 w-full bg-[var(--brand-primary)]" />
         <div className="p-8 text-center">
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--brand-accent)]">
@@ -37,6 +38,9 @@ export default function GlobalError({
             >
               Back to Home
             </Link>
+          </div>
+          <div className="mt-7 border-t border-[var(--brand-border)] pt-5">
+            <PoweredByTaro />
           </div>
         </div>
       </div>

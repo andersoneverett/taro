@@ -325,21 +325,25 @@ export function renderFollowupEmailContent(
 
   const html = `<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
     ${htmlParagraphs}
-    <p style="margin-top: 20px;"><a href="${escapeHtml(input.eventsUrl)}" style="display: inline-block; padding: 10px 18px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 6px; font-weight: 600;">${escapeHtml(ctaLabel)}</a></p>
-    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 28px 0 16px;" />
-    <p style="font-size: 12px; color: #5b6375;">
+    <p style="margin-top: 20px;"><a href="${escapeHtml(input.eventsUrl)}" style="display: inline-block; padding: 10px 18px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 999px; font-weight: 600;">${escapeHtml(ctaLabel)}</a></p>
+    <hr style="border: 0; border-top: 1px solid #D8CCE8; margin: 28px 0 16px;" />
+    <p style="font-size: 12px; color: #544A66;">
       You're receiving this follow-up for a shift with ${escapeHtml(input.orgName)}.
       <a href="${escapeHtml(input.unsubscribeUrl)}">Unsubscribe from reminder and follow-up emails</a>.
     </p>
   </body>
 </html>`;
 
+  textLines.push("", "Powered by Taro");
   return {
     subject,
-    html,
+    html: html.replace(
+      "</body>",
+      '    <p style="font-size: 12px; color: #544A66; margin-top: 16px;">Powered by <strong style="color: #472F70;">Taro</strong></p>\n  </body>',
+    ),
     text: textLines.join("\n"),
   };
 }

@@ -1,6 +1,6 @@
-# AllPolitics
+# Taro
 
-Multi-tenant volunteer event & shift operations platform built for local and down-ballot campaigns.
+Powered by Taro: multi-tenant volunteer event & shift operations platform built for local and down-ballot campaigns. Volunteer events, made friendly.
 
 - **Spec of Record:** [`docs/v0-build-spec.md`](docs/v0-build-spec.md)
 - **Agent Guardrails:** [`AGENTS.md`](AGENTS.md)

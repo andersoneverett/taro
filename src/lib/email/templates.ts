@@ -228,8 +228,8 @@ export function buildOutboxEmailContent(
 
     const customHtml = `<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
     ${htmlParagraphs}
     <p><strong>${escapeHtml(input.eventTitle)}</strong></p>
     ${
@@ -249,15 +249,19 @@ export function buildOutboxEmailContent(
     }
     ${
       input.manageUrl
-        ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 10px 18px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>`
+        ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 10px 18px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>`
         : ""
     }
   </body>
 </html>`;
 
+    customTextLines.push("", "Powered by Taro");
     return {
       subject: customSubject,
-      html: customHtml,
+      html: customHtml.replace(
+        "</body>",
+        '    <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>\n  </body>',
+      ),
       text: customTextLines.join("\n"),
     };
   }
@@ -304,8 +308,8 @@ export function buildOutboxEmailContent(
 
   const html = `<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">${escapeHtml(copy.heading)}</h1>
     <p>Hi ${escapeHtml(input.recipientFirstName)},</p>
     <p>${escapeHtml(copy.intro)}</p>
@@ -332,15 +336,19 @@ export function buildOutboxEmailContent(
     }
     ${
       input.manageUrl
-        ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>`
+        ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>`
         : ""
     }
   </body>
 </html>`;
 
+  textLines.push("", "Powered by Taro");
   return {
     subject,
-    html,
+    html: html.replace(
+      "</body>",
+      '    <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>\n  </body>',
+    ),
     text: textLines.join("\n"),
   };
 }
@@ -419,8 +427,8 @@ export function buildReminderEmailContent(
 
     const customHtml = `<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
     ${htmlParagraphs}
     <p><strong>${escapeHtml(input.eventTitle)}</strong><br/>${escapeHtml(shiftLine)}</p>
     ${
@@ -435,20 +443,24 @@ export function buildReminderEmailContent(
     }
     ${
       input.manageUrl
-        ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 10px 18px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>`
+        ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 10px 18px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>`
         : ""
     }
-    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 28px 0 16px;" />
-    <p style="font-size: 12px; color: #5b6375;">
+    <hr style="border: 0; border-top: 1px solid #D8CCE8; margin: 28px 0 16px;" />
+    <p style="font-size: 12px; color: #544A66;">
       You're receiving this reminder for an upcoming shift you signed up for.
       <a href="${escapeHtml(input.unsubscribeUrl)}">Unsubscribe from reminder and follow-up emails</a>.
     </p>
   </body>
 </html>`;
 
+    customTextLines.push("", "Powered by Taro");
     return {
       subject: customSubject,
-      html: customHtml,
+      html: customHtml.replace(
+        "</body>",
+        '    <p style="font-size: 12px; color: #544A66; margin-top: 28px;">Powered by <strong style="color: #472F70;">Taro</strong></p>\n  </body>',
+      ),
       text: customTextLines.join("\n"),
     };
   }
@@ -481,8 +493,8 @@ export function buildReminderEmailContent(
 
   const html = `<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1B1426; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <p style="font-size: 13px; color: #544A66; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
     <h1 style="font-size: 22px; margin: 0 0 12px;">Reminder: your shift is ${escapeHtml(windowLabel)}</h1>
     <p>Hi ${escapeHtml(input.recipientFirstName)},</p>
     <p><strong>${escapeHtml(input.eventTitle)}</strong><br/>${escapeHtml(shiftLine)}</p>
@@ -498,20 +510,24 @@ export function buildReminderEmailContent(
     }
     ${
       input.manageUrl
-        ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>`
+        ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 999px;">Manage RSVP</a></p>`
         : ""
     }
-    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 28px 0 16px;" />
-    <p style="font-size: 12px; color: #5b6375;">
+    <hr style="border: 0; border-top: 1px solid #D8CCE8; margin: 28px 0 16px;" />
+    <p style="font-size: 12px; color: #544A66;">
       You're receiving this reminder for an upcoming shift you signed up for.
       <a href="${escapeHtml(input.unsubscribeUrl)}">Unsubscribe from reminder emails</a>.
     </p>
   </body>
 </html>`;
 
+  textLines.push("", "Powered by Taro");
   return {
     subject,
-    html,
+    html: html.replace(
+      "</body>",
+      '    <p style="font-size: 12px; color: #544A66; margin-top: 16px;">Powered by <strong style="color: #472F70;">Taro</strong></p>\n  </body>',
+    ),
     text: textLines.join("\n"),
   };
 }

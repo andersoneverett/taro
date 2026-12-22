@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 590" width="620" height="590" role="img" aria-labelledby="title desc">
+<title id="title">Powered by Taro stacked logo</title>
+<desc id="desc">Stacked Powered by Taro attribution lockup.</desc>
+<g transform="translate(190 10)"><g id="spcup">
+  <path d="M52 113 L188 113 L172 252 Q170 270 151 270 L89 270 Q70 270 68 252 Z" fill="#FFFFFF"/>
+  <path d="M63 164 L177 164 L169 248 Q168 261 154 261 L86 261 Q72 261 71 248 Z" fill="#5B3E8C"/>
+  <rect x="132" y="4" width="34" height="154" rx="17" fill="#2E6F5E" transform="rotate(18 149 81)"/>
+  <circle cx="91" cy="238" r="16" fill="#472F70"/>
+  <circle cx="120" cy="248" r="17" fill="#472F70"/>
+  <circle cx="149" cy="238" r="16" fill="#472F70"/>
+  <circle cx="105" cy="219" r="14" fill="#472F70"/>
+  <circle cx="136" cy="219" r="14" fill="#472F70"/>
+  <path d="M48 92 C56 58 84 42 120 42 C156 42 184 58 192 92" fill="none" stroke="#472F70" stroke-width="13" stroke-linejoin="round"/>
+  <rect x="36" y="88" width="168" height="25" rx="12" fill="#472F70"/>
+  <path d="M52 113 L188 113 L172 252 Q170 270 151 270 L89 270 Q70 270 68 252 Z" fill="none" stroke="#472F70" stroke-width="13" stroke-linejoin="round"/>
+</g></g><text x="310" y="405" font-family="'Nunito',sans-serif" font-size="38" font-weight="800" fill="#2E6F5E" text-anchor="middle" letter-spacing="0">Powered by</text><text x="310" y="505" font-family="'Baloo 2','Nunito',sans-serif" font-size="108" font-weight="800" fill="#472F70" text-anchor="middle" letter-spacing="0">Taro</text>
+</svg>

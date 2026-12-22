@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PoweredByTaro } from "@/components/taro-logo";
 import { notFound } from "next/navigation";
 import { loadPublicOrgPageData } from "@/lib/public-pages";
 import {
@@ -20,7 +21,7 @@ export async function generateMetadata({
   const { orgSlug } = await params;
   const data = await loadPublicOrgPageData(orgSlug);
   if (!data) {
-    return { title: "Not Found — AllPolitics" };
+    return { title: "Not Found" };
   }
   return {
     title: `${data.org.name} — Volunteer Events`,
@@ -259,8 +260,8 @@ export default async function PublicOrgPage({ params }: PublicOrgPageProps) {
         )}
       </main>
 
-      <footer className="border-t border-[var(--brand-border)] bg-white py-5 text-center text-xs text-[var(--brand-muted)]">
-        Powered by <span className="font-semibold text-[var(--brand-ink)]">AllPolitics</span>
+      <footer className="border-t border-[var(--brand-border)] bg-white py-5 text-center">
+        <PoweredByTaro />
       </footer>
     </div>
   );

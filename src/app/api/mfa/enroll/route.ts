@@ -50,7 +50,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const { data: enrolled, error: enrollError } = await supabase.auth.mfa.enroll({
     factorType: "totp",
-    friendlyName: "AllPolitics Authenticator",
+    friendlyName: "Taro Authenticator",
   });
 
   if (enrollError || !enrolled) {
