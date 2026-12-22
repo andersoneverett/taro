@@ -35,14 +35,22 @@ export default async function OrgDashboardLayout({
   }
 
   const membership = auth.memberships.find((m) => m.org.id === org.id);
-  if (!membership) {
+  if (!membership && !auth.isPlatformAdmin) {
     redirect("/app");
   }
 
-  // Admin role requires aal2 MFA everywhere in the org dashboard.
-  if (membership.role === "admin" && auth.aal !== "aal2") {
+  // Admin role and platform_admin require aal2 MFA everywhere in the org dashboard.
+  if (
+    ((membership && membership.role === "admin") ||
+      (!membership && auth.isPlatformAdmin)) &&
+    auth.aal !== "aal2"
+  ) {
     redirect(mfaRedirectPath(auth, `/app/${org.slug}`));
   }
+
+  const displayRole: "admin" | "organizer" | "platform_admin" = membership
+    ? membership.role
+    : "platform_admin";
 
   return (
     <div className="min-h-screen bg-[var(--brand-canvas)]">
@@ -50,7 +58,7 @@ export default async function OrgDashboardLayout({
         orgSlug={org.slug}
         orgName={org.name}
         brandColor={org.brand_color}
-        role={membership.role}
+        role={displayRole}
         isPlatformAdmin={auth.isPlatformAdmin}
       />
 

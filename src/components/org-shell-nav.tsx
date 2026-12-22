@@ -7,7 +7,7 @@ interface OrgShellNavProps {
   orgSlug: string;
   orgName: string;
   brandColor: string;
-  role: "admin" | "organizer";
+  role: "admin" | "organizer" | "platform_admin";
   isPlatformAdmin: boolean;
 }
 
@@ -30,7 +30,11 @@ export function OrgShellNav({
   const overviewHref = `/app/${orgSlug}`;
   const links = [
     { href: overviewHref, label: "Overview" },
-    { href: `/app/${orgSlug}/events`, label: "Events" },
+    { href: `/app/${orgSlug}/win-plan`, label: "Win Plan" },
+    { href: `/app/${orgSlug}/field-log`, label: "Field Log" },
+    ...(role === "admin" || role === "organizer"
+      ? [{ href: `/app/${orgSlug}/events`, label: "Events" }]
+      : []),
     ...(role === "admin"
       ? [
           { href: `/app/${orgSlug}/people`, label: "People" },
@@ -39,6 +43,9 @@ export function OrgShellNav({
         ]
       : []),
   ];
+
+  const roleLabel =
+    role === "platform_admin" ? "Platform Admin" : role;
 
   return (
     <header className="sticky top-0 z-20 border-b border-[var(--brand-border)] bg-white/95 backdrop-blur">
@@ -62,7 +69,7 @@ export function OrgShellNav({
               <span className="truncate font-mono">/{orgSlug}</span>
               <span>·</span>
               <span className="inline-flex rounded-full bg-[var(--brand-surface)] px-2 py-0.5 text-[10px] font-bold tracking-wide text-[var(--brand-primary)] uppercase">
-                {role}
+                {roleLabel}
               </span>
             </div>
           </div>

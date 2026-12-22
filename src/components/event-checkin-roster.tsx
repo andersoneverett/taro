@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
+import { todayInTimeZone } from "@/lib/win-plan";
 
 export interface RosterShiftItem {
   id: string;
@@ -306,12 +308,20 @@ export function EventCheckInRoster({
           </div>
           <div className="flex flex-wrap gap-2">
             {activeShift ? (
-              <a
-                href={`/api/orgs/${orgSlug}/events/${eventId}/export.csv?shiftId=${encodeURIComponent(activeShift.id)}`}
-                className="inline-flex min-h-[42px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
-              >
-                Export Shift CSV
-              </a>
+              <>
+                <Link
+                  href={`/app/${orgSlug}/field-log?eventId=${encodeURIComponent(eventId)}&shiftId=${encodeURIComponent(activeShift.id)}&date=${encodeURIComponent(todayInTimeZone(orgTimezone, new Date(activeShift.starts_at)))}&volunteers=${counts.attended}`}
+                  className="inline-flex min-h-[42px] items-center rounded-xl border border-[var(--brand-accent)]/40 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-100"
+                >
+                  Log field results for this shift
+                </Link>
+                <a
+                  href={`/api/orgs/${orgSlug}/events/${eventId}/export.csv?shiftId=${encodeURIComponent(activeShift.id)}`}
+                  className="inline-flex min-h-[42px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                >
+                  Export Shift CSV
+                </a>
+              </>
             ) : null}
             <a
               href={`/api/orgs/${orgSlug}/events/${eventId}/export.csv`}
