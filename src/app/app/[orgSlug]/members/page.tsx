@@ -30,16 +30,31 @@ export default async function OrgMembersPage({ params }: OrgMembersPageProps) {
   }
 
   const membership = auth.memberships.find((m) => m.org.id === org.id);
-  if (!membership || membership.role !== "admin") {
+  const hasSupporterLink = auth.personAccounts.some((pa) => pa.org.id === org.id);
+  if (!membership) {
+    redirect(hasSupporterLink ? `/app/${org.slug}/me` : "/app");
+  }
+  if (membership.role !== "admin") {
     redirect(`/app/${org.slug}`);
   }
   if (auth.aal !== "aal2") {
     redirect(mfaRedirectPath(auth, `/app/${org.slug}/members`));
   }
 
-  const { data: members } = await admin.rpc("list_org_members", {
-    p_org_id: org.id,
-  });
+  const [{ data: members }, { data: capRows }] = await Promise.all([
+    admin.rpc("list_org_members", {
+      p_org_id: org.id,
+    }),
+    admin.from("memberships").select("id, can_call_time").eq("org_id", org.id),
+  ]);
+
+  const capMap = new Map(
+    (capRows ?? []).map((row) => [row.id, Boolean(row.can_call_time)]),
+  );
+  const initialMembers = (members ?? []).map((member) => ({
+    ...member,
+    can_call_time: capMap.get(member.membership_id) ?? false,
+  }));
 
   return (
     <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-8 shadow-sm">
@@ -47,13 +62,15 @@ export default async function OrgMembersPage({ params }: OrgMembersPageProps) {
         Team &amp; Roles
       </h1>
       <p className="mt-1 text-sm text-[var(--brand-muted)]">
-        Invite admins and organizers to <strong>{org.name}</strong>. The last
-        remaining admin cannot be removed or demoted.
+        Invite admins and organizers to <strong>{org.name}</strong>. Enabling
+        Call Time / Donor Access on an organizer requires TOTP MFA (
+        <code>aal2</code>) for financial actions. The last remaining admin
+        cannot be removed or demoted.
       </p>
       <OrgMembersManager
         orgSlug={org.slug}
         isSuspended={org.status !== "active"}
-        initialMembers={members ?? []}
+        initialMembers={initialMembers}
       />
     </section>
   );

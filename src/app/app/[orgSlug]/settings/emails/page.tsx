@@ -39,8 +39,9 @@ export default async function OrgEmailSettingsPage({
   }
 
   const membership = auth.memberships.find((m) => m.org.id === org.id);
+  const hasSupporterLink = auth.personAccounts.some((pa) => pa.org.id === org.id);
   if (!membership && !auth.isPlatformAdmin) {
-    redirect("/app");
+    redirect(hasSupporterLink ? `/app/${org.slug}/me` : "/app");
   }
   if (
     ((membership && membership.role === "admin") ||

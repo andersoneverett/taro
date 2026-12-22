@@ -7,7 +7,7 @@ interface OrgShellNavProps {
   orgSlug: string;
   orgName: string;
   brandColor: string;
-  role: "admin" | "organizer" | "platform_admin";
+  role: "admin" | "organizer" | "platform_admin" | "supporter";
   isPlatformAdmin: boolean;
 }
 
@@ -27,25 +27,35 @@ export function OrgShellNav({
     router.refresh();
   }
 
-  const overviewHref = `/app/${orgSlug}`;
-  const links = [
-    { href: overviewHref, label: "Overview" },
-    { href: `/app/${orgSlug}/win-plan`, label: "Win Plan" },
-    { href: `/app/${orgSlug}/field-log`, label: "Field Log" },
-    ...(role === "admin" || role === "organizer"
-      ? [{ href: `/app/${orgSlug}/events`, label: "Events" }]
-      : []),
-    ...(role === "admin"
-      ? [
-          { href: `/app/${orgSlug}/people`, label: "People" },
-          { href: `/app/${orgSlug}/settings`, label: "Settings" },
-          { href: `/app/${orgSlug}/members`, label: "Team" },
-        ]
-      : [{ href: `/app/${orgSlug}/settings/emails`, label: "Emails" }]),
-  ];
+  const isSupporter = role === "supporter";
+  const overviewHref = isSupporter ? `/app/${orgSlug}/me` : `/app/${orgSlug}`;
+  const links = isSupporter
+    ? [
+        { href: `/app/${orgSlug}/me`, label: "Your Impact" },
+        { href: `/${orgSlug}`, label: "Events" },
+      ]
+    : [
+        { href: overviewHref, label: "Overview" },
+        { href: `/app/${orgSlug}/win-plan`, label: "Win Plan" },
+        { href: `/app/${orgSlug}/field-log`, label: "Field Log" },
+        ...(role === "admin" || role === "organizer"
+          ? [{ href: `/app/${orgSlug}/events`, label: "Events" }]
+          : []),
+        { href: `/app/${orgSlug}/people`, label: "People" },
+        ...(role === "admin"
+          ? [
+              { href: `/app/${orgSlug}/settings`, label: "Settings" },
+              { href: `/app/${orgSlug}/members`, label: "Team" },
+            ]
+          : [{ href: `/app/${orgSlug}/settings/emails`, label: "Emails" }]),
+      ];
 
   const roleLabel =
-    role === "platform_admin" ? "Platform Admin" : role;
+    role === "platform_admin"
+      ? "Platform Admin"
+      : role === "supporter"
+        ? "Supporter"
+        : role;
 
   return (
     <header className="sticky top-0 z-20 border-b border-[var(--brand-border)] bg-white/95 backdrop-blur">

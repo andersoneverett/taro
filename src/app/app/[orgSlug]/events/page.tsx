@@ -30,8 +30,9 @@ export default async function OrgEventsPage({ params }: OrgEventsPageProps) {
   }
 
   const membership = auth.memberships.find((m) => m.org.id === org.id);
+  const hasSupporterLink = auth.personAccounts.some((pa) => pa.org.id === org.id);
   if (!membership) {
-    redirect("/app");
+    redirect(hasSupporterLink ? `/app/${org.slug}/me` : "/app");
   }
   if (membership.role === "admin" && auth.aal !== "aal2") {
     redirect(mfaRedirectPath(auth, `/app/${org.slug}/events`));

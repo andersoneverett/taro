@@ -35,7 +35,11 @@ export default async function OrgSettingsPage({
   }
 
   const membership = auth.memberships.find((m) => m.org.id === org.id);
-  if (!membership || membership.role !== "admin") {
+  const hasSupporterLink = auth.personAccounts.some((pa) => pa.org.id === org.id);
+  if (!membership) {
+    redirect(hasSupporterLink ? `/app/${org.slug}/me` : "/app");
+  }
+  if (membership.role !== "admin") {
     redirect(`/app/${org.slug}`);
   }
   if (auth.aal !== "aal2") {

@@ -1,6 +1,14 @@
 import { notFound, redirect } from "next/navigation";
-import { OrgPeopleManager } from "@/components/org-people-manager";
-import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
+import {
+  OrgPeopleManager,
+  type SupporterDirectoryRow,
+  type SupporterSummaryStats,
+} from "@/components/org-people-manager";
+import {
+  canAccessOrgFinancials,
+  mfaRedirectPath,
+  resolveAuthState,
+} from "@/lib/auth/guards";
 import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
@@ -9,6 +17,9 @@ import {
 interface OrgPeoplePageProps {
   params: Promise<{ orgSlug: string }>;
 }
+
+const DEFAULT_PAGE_SIZE = 25;
+const DEFAULT_LAPSED_DAYS = 30;
 
 export default async function OrgPeoplePage({ params }: OrgPeoplePageProps) {
   const { orgSlug } = await params;
@@ -30,51 +41,95 @@ export default async function OrgPeoplePage({ params }: OrgPeoplePageProps) {
   }
 
   const membership = auth.memberships.find((m) => m.org.id === org.id);
-  if (!membership || membership.role !== "admin") {
-    redirect(`/app/${org.slug}`);
+  const hasSupporterLink = auth.personAccounts.some((pa) => pa.org.id === org.id);
+  if (!membership && !auth.isPlatformAdmin) {
+    redirect(hasSupporterLink ? `/app/${org.slug}/me` : "/app");
   }
-  if (auth.aal !== "aal2") {
+  if (
+    ((membership && membership.role === "admin") ||
+      (!membership && auth.isPlatformAdmin)) &&
+    auth.aal !== "aal2"
+  ) {
     redirect(mfaRedirectPath(auth, `/app/${org.slug}/people`));
   }
 
-  const [{ data: people }, { data: rsvps }] = await Promise.all([
-    admin
-      .from("people")
-      .select(
-        "id, first_name, last_name, email, phone, reminders_opt_out, created_at",
-      )
-      .eq("org_id", org.id)
-      .order("last_name", { ascending: true })
-      .order("first_name", { ascending: true }),
-    admin.from("rsvps").select("person_id, status").eq("org_id", org.id),
+  const effectiveRole: "admin" | "organizer" | "platform_admin" = membership
+    ? membership.role
+    : "platform_admin";
+  const canWrite =
+    (effectiveRole === "admin" || effectiveRole === "organizer") &&
+    org.status === "active";
+  const canDelete = effectiveRole === "admin" && org.status === "active";
+  const canExportCsv = effectiveRole === "admin";
+  const canAccessFinancials = canAccessOrgFinancials(auth, org.id);
+  const needsFinancialMfaStepUp = Boolean(
+    membership?.role === "organizer" &&
+      membership.canCallTime &&
+      auth.aal !== "aal2",
+  );
+  const mfaStepUpHref = mfaRedirectPath(auth, `/app/${org.slug}/people`);
+
+  const actorAal = auth.aal ?? "aal1";
+  const [summaryRes, listRes] = await Promise.all([
+    admin.rpc("get_org_supporter_summary", {
+      p_org_id: org.id,
+      p_actor_user_id: auth.userId,
+      p_actor_aal: actorAal,
+      p_lapsed_days: DEFAULT_LAPSED_DAYS,
+    }),
+    admin.rpc("list_org_supporters", {
+      p_org_id: org.id,
+      p_actor_user_id: auth.userId,
+      p_actor_aal: actorAal,
+      p_type: "all",
+      p_lapsed_days: DEFAULT_LAPSED_DAYS,
+      p_page: 1,
+      p_page_size: DEFAULT_PAGE_SIZE,
+    }),
   ]);
 
-  const counts = new Map<string, { total: number; attended: number }>();
-  for (const row of rsvps ?? []) {
-    const current = counts.get(row.person_id) ?? { total: 0, attended: 0 };
-    if (row.status !== "cancelled") {
-      current.total += 1;
-    }
-    if (row.status === "attended") {
-      current.attended += 1;
-    }
-    counts.set(row.person_id, current);
-  }
+  const initialSummary: SupporterSummaryStats = summaryRes.data?.[0] ?? {
+    total_supporters: 0,
+    volunteers: 0,
+    attended_volunteers: 0,
+    yard_sign_hosts: 0,
+    house_party_hosts: 0,
+    endorsements: 0,
+    pledged_donors: null,
+    portal_activated: 0,
+    lapsed_count: 0,
+    lapsed_days: DEFAULT_LAPSED_DAYS,
+  };
 
-  const initialPeople = (people ?? []).map((person) => {
-    const stat = counts.get(person.id) ?? { total: 0, attended: 0 };
-    return {
-      ...person,
-      active_rsvp_count: stat.total,
-      attended_count: stat.attended,
-    };
-  });
+  const rows = listRes.data ?? [];
+  const totalCount = Number(rows[0]?.total_count ?? 0);
+  const initialPeople: SupporterDirectoryRow[] = rows.map(
+    ({ total_count: _tc, ...rest }) => {
+      void _tc;
+      return rest;
+    },
+  );
 
   return (
     <OrgPeopleManager
       orgSlug={org.slug}
       isSuspended={org.status !== "active"}
+      isReadOnlyPlatformAdmin={effectiveRole === "platform_admin"}
+      canWrite={canWrite}
+      canDelete={canDelete}
+      canExportCsv={canExportCsv}
+      canAccessFinancials={canAccessFinancials}
+      needsFinancialMfaStepUp={needsFinancialMfaStepUp}
+      mfaStepUpHref={mfaStepUpHref}
+      initialSummary={initialSummary}
       initialPeople={initialPeople}
+      initialPagination={{
+        page: 1,
+        page_size: DEFAULT_PAGE_SIZE,
+        total_count: totalCount,
+        total_pages:
+          totalCount === 0 ? 0 : Math.ceil(totalCount / DEFAULT_PAGE_SIZE),
+      }}
     />
   );
 }

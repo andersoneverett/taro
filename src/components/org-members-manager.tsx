@@ -7,6 +7,7 @@ export interface OrgMemberItem {
   user_id: string;
   email: string;
   role: string;
+  can_call_time: boolean;
   created_at: string;
 }
 
@@ -101,6 +102,41 @@ export function OrgMembersManager({
       await reloadMembers();
     } catch {
       setError("Network error while updating role.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleCallTimeToggle(
+    membershipId: string,
+    nextValue: boolean,
+  ) {
+    if (isSuspended) {
+      return;
+    }
+    setBusyId(`cap:${membershipId}`);
+    setError(null);
+    setFeedback(null);
+
+    try {
+      const res = await fetch(`/api/orgs/${orgSlug}/members/${membershipId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ can_call_time: nextValue }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to update Call Time access.");
+        return;
+      }
+      setFeedback(
+        nextValue
+          ? "Call Time / Donor Access enabled (requires TOTP MFA for financial actions)."
+          : "Call Time / Donor Access disabled.",
+      );
+      await reloadMembers();
+    } catch {
+      setError("Network error while updating Call Time access.");
     } finally {
       setBusyId(null);
     }
@@ -208,7 +244,7 @@ export function OrgMembersManager({
                 <p className="truncate text-sm font-semibold text-[var(--brand-ink)]">
                   {member.email}
                 </p>
-                <div className="mt-1 flex items-center gap-2">
+                <div className="mt-1 flex flex-wrap items-center gap-2">
                   <span
                     className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase ${
                       member.role === "admin"
@@ -218,9 +254,38 @@ export function OrgMembersManager({
                   >
                     {member.role}
                   </span>
+                  {member.role === "organizer" && member.can_call_time ? (
+                    <span className="inline-flex rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold tracking-wide text-amber-950 uppercase">
+                      Call Time / Donor Access
+                    </span>
+                  ) : null}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {member.role === "organizer" ? (
+                  <button
+                    type="button"
+                    aria-pressed={member.can_call_time}
+                    disabled={
+                      isSuspended || busyId === `cap:${member.membership_id}`
+                    }
+                    onClick={() =>
+                      handleCallTimeToggle(
+                        member.membership_id,
+                        !member.can_call_time,
+                      )
+                    }
+                    className={`min-h-[38px] rounded-lg border px-3 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                      member.can_call_time
+                        ? "border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100"
+                        : "border-[var(--brand-border)] bg-white text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                    }`}
+                  >
+                    {member.can_call_time
+                      ? "Disable Call Time"
+                      : "Enable Call Time"}
+                  </button>
+                ) : null}
                 <select
                   aria-label={`Role for ${member.email}`}
                   disabled={

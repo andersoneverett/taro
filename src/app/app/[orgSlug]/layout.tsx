@@ -35,7 +35,8 @@ export default async function OrgDashboardLayout({
   }
 
   const membership = auth.memberships.find((m) => m.org.id === org.id);
-  if (!membership && !auth.isPlatformAdmin) {
+  const personAccount = auth.personAccounts.find((pa) => pa.org.id === org.id);
+  if (!membership && !auth.isPlatformAdmin && !personAccount) {
     redirect("/app");
   }
 
@@ -48,9 +49,12 @@ export default async function OrgDashboardLayout({
     redirect(mfaRedirectPath(auth, `/app/${org.slug}`));
   }
 
-  const displayRole: "admin" | "organizer" | "platform_admin" = membership
-    ? membership.role
-    : "platform_admin";
+  const displayRole: "admin" | "organizer" | "platform_admin" | "supporter" =
+    membership
+      ? membership.role
+      : auth.isPlatformAdmin
+        ? "platform_admin"
+        : "supporter";
 
   return (
     <div className="min-h-screen bg-[var(--brand-canvas)]">
@@ -59,10 +63,10 @@ export default async function OrgDashboardLayout({
         orgName={org.name}
         brandColor={org.brand_color}
         role={displayRole}
-        isPlatformAdmin={auth.isPlatformAdmin}
+        isPlatformAdmin={displayRole !== "supporter" && auth.isPlatformAdmin}
       />
 
-      {org.status === "suspended" ? (
+      {org.status === "suspended" && displayRole !== "supporter" ? (
         <div
           role="alert"
           className="border-b border-amber-300 bg-amber-50 px-6 py-3 text-center text-sm font-medium text-amber-950"

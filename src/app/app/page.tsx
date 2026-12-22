@@ -19,6 +19,14 @@ export default async function AppIndexPage() {
   if (auth.memberships.length === 0 && auth.isPlatformAdmin) {
     redirect("/admin");
   }
+  if (auth.memberships.length === 0 && !auth.isPlatformAdmin) {
+    const activeAccounts = auth.personAccounts.filter(
+      (pa) => pa.org.status === "active",
+    );
+    if (activeAccounts.length === 1) {
+      redirect(`/app/${activeAccounts[0]!.org.slug}/me`);
+    }
+  }
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-[var(--brand-canvas)] px-6 py-12">
@@ -45,7 +53,7 @@ export default async function AppIndexPage() {
               ) : null}
             </div>
 
-            {auth.memberships.length === 0 ? (
+            {auth.memberships.length === 0 && auth.personAccounts.length === 0 ? (
               <div className="mt-6 rounded-xl border border-dashed border-[var(--brand-border)] bg-[var(--brand-canvas)] p-8 text-center">
                 <p className="text-sm font-medium text-[var(--brand-ink)]">
                   No workspaces assigned yet
@@ -54,7 +62,9 @@ export default async function AppIndexPage() {
                   Ask an organization administrator to invite your email.
                 </p>
               </div>
-            ) : (
+            ) : null}
+
+            {auth.memberships.length > 0 ? (
               <ul className="mt-6 space-y-3">
                 {auth.memberships.map((m) => (
                   <li key={m.membershipId}>
@@ -94,7 +104,46 @@ export default async function AppIndexPage() {
                   </li>
                 ))}
               </ul>
-            )}
+            ) : null}
+
+            {auth.personAccounts.length > 0 ? (
+              <div className="mt-8">
+                <h2 className="text-xs font-bold tracking-widest text-[var(--brand-muted)] uppercase">
+                  Your Supporter Portals
+                </h2>
+                <ul className="mt-3 space-y-2.5">
+                  {auth.personAccounts.map((pa) => (
+                    <li key={pa.personAccountId}>
+                      <Link
+                        href={`/app/${pa.org.slug}/me`}
+                        className="flex items-center justify-between gap-4 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 py-3.5 transition-colors hover:border-[var(--brand-primary)]/50 hover:bg-[var(--brand-surface)]"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white shadow-sm"
+                            style={{ backgroundColor: pa.org.brand_color }}
+                            aria-hidden="true"
+                          >
+                            {pa.org.name.slice(0, 1).toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-[var(--brand-ink)]">
+                              {pa.org.name}
+                            </p>
+                            <p className="text-xs text-[var(--brand-muted)]">
+                              Supporter Impact Portal
+                            </p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 text-sm font-semibold text-[var(--brand-primary)]">
+                          View →
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </div>
         </section>
       </div>
