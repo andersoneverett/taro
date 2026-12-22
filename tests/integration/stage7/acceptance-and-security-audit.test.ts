@@ -1,0 +1,591 @@
+import { createHmac, randomUUID } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import dotenv from "dotenv";
+import { NextRequest } from "next/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { GET as manageGet } from "@/app/api/manage/[token]/route";
+import { POST as cancelShiftPost } from "@/app/api/orgs/[orgSlug]/events/[eventId]/shifts/[shiftId]/cancel/route";
+import { PATCH as shiftPatch } from "@/app/api/orgs/[orgSlug]/events/[eventId]/shifts/[shiftId]/route";
+import { GET as rosterCsvGet } from "@/app/api/orgs/[orgSlug]/events/[eventId]/export.csv/route";
+import { DELETE as personDelete } from "@/app/api/orgs/[orgSlug]/people/[personId]/route";
+import { POST as rsvpPost } from "@/app/api/public/[orgSlug]/events/[eventId]/rsvp/route";
+import { POST as webhookPost } from "@/app/api/webhooks/resend/route";
+import { POST as unsubscribePost } from "@/app/unsubscribe/[token]/route";
+import { drainOutboxBatch } from "@/lib/email/outbox";
+import { resetServerEnvCache } from "@/lib/env";
+import { logger } from "@/lib/logger";
+import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { deriveRawToken } from "@/lib/tokens";
+import {
+  createAnonClient,
+  createAuthClient,
+  withPgClient,
+} from "../../db/helpers";
+import {
+  enrollAndVerifyTotp,
+  makeRequest,
+  signInUserViaMagicLink,
+} from "../stage2/helpers";
+
+dotenv.config({ path: path.resolve(process.cwd(), ".env.local") });
+resetServerEnvCache();
+
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  vi.restoreAllMocks();
+});
+
+const EXPECTED_PUBLIC_TABLES = [
+  "audit_log",
+  "email_outbox",
+  "email_suppressions",
+  "event_manage_tokens",
+  "event_private_details",
+  "events",
+  "memberships",
+  "notification_log",
+  "org_private_settings",
+  "orgs",
+  "people",
+  "platform_admins",
+  "rate_limits",
+  "reminder_sends",
+  "rsvps",
+  "shifts",
+] as const;
+
+const EXPECTED_SECURITY_DEFINER_RPCS = [
+  "cancel_event",
+  "cancel_rsvp",
+  "cancel_shift",
+  "change_rsvp_shifts",
+  "check_and_increment_rate_limit",
+  "claim_due_reminders",
+  "claim_outbox_batch",
+  "claim_outbox_row",
+  "create_or_update_rsvp",
+  "duplicate_event",
+  "find_auth_user_id_by_email",
+  "list_org_admin_accessibility",
+  "list_org_members",
+  "prune_expired_rate_limits",
+  "record_walk_in",
+  "update_shift_times",
+] as const;
+
+function slug(prefix: string): string {
+  return `${prefix}-${randomUUID().replace(/-/g, "").slice(0, 8)}`;
+}
+
+function walkFiles(dir: string): string[] {
+  const results: string[] = [];
+  if (!fs.existsSync(dir)) {
+    return results;
+  }
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkFiles(full));
+    } else {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+function buildSvixHeaders(rawBody: string, secret: string) {
+  const base64Key = secret.startsWith("whsec_") ? secret.slice(6) : secret;
+  const key = Buffer.from(base64Key, "base64");
+  const svixId = `msg_${randomUUID().slice(0, 8)}`;
+  const svixTimestamp = String(Math.floor(Date.now() / 1000));
+  const sig = createHmac("sha256", key)
+    .update(`${svixId}.${svixTimestamp}.${rawBody}`, "utf8")
+    .digest("base64");
+  return {
+    "Content-Type": "application/json",
+    "svix-id": svixId,
+    "svix-timestamp": svixTimestamp,
+    "svix-signature": `v1,${sig}`,
+  };
+}
+
+describe("Stage 7 Full Acceptance & Security Audit", () => {
+  it("audits every SECURITY DEFINER RPC in public (search_path + service_role-only grants) and blocks anon & authenticated PostgREST calls", async () => {
+    await withPgClient(async (pg) => {
+      const res = await pg.query<{
+        proname: string;
+        proconfig: string[] | null;
+        pub_exec: boolean;
+        anon_exec: boolean;
+        auth_exec: boolean;
+        sr_exec: boolean;
+      }>(
+        `SELECT
+           p.proname,
+           p.proconfig,
+           pg_catalog.has_function_privilege('public', p.oid, 'EXECUTE') AS pub_exec,
+           pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_exec,
+           pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE') AS auth_exec,
+           pg_catalog.has_function_privilege('service_role', p.oid, 'EXECUTE') AS sr_exec
+         FROM pg_catalog.pg_proc p
+         JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public'
+           AND p.prosecdef = true
+         ORDER BY p.proname`,
+      );
+
+      expect(res.rows.map((r) => r.proname)).toEqual([
+        ...EXPECTED_SECURITY_DEFINER_RPCS,
+      ]);
+
+      for (const row of res.rows) {
+        expect(
+          row.proconfig,
+          `${row.proname} must set search_path = pg_catalog, public`,
+        ).toContain("search_path=pg_catalog, public");
+        expect(row.pub_exec, `${row.proname} must revoke PUBLIC`).toBe(false);
+        expect(row.anon_exec, `${row.proname} must revoke anon`).toBe(false);
+        expect(row.auth_exec, `${row.proname} must revoke authenticated`).toBe(
+          false,
+        );
+        expect(row.sr_exec, `${row.proname} must grant service_role`).toBe(true);
+      }
+    });
+
+    // Live PostgREST verification for both anon AND authenticated (aal2 platform_admin).
+    const admin = createSupabaseAdminClient();
+    const platUserId = (
+      await admin.auth.admin.createUser({
+        email: `s7-plat-${randomUUID()}@example.com`,
+        email_confirm: true,
+      })
+    ).data.user!.id;
+
+    try {
+      await admin.from("platform_admins").insert({ user_id: platUserId });
+      const anon = createAnonClient();
+      const auth = createAuthClient({ userId: platUserId, aal: "aal2" });
+      const uid = randomUUID();
+
+      const rpcCalls: Array<[string, Record<string, unknown>]> = [
+        ["find_auth_user_id_by_email", { p_email: "nobody@example.com" }],
+        ["list_org_members", { p_org_id: uid }],
+        ["list_org_admin_accessibility", { p_org_id: uid }],
+        ["duplicate_event", { p_org_id: uid, p_event_id: uid, p_actor_id: uid, p_new_shifts: [] }],
+        ["update_shift_times", { p_org_id: uid, p_shift_id: uid, p_starts_at: new Date().toISOString(), p_ends_at: new Date(Date.now() + 3600_000).toISOString() }],
+        ["cancel_shift", { p_org_id: uid, p_shift_id: uid }],
+        ["cancel_event", { p_org_id: uid, p_event_id: uid }],
+        ["check_and_increment_rate_limit", { p_key: "k", p_limit: 1, p_window_seconds: 60 }],
+        ["create_or_update_rsvp", { p_org_id: uid, p_event_id: uid, p_person_id: uid, p_unsub_hash: "a".repeat(64), p_unsub_key_ver: 1, p_manage_token_id: uid, p_manage_hash: "b".repeat(64), p_manage_key_ver: 1, p_person_input: {}, p_shift_ids: [uid] }],
+        ["cancel_rsvp", { p_manage_token_hash: "a".repeat(64), p_min_key_ver: 1, p_shift_id: uid }],
+        ["change_rsvp_shifts", { p_manage_token_hash: "a".repeat(64), p_min_key_ver: 1, p_target_shift_ids: [uid] }],
+        ["prune_expired_rate_limits", {}],
+        ["claim_outbox_batch", { p_batch_size: 1 }],
+        ["claim_outbox_row", { p_outbox_id: uid }],
+        ["claim_due_reminders", { p_batch_size: 1 }],
+        ["record_walk_in", { p_org_id: uid, p_event_id: uid, p_shift_id: uid, p_person_id: uid, p_unsub_hash: "a".repeat(64), p_unsub_key_ver: 1, p_person_input: {} }],
+      ];
+
+      for (const [name, args] of rpcCalls) {
+        const anonRes = await anon.rpc(name as never, args as never);
+        expect(anonRes.error, `anon must fail RPC ${name}`).not.toBeNull();
+
+        const authRes = await auth.rpc(name as never, args as never);
+        expect(authRes.error, `authenticated must fail RPC ${name}`).not.toBeNull();
+      }
+    } finally {
+      await admin.auth.admin.deleteUser(platUserId);
+    }
+  });
+
+  it("confirms zero Section 9 deferred Roadmap features leaked into schema, dependencies, or API routes", async () => {
+    await withPgClient(async (pg) => {
+      const tablesRes = await pg.query<{ table_name: string }>(
+        `SELECT table_name
+         FROM information_schema.tables
+         WHERE table_schema = 'public'
+           AND table_type = 'BASE TABLE'
+         ORDER BY table_name`,
+      );
+      expect(tablesRes.rows.map((r) => r.table_name)).toEqual([
+        ...EXPECTED_PUBLIC_TABLES,
+      ]);
+
+      // DB constraints forbid host role and sms reminder channel.
+      const hostErr = await pg
+        .query(
+          `INSERT INTO public.memberships (user_id, org_id, role)
+           VALUES ($1, $2, 'host')`,
+          [randomUUID(), randomUUID()],
+        )
+        .catch((e: { code?: string }) => e);
+      expect((hostErr as { code?: string }).code).toBe("23514");
+
+      const smsErr = await pg
+        .query(
+          `INSERT INTO public.notification_log (org_id, rsvp_id, channel, kind)
+           VALUES ($1, NULL, 'sms', 'confirm')`,
+          [randomUUID()],
+        )
+        .catch((e: { code?: string }) => e);
+      expect((smsErr as { code?: string }).code).toBe("23514");
+    });
+
+    const pkg = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), "package.json"), "utf8"),
+    ) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    const allDeps = { ...pkg.dependencies, ...pkg.devDependencies };
+    expect(allDeps).not.toHaveProperty("twilio");
+
+    const apiFiles = walkFiles(path.resolve(process.cwd(), "src/app/api"));
+    const forbidden = /waitlist|broadcast|import|test-send|voter-file|recurrence/i;
+    for (const file of apiFiles) {
+      const rel = path.relative(process.cwd(), file);
+      expect(forbidden.test(rel), `Unexpected deferred route: ${rel}`).toBe(false);
+    }
+  });
+
+  it("verifies cross-stage E2E lifecycle (AT 3 + AT 6 + AT 10): 2-shift RSVP -> single email with 2 .ics -> shift edit SEQ:1 -> shift cancel SEQ:2 CANCEL -> POST unsubscribe -> hard bounce suppression", async () => {
+    const admin = createSupabaseAdminClient();
+    const orgSlug = slug("s7e2e");
+    const organizerEmail = `s7-org-${randomUUID()}@example.com`;
+    const organizerUserId = (
+      await admin.auth.admin.createUser({
+        email: organizerEmail,
+        email_confirm: true,
+      })
+    ).data.user!.id;
+
+    const orgId = (
+      await admin
+        .from("orgs")
+        .insert({
+          name: "Stage 7 E2E Org",
+          slug: orgSlug,
+          timezone: "America/New_York",
+          status: "active",
+        })
+        .select("id")
+        .single()
+    ).data!.id;
+
+    await admin
+      .from("memberships")
+      .insert({ org_id: orgId, user_id: organizerUserId, role: "organizer" });
+
+    const volunteerEmail = `s7-vol-${randomUUID()}@example.com`.toLowerCase();
+
+    try {
+      const eventId = (
+        await admin
+          .from("events")
+          .insert({
+            org_id: orgId,
+            title: "E2E Town Hall",
+            event_type: "meeting",
+            location_type: "in_person",
+            address_text: "777 Liberty St",
+            address_public: true,
+            visibility: "public",
+            status: "published",
+          })
+          .select("id")
+          .single()
+      ).data!.id;
+
+      const s1Start = new Date(Date.now() + 23 * 3600_000).toISOString();
+      const s1End = new Date(Date.now() + 25 * 3600_000).toISOString();
+      const s2Start = new Date(Date.now() + 23.5 * 3600_000).toISOString();
+      const s2End = new Date(Date.now() + 25.5 * 3600_000).toISOString();
+
+      const shift1Id = (
+        await admin
+          .from("shifts")
+          .insert({ event_id: eventId, org_id: orgId, starts_at: s1Start, ends_at: s1End, capacity: 10, status: "active" })
+          .select("id")
+          .single()
+      ).data!.id;
+      const shift2Id = (
+        await admin
+          .from("shifts")
+          .insert({ event_id: eventId, org_id: orgId, starts_at: s2Start, ends_at: s2End, capacity: 10, status: "active" })
+          .select("id")
+          .single()
+      ).data!.id;
+
+      const sentEmails: Array<{
+        to: string;
+        subject: string;
+        text: string;
+        attachments?: Array<{ filename: string; content: string }>;
+      }> = [];
+
+      globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        if (url === "https://challenges.cloudflare.com/turnstile/v0/siteverify") {
+          return new Response(JSON.stringify({ success: true }), { status: 200 });
+        }
+        if (url === "https://api.resend.com/emails") {
+          const payload = JSON.parse(String(init?.body)) as (typeof sentEmails)[number];
+          sentEmails.push(payload);
+          return new Response(JSON.stringify({ id: `re_s7_${sentEmails.length}` }), { status: 200 });
+        }
+        return originalFetch(input, init);
+      }) as typeof fetch;
+
+      // 1. Visitor RSVPs for 2 shifts -> 1 email with 2 .ics attachments (SEQ:0, METHOD:REQUEST) + 1 /m/ link.
+      const rsvpRes = await rsvpPost(
+        new NextRequest(
+          `http://localhost:3000/api/public/${orgSlug}/events/${eventId}/rsvp`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-forwarded-for": "198.51.100.70" },
+            body: JSON.stringify({
+              first_name: "Taylor",
+              last_name: "Volunteer",
+              email: volunteerEmail,
+              shift_ids: [shift1Id, shift2Id],
+              turnstile_token: "valid",
+            }),
+          },
+        ),
+        { params: Promise.resolve({ orgSlug, eventId }) },
+      );
+      expect(rsvpRes.status).toBe(201);
+      const rsvpBody = (await rsvpRes.json()) as { managePath: string };
+      expect(rsvpBody.managePath).toMatch(/^\/m\/[A-Za-z0-9_-]+$/);
+      expect(sentEmails).toHaveLength(1);
+      expect(sentEmails[0]!.attachments).toHaveLength(2);
+      const icsShift1V0 = Buffer.from(sentEmails[0]!.attachments![0]!.content, "base64").toString("utf8");
+      const icsShift2V0 = Buffer.from(sentEmails[0]!.attachments![1]!.content, "base64").toString("utf8");
+      expect(icsShift1V0).toContain(`UID:${shift1Id}@`);
+      expect(icsShift1V0).toContain("SEQUENCE:0\r\n");
+      expect(icsShift1V0).toContain("METHOD:REQUEST\r\n");
+      expect(icsShift2V0).toContain(`UID:${shift2Id}@`);
+      expect(icsShift2V0).toContain("SEQUENCE:0\r\n");
+
+      // Manage API returns strict no-referrer & no-store headers.
+      const rawManageToken = rsvpBody.managePath.slice(3);
+      const manageRes = await manageGet(
+        new NextRequest(`http://localhost:3000/api/manage/${rawManageToken}`, {
+          headers: { "x-forwarded-for": "198.51.100.71" },
+        }),
+        { params: Promise.resolve({ token: rawManageToken }) },
+      );
+      expect(manageRes.status).toBe(200);
+      expect(manageRes.headers.get("Referrer-Policy")).toBe("no-referrer");
+      expect(manageRes.headers.get("Cache-Control")).toBe("no-store");
+
+      // 2. Organizer moves Shift 1 time -> shift_changed email with SAME UID & SEQUENCE:1.
+      const jar = await signInUserViaMagicLink(organizerEmail);
+      const s1NewStart = new Date(Date.now() + 24 * 3600_000).toISOString();
+      const s1NewEnd = new Date(Date.now() + 26 * 3600_000).toISOString();
+      const editRes = await shiftPatch(
+        makeRequest(`/api/orgs/${orgSlug}/events/${eventId}/shifts/${shift1Id}`, {
+          method: "PATCH",
+          jar,
+          json: { starts_at: s1NewStart, ends_at: s1NewEnd },
+        }),
+        { params: Promise.resolve({ orgSlug, eventId, shiftId: shift1Id }) },
+      );
+      expect(editRes.status).toBe(200);
+      expect(sentEmails).toHaveLength(2);
+      const icsShift1V1 = Buffer.from(sentEmails[1]!.attachments![0]!.content, "base64").toString("utf8");
+      expect(icsShift1V1).toContain(`UID:${shift1Id}@`);
+      expect(icsShift1V1).toContain("SEQUENCE:1\r\n");
+      expect(icsShift1V1).toContain("METHOD:REQUEST\r\n");
+
+      // 3. Organizer cancels Shift 1 -> shift_cancelled email with SAME UID, SEQUENCE:2, METHOD:CANCEL.
+      const cancelRes = await cancelShiftPost(
+        makeRequest(`/api/orgs/${orgSlug}/events/${eventId}/shifts/${shift1Id}/cancel`, {
+          method: "POST",
+          jar,
+        }),
+        { params: Promise.resolve({ orgSlug, eventId, shiftId: shift1Id }) },
+      );
+      expect(cancelRes.status).toBe(200);
+      expect(sentEmails).toHaveLength(3);
+      const icsShift1V2 = Buffer.from(sentEmails[2]!.attachments![0]!.content, "base64").toString("utf8");
+      expect(icsShift1V2).toContain(`UID:${shift1Id}@`);
+      expect(icsShift1V2).toContain("SEQUENCE:2\r\n");
+      expect(icsShift1V2).toContain("METHOD:CANCEL\r\n");
+
+      // 4. Volunteer POST-unsubscribes -> blocks 24h reminders on Shift 2, while transactional shift edit STILL sends!
+      const { data: person } = await admin
+        .from("people")
+        .select("id, unsubscribe_key_version")
+        .eq("org_id", orgId)
+        .eq("email", volunteerEmail)
+        .single();
+      const secrets = JSON.parse(process.env.TOKEN_SECRETS_JSON!) as Record<string, string>;
+      const rawUnsub = deriveRawToken({
+        purpose: "unsubscribe",
+        keyVersion: person!.unsubscribe_key_version,
+        rowId: person!.id,
+        secrets,
+      });
+
+      const unsubRes = await unsubscribePost(
+        new NextRequest(`http://localhost:3000/unsubscribe/${rawUnsub}`, {
+          method: "POST",
+          headers: { Origin: "https://mail-client.example" },
+        }),
+        { params: Promise.resolve({ token: rawUnsub }) },
+      );
+      expect(unsubRes.status).toBe(200);
+
+      // Cancelled Shift 1 & opted-out Shift 2 must NOT claim any reminders.
+      const { data: dueAfterOptOut } = await admin.rpc("claim_due_reminders", { p_batch_size: 50 });
+      const { data: rsvpRows } = await admin.from("rsvps").select("id").eq("person_id", person!.id);
+      const rsvpIdSet = new Set((rsvpRows ?? []).map((r) => r.id));
+      expect((dueAfterOptOut ?? []).filter((r) => rsvpIdSet.has(r.rsvp_id))).toHaveLength(0);
+
+      // Transactional shift time edit on Shift 2 STILL sends despite reminders_opt_out = true.
+      const s2EditRes = await shiftPatch(
+        makeRequest(`/api/orgs/${orgSlug}/events/${eventId}/shifts/${shift2Id}`, {
+          method: "PATCH",
+          jar,
+          json: {
+            starts_at: new Date(Date.now() + 23.75 * 3600_000).toISOString(),
+            ends_at: new Date(Date.now() + 25.75 * 3600_000).toISOString(),
+          },
+        }),
+        { params: Promise.resolve({ orgSlug, eventId, shiftId: shift2Id }) },
+      );
+      expect(s2EditRes.status).toBe(200);
+      expect(sentEmails).toHaveLength(4);
+
+      // 5. Svix-signed hard bounce webhook suppresses ALL subsequent transactional mail.
+      const webhookBody = JSON.stringify({
+        type: "email.bounced",
+        data: { to: [volunteerEmail], bounce: { type: "Permanent" } },
+      });
+      const whRes = await webhookPost(
+        new NextRequest("http://localhost:3000/api/webhooks/resend", {
+          method: "POST",
+          headers: buildSvixHeaders(webhookBody, process.env.RESEND_WEBHOOK_SECRET!),
+          body: webhookBody,
+        }),
+      );
+      expect(whRes.status).toBe(200);
+
+      await admin.from("email_outbox").insert({
+        org_id: orgId,
+        person_id: person!.id,
+        event_id: eventId,
+        kind: "confirm_resend",
+        payload: {
+          ics_method: "REQUEST",
+          manage_token_id: null,
+          shift_ids: [shift2Id],
+          rsvp_ids: [],
+          shifts: [{ shift_id: shift2Id, sequence: 1, starts_at: s2Start, ends_at: s2End }],
+        },
+      });
+      const drainedAfterBounce = await drainOutboxBatch(5);
+      expect(drainedAfterBounce.suppressed).toBeGreaterThanOrEqual(1);
+      expect(sentEmails).toHaveLength(4); // zero new sends!
+    } finally {
+      await admin.from("email_suppressions").delete().eq("email", volunteerEmail);
+      await admin.from("orgs").delete().eq("id", orgId);
+      await admin.auth.admin.deleteUser(organizerUserId);
+    }
+  });
+
+  it("enforces cross-org API isolation and runtime PII scrubbing in logger.error", async () => {
+    const admin = createSupabaseAdminClient();
+    const orgASlug = slug("s7orga");
+    const orgBSlug = slug("s7orgb");
+    const adminAEmail = `s7-admina-${randomUUID()}@example.com`;
+    const adminAUserId = (
+      await admin.auth.admin.createUser({ email: adminAEmail, email_confirm: true })
+    ).data.user!.id;
+
+    const orgAId = (
+      await admin.from("orgs").insert({ name: "Org A", slug: orgASlug, timezone: "America/New_York", status: "active" }).select("id").single()
+    ).data!.id;
+    const orgBId = (
+      await admin.from("orgs").insert({ name: "Org B", slug: orgBSlug, timezone: "America/New_York", status: "active" }).select("id").single()
+    ).data!.id;
+
+    await admin.from("memberships").insert({ org_id: orgAId, user_id: adminAUserId, role: "admin" });
+
+    try {
+      const orgBEventId = (
+        await admin
+          .from("events")
+          .insert({
+            org_id: orgBId,
+            title: "Org B Private Event",
+            event_type: "meeting",
+            location_type: "virtual",
+            status: "published",
+          })
+          .select("id")
+          .single()
+      ).data!.id;
+
+      const orgBPersonId = randomUUID();
+      await admin.from("people").insert({
+        id: orgBPersonId,
+        org_id: orgBId,
+        first_name: "Other",
+        last_name: "Tenant",
+        email: `other-${randomUUID().slice(0, 6)}@example.com`,
+        unsubscribe_key_version: 1,
+        unsubscribe_token_hash: "c".repeat(64),
+      });
+
+      const jarA = await signInUserViaMagicLink(adminAEmail);
+      await enrollAndVerifyTotp(jarA);
+
+      // Org A admin hitting Org B URL -> 403 forbidden.
+      const crossUrlRes = await rosterCsvGet(
+        makeRequest(`/api/orgs/${orgBSlug}/events/${orgBEventId}/export.csv`, { jar: jarA }),
+        { params: Promise.resolve({ orgSlug: orgBSlug, eventId: orgBEventId }) },
+      );
+      expect(crossUrlRes.status).toBe(403);
+
+      // Org A admin passing Org B IDs under Org A URL -> 404 not found.
+      const crossEventRes = await rosterCsvGet(
+        makeRequest(`/api/orgs/${orgASlug}/events/${orgBEventId}/export.csv`, { jar: jarA }),
+        { params: Promise.resolve({ orgSlug: orgASlug, eventId: orgBEventId }) },
+      );
+      expect(crossEventRes.status).toBe(404);
+
+      const crossDelRes = await personDelete(
+        makeRequest(`/api/orgs/${orgASlug}/people/${orgBPersonId}`, {
+          method: "DELETE",
+          jar: jarA,
+        }),
+        { params: Promise.resolve({ orgSlug: orgASlug, personId: orgBPersonId }) },
+      );
+      expect(crossDelRes.status).toBe(404);
+
+      // Runtime logger.error PII scrubbing check.
+      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+      logger.error("Delivery failed", {
+        err: new Error(
+          "Failed for secret@example.com +12025550199 /m/tok_abc123 /unsubscribe/unsub_xyz789",
+        ),
+        email: "secret@example.com",
+        phone: "+12025550199",
+      });
+      expect(spy).toHaveBeenCalledTimes(1);
+      const emitted = String(spy.mock.calls[0]?.[0] ?? "");
+      expect(emitted).not.toContain("secret@example.com");
+      expect(emitted).not.toContain("+12025550199");
+      expect(emitted).not.toContain("tok_abc123");
+      expect(emitted).not.toContain("unsub_xyz789");
+    } finally {
+      await admin.from("orgs").delete().in("id", [orgAId, orgBId]);
+      await admin.auth.admin.deleteUser(adminAUserId);
+    }
+  });
+});

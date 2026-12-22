@@ -50,11 +50,21 @@ function renderHtmlPage(bodyContent: string): string {
 
 function isAllowedOrigin(request: NextRequest): boolean {
   const origin = request.headers.get("origin");
-  if (!origin) {
-    // Non-browser form POSTs or curl/tests may omit Origin.
+  if (!origin || origin === "null") {
+    // Non-browser form POSTs, privacy-preserving no-referrer pages, and
+    // sandboxed email previews (e.g. Mailpit) may omit Origin or send "null".
     return true;
   }
   const allowedOrigins = new Set<string>([request.nextUrl.origin]);
+  const proto =
+    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+    request.nextUrl.protocol.replace(/:$/, "");
+  const host =
+    request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+    request.headers.get("host")?.trim();
+  if (host) {
+    allowedOrigins.add(`${proto}://${host}`);
+  }
   try {
     allowedOrigins.add(new URL(getServerEnv().APP_BASE_URL).origin);
   } catch {
