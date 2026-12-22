@@ -4,6 +4,28 @@ All notable milestones shipped on `main` in chronological order (newest first).
 
 ---
 
+## Batch C1.5 — Supporter CRM Seams (2026-12-22)
+**Spec:** [`docs/batch-c1-5-crm-seams-spec.md`](docs/batch-c1-5-crm-seams-spec.md) (v1.1, Frozen — `ddbabc4`)  
+**Verification:** `53/53` test files, `159/159` tests passed · `12` migrations · `27` public tables · `50` `SECURITY DEFINER` RPCs · zero type drift, zero lint errors/warnings, clean production build.
+
+- **Stage C1.5-1 (`2246bad`) — Schema, RLS, Canonical Segment Evaluator & 12 New `service_role` RPCs:**
+  - Extended `public.people` (attribution, `referral_code`, typed profile fields & normalized arrays, staff-linked `owner_person_id` with membership-delete cleanup trigger, `next_action_at`, `pipeline_stage`, full contactability flags), `public.rsvps` (per-RSVP attribution), and `public.supporter_activities` (ordered `fulfilled_on` backfill + bidirectional `CHECK`).
+  - Created `public.person_external_ids` (finance-isolated `actblue`/`ngp` RLS), `public.supporter_tags`, `public.person_tags`, and `public.saved_segments` (with standalone `saved_segments_org_name_idx` and financial consistency `CHECK`).
+  - Added canonical `private.segment_matching_people`, updated `create_or_update_rsvp` (new-row-only first-touch, silent sanitize/self-referral null), `claim_due_reminders` & `claim_due_followups` (`do_not_contact`/`bad_email` suppression), explicit `DROP FUNCTION` for 6 modified C1 RPCs, and 12 new `service_role`-only RPCs; updated Stage 7 security audit (`27` tables, `50` RPCs) and added `batch-c1-5-schema-rls.test.ts`.
+- **Stage C1.5-2 (`f6546e3`) — Validation, Public Attribution, Send-Time DNC Suppression & Seams APIs:**
+  - Extended `src/lib/validation/supporters.ts` and `src/lib/validation/rsvp.ts` (strict 14-key `segmentFilterSpecSchema`, tolerant `sanitizePublicAttribution`, array normalization, `fulfilled_on` rules).
+  - Wired sanitized attribution into `POST /api/public/[orgSlug]/events/[eventId]/rsvp`, added send-time `do_not_contact`/`bad_email` terminal suppression in `reminders.ts` & `followups.ts` (leaving transactional `outbox.ts` untouched), and built 8 new org API routes (`tags`, `people/[personId]/tags`, `external-ids`, `referral-link` with CSPRNG retry + `admin (aal2)` rotate/revoke, `assignment`, and `segments`).
+- **Stage C1.5-3 (`eb5743c`) — Upgraded CRM Directory, Profile, Pledge Fulfillment & CSV Export APIs:**
+  - Upgraded `/people` (`segment_id`, view-only `include_dnc`, `sort_by`, ad-hoc filters, pledged vs. fulfilled totals), `/people/[personId]` (tags, financial-gated external IDs, live `email_suppressions`, reliability metrics, `can_clear_dnc`), `/activities` (`fulfilled_on`), and `admin (aal2)` `/people/export.csv` (15 new formula-safe columns).
+  - Disambiguated 3 `rsvps -> people` PostgREST embeds (`people!rsvps_person_id_org_id_fkey!inner(...)`) following the addition of `rsvps_referrer_org_fkey`.
+- **Stage C1.5-4 (`2e2f035`) — CRM Seams UI & Public Attribution Forwarding:**
+  - Preserved `?ref=`/`?src=`/`?utm_*` across `/[orgSlug]` → `/[orgSlug]/events/[eventId]` and forwarded silently on RSVP submit.
+  - Upgraded `/app/[orgSlug]/people` (Saved Segments bar, Tag manager, Filter & Sort bar, Pledged vs. Fulfilled KPIs, inline Lapsed quick-assign), `/app/[orgSlug]` (`CaptainCandidatesCard` quick-assign), and `/app/[orgSlug]/people/[personId]` (Reliability strip, Contactability panel, Tags/Fields/Ownership/Attribution, financial-gated External IDs, Referral Link copy/rotate/revoke, and Pledge Fulfillment UI).
+- **Stage C1.5-5 — Final Acceptance & Full Regression Gate:**
+  - Added `tests/integration/batch-c1-5/stage-c1-5-5-acceptance.test.ts` (6 end-to-end journeys covering referral non-poisoning, self-referral/oversized UTM resilience, DNC suppression vs. transactional confirmation, financial isolation, `/me` non-leakage, and fail-closed missing tags + `tag_in_use` `409`), cleaned up the final lint warning, and passed the full `53/53` (`159/159`) regression suite.
+
+---
+
 ## Batch C1 — Supporter CRM, Unified Profile & Progressive Supporter Access (2026-12-22)
 **Spec:** [`docs/batch-c1-supporter-crm-spec.md`](docs/batch-c1-supporter-crm-spec.md) (v1.1, Frozen — `a2d65b8`)  
 **Verification:** `48/48` test files, `135/135` tests passed · `11` migrations · `23` public tables · `38` `SECURITY DEFINER` RPCs · zero type drift, zero lint warnings, clean production build.

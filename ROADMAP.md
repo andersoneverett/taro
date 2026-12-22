@@ -4,7 +4,7 @@
 
 ---
 
-## Shipped on `main` (48/48 Test Files · 135/135 Tests · 11 Migrations)
+## Shipped on `main` (53/53 Test Files · 159/159 Tests · 12 Migrations)
 
 ### V0.1 — Multi-Tenant Foundation (Complete)
 - Multi-tenant Next.js + Supabase Postgres architecture with strict RLS, zero client-side DB writes (`service_role`-only `SECURITY DEFINER` RPCs), and immutable `audit_log`.
@@ -28,6 +28,14 @@
 - Upgraded `/app/[orgSlug]/people` CRM directory with distinct-person breakdowns and live org-local `Lapsed (30d+)` filter, `/app/[orgSlug]/people/[personId]` unified timeline, and `/app/[orgSlug]/me` Supporter "Your Impact" portal.
 - Governing spec: [`docs/batch-c1-supporter-crm-spec.md`](docs/batch-c1-supporter-crm-spec.md)
 
+### Batch C1.5 — Supporter CRM Seams (Complete)
+- **Source Attribution & Referral Links:** `source_code`, `utm_source`, `utm_medium`, `utm_campaign`, `referrer_person_id` captured on public RSVPs (new-row-only first-touch on `people`, per-RSVP on `rsvps`, self-referral & bad-input resilient) and manual supporter creation, with per-supporter CSPRNG referral links, org-landing-to-event query param forwarding, and directory filtering.
+- **Tags & Reusable Saved Segments:** Org-scoped `supporter_tags`, `person_tags`, and `saved_segments` evaluated by one canonical SQL function (`private.segment_matching_people`, strict allowlist, `tag_in_use` `409` guard, financial segment isolation, view-only `include_dnc` toggle)—directly reusable by C2 calling queues and C3a broadcasts.
+- **Structured Supporter Profile Fields & Ownership:** First-class typed columns (`ward_precinct`, `preferred_language`, normalized `skills[]`, `availability[]`, `interests[]`), staff-linked `owner_person_id` (auto-cleared on membership removal), `next_action_at`, and `pipeline_stage` (`prospect`, `active`, `leader`, `inactive`), with inline quick-assign on Lapsed rows and Captain Candidates.
+- **Full Contactability & Live Suppression Sync:** `do_not_call`, `do_not_contact`, `bad_email`, `bad_phone`, `preferred_contact_method`, plus live `email_suppressions` join; `do_not_contact`/`bad_email` enforced in automated reminders and post-shift follow-ups (preserving transactional RSVP confirmations) while clearing DNC is `admin (aal2)`-only and audited.
+- **Finance-Isolated External IDs, Pledge Fulfillment & Reliability:** Dedicated `person_external_ids` table (`van`, `actblue`, `action_network`, `ngp`; `actblue`/`ngp` gated at `aal2` financial access), bidirectional `fulfilled_on` pledge lifecycle with pledged vs. fulfilled summary totals, live distinct-shift reliability signals (`attended_count`, `no_show_count`, `show_rate` with `3+` shift guard), and expanded formula-safe `admin` CSV export.
+- Governing spec: [`docs/batch-c1-5-crm-seams-spec.md`](docs/batch-c1-5-crm-seams-spec.md)
+
 ---
 
 ## Cross-Cutting Design Principle: AI & Experiment Readiness
@@ -42,22 +50,12 @@ Every batch from C1.5 onward enforces five schema-level habits so historical dat
 
 ## Upcoming Batches (Target: 4–5 Stages Each)
 
-### Batch C1.5 — Supporter CRM Seams (Next — Spec Frozen v1.1)
-- **Source Attribution & Referral Links:** `source_code`, `utm_source`, `utm_medium`, `utm_campaign`, `referrer_person_id` captured on public RSVPs (new-row-only first-touch on `people`, per-RSVP on `rsvps`, self-referral & bad-input resilient) and manual supporter creation, with per-organizer/host referral links and directory filtering.
-- **Tags & Reusable Saved Segments:** Org-scoped `supporter_tags`, `person_tags`, and `saved_segments` evaluated by one canonical SQL function (`private.segment_matching_people`, strict allowlist, `tag_in_use` guard, financial segment isolation)—directly reusable by C2 calling queues and C3a broadcasts.
-- **Structured Supporter Profile Fields:** First-class typed columns on `people` (`ward_precinct`, `preferred_language`, normalized `skills[]`, `availability[]`, `interests[]`) with fast directory filtering.
-- **Ownership & Next Action:** Staff-linked `owner_person_id` (auto-cleared on membership removal), `next_action_at`, and `pipeline_stage` (`prospect`, `active`, `leader`, `inactive` — computed `is_lapsed` stays sole source of truth), exposed on the Lapsed view and Captain Candidates list.
-- **Full Contactability & Live Suppression Sync:** `do_not_call`, `do_not_contact`, `bad_email`, `bad_phone`, `preferred_contact_method`, plus live `email_suppressions` join; `do_not_contact`/`bad_email` enforced in automated reminders and post-shift follow-ups while clearing `do_not_call`/`do_not_contact` is `admin (aal2)`-only (lapsed excludes DNC by default; `reminders_opt_out` stays visible with badge).
-- **Finance-Isolated External IDs:** Dedicated `person_external_ids` table (`van`, `actblue`, `action_network`, `ngp`) with `actblue`/`ngp` gated strictly behind `can_access_org_financials` (`aal2`), displayed on profile and included in `admin` CSV export.
-- **Pledge Fulfillment & Reliability Signals:** Bidirectional `fulfilled_on` lifecycle on `donation_pledge` with outstanding (`planned`) vs. fulfilled (`completed`) totals (`aal2` financial-gated), plus live RSVP-computed `attended_count`, `no_show_count`, `show_rate` (`3+` shift minimum for sorting/filtering), `is_repeat_volunteer`, and `last_attended_on`.
-- Governing spec: [`docs/batch-c1-5-crm-seams-spec.md`](docs/batch-c1-5-crm-seams-spec.md)
-
-### Batch C2 — Relationship Calling Engine & Shift Debrief
-- **Shared Calling Engine (Versioned Seam for Batch B):** `call_scripts` + `call_script_versions`, `call_sessions` (`session_type`), atomic `call_queue_items` leases (populated directly from C1.5 Saved Segments, with `not_before` callbacks, 24h no-answer cooldown, and automatic lease expiry), and `call_results` (`call_duration_sec`, `script_version_id`, click-to-call `tel:` deep links).
+### Batch C2 — Relationship Calling Engine & Shift Debrief (Next — Spec v1.1 Council-Audited)
+- **Shared Calling Engine (Versioned Seam for Batch B):** `call_scripts` + archive-only `call_script_versions`, `call_sessions` (`session_type`), atomic `call_queue_items` leases (populated via C1.5 `private.segment_matching_people`, blocking `requires_financial_access` segments from `volunteer_recruitment` even for admins, with `heartbeat` extension, org-wide single-lease guard, `not_before` callbacks, 24h no-answer cooldown, and user-deletion lease release), and idempotent `call_results` (`idempotency_key`, `script_version_id`, click-to-call `tel:` deep links).
 - **Two Relationship Calling Modes (Excluded from Win Plan Voter Totals):**
-  - **Volunteer Recruitment Calls** (`organizer` / `admin`): inline shift RSVP from the Call Page + automatic `outreach_touch` timeline logging.
-  - **Candidate Call Time** (`admin` or `organizer + can_call_time` at `aal2`): financial-isolated scripts/queues, pledge logging, and one-click `orgs.external_donate_url` copy.
-- **Structured Organizer Shift Debriefs:** `shift_debriefs` (`turnout_vibe`, normalized `top_issues[]`, `turf_blockers`, `standout_volunteers`, `general_notes`) feeding aggregate highlights and top issue chips into the zero-PII Weekly Coordinator Digest.
+  - **Volunteer Recruitment Calls** (`organizer` / `admin`): atomic inline shift RSVP preserving lease on `shift_full` + automatic `staff_only` `outreach_touch` logging on `answered_*` outcomes only.
+  - **Candidate Call Time** (`admin` or `organizer + can_call_time` at `aal2`): financial-isolated scripts/queues/results via denormalized `session_type`/`script_type` + composite FKs, pledge logging, and one-click `orgs.external_donate_url` copy.
+- **Structured Organizer Shift Debriefs:** `shift_debriefs` (`turnout_vibe`, controlled `issue_tags[]` enum, `turf_blockers`, `standout_volunteers`, `general_notes`) feeding aggregate highlights and provably zero-PII issue chips into the Weekly Coordinator Digest.
 - Governing spec: [`docs/batch-c2-relationship-calling-and-debrief-spec.md`](docs/batch-c2-relationship-calling-and-debrief-spec.md)
 
 ### Batch C3a — Data Hygiene, Broadcast & Self-Service (Chargeable-Client Threshold, Part 1)

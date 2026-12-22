@@ -194,6 +194,8 @@ describe("Stage C1-2: supporter validation schemas", () => {
       lapsed_days: 30,
       page: 1,
       page_size: 25,
+      include_dnc: false,
+      sort_by: "last_engaged",
     });
 
     expect(supporterDirectoryQuerySchema.safeParse({ lapsed_days: 6 }).success).toBe(

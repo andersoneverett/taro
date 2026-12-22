@@ -140,7 +140,6 @@ describe("Batch C1.5 Stage C1.5-1: CRM Seams Schema, RLS & RPCs", () => {
   }
 
   let orgAId = "";
-  let orgBId = "";
   let orgAToday = "";
   let adminA!: { id: string; email: string };
   let organizerA!: { id: string; email: string };
@@ -153,7 +152,6 @@ describe("Batch C1.5 Stage C1.5-1: CRM Seams Schema, RLS & RPCs", () => {
 
   beforeAll(async () => {
     orgAId = await createTestOrg("c15-a");
-    orgBId = await createTestOrg("c15-b");
     orgAToday = await getOrgToday(orgAId);
 
     adminA = await createTestUser("c15-adma");
