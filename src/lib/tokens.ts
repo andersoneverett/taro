@@ -1,6 +1,9 @@
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
-export type TokenPurpose = "manage" | "unsubscribe";
+export type TokenPurpose = "manage" | "unsubscribe" | "digest_unsubscribe";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface DeriveTokenParams {
   purpose: TokenPurpose;
@@ -74,4 +77,94 @@ export function isKeyVersionAllowed(
     Number.isInteger(minVersion) &&
     keyVersion >= minVersion
   );
+}
+
+/**
+ * Builds a signed digest unsubscribe token: `${orgId}.${keyVersion}.${mac}`.
+ * No DB hash column is needed because `orgId` is embedded and authenticated by HMAC.
+ */
+export function buildDigestUnsubscribeToken(params: {
+  orgId: string;
+  keyVersion: number;
+  secrets: Readonly<Record<string, string>>;
+}): string {
+  if (!UUID_REGEX.test(params.orgId)) {
+    throw new Error("Digest unsubscribe orgId must be a valid UUID");
+  }
+  const mac = deriveRawToken({
+    purpose: "digest_unsubscribe",
+    keyVersion: params.keyVersion,
+    rowId: params.orgId,
+    secrets: params.secrets,
+  });
+  return `${params.orgId}.${params.keyVersion}.${mac}`;
+}
+
+export type VerifyDigestUnsubscribeTokenResult =
+  | { ok: true; orgId: string; keyVersion: number }
+  | {
+      ok: false;
+      reason:
+        | "malformed"
+        | "revoked_version"
+        | "missing_secret"
+        | "invalid_signature";
+    };
+
+/**
+ * Constant-time verifier for `${orgId}.${keyVersion}.${mac}` digest unsubscribe tokens.
+ * Checks equal buffer lengths before calling timingSafeEqual to avoid RangeError on
+ * truncated or malformed MACs.
+ */
+export function verifyDigestUnsubscribeToken(params: {
+  token: string;
+  secrets: Readonly<Record<string, string>>;
+  minKeyVersion: number;
+}): VerifyDigestUnsubscribeTokenResult {
+  const trimmed = params.token.trim();
+  const parts = trimmed.split(".");
+  if (parts.length !== 3) {
+    return { ok: false, reason: "malformed" };
+  }
+  const [orgId, verStr, providedMac] = parts;
+  if (
+    !orgId ||
+    !verStr ||
+    !providedMac ||
+    !UUID_REGEX.test(orgId) ||
+    !/^\d+$/.test(verStr)
+  ) {
+    return { ok: false, reason: "malformed" };
+  }
+
+  const keyVersion = Number.parseInt(verStr, 10);
+  if (!Number.isSafeInteger(keyVersion) || keyVersion < 1) {
+    return { ok: false, reason: "malformed" };
+  }
+  if (!isKeyVersionAllowed(keyVersion, params.minKeyVersion)) {
+    return { ok: false, reason: "revoked_version" };
+  }
+
+  const secretHex = params.secrets[String(keyVersion)];
+  if (!secretHex || !hex64Regex.test(secretHex)) {
+    return { ok: false, reason: "missing_secret" };
+  }
+
+  const expectedMac = deriveRawToken({
+    purpose: "digest_unsubscribe",
+    keyVersion,
+    rowId: orgId,
+    secrets: params.secrets,
+  });
+
+  const providedBuf = Buffer.from(providedMac, "utf8");
+  const expectedBuf = Buffer.from(expectedMac, "utf8");
+  if (providedBuf.length !== expectedBuf.length) {
+    return { ok: false, reason: "invalid_signature" };
+  }
+  if (!timingSafeEqual(providedBuf, expectedBuf)) {
+    return { ok: false, reason: "invalid_signature" };
+  }
+
+  return { ok: true, orgId, keyVersion };
 }

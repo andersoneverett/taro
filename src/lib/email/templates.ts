@@ -1,4 +1,4 @@
-import { deriveRawToken } from "@/lib/tokens";
+import { buildDigestUnsubscribeToken, deriveRawToken } from "@/lib/tokens";
 import type { ShiftIcsPayloadEntry } from "@/lib/email/ics";
 import {
   ALLOWED_TEMPLATE_TOKENS,
@@ -55,6 +55,20 @@ export function buildUnsubscribeUrl(
     secrets,
   });
   return `${normalizeBaseUrl(appBaseUrl)}/unsubscribe/${rawToken}`;
+}
+
+export function buildDigestUnsubscribeUrl(
+  appBaseUrl: string,
+  orgId: string,
+  keyVersion: number,
+  secrets: Readonly<Record<string, string>>,
+): string {
+  const token = buildDigestUnsubscribeToken({
+    orgId,
+    keyVersion,
+    secrets,
+  });
+  return `${normalizeBaseUrl(appBaseUrl)}/unsubscribe/digest/${token}`;
 }
 
 export function formatShiftWindow(

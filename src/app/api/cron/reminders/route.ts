@@ -1,16 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { getServerEnv } from "@/lib/env";
-import { logger } from "@/lib/logger";
-import {
-  DEFAULT_OUTBOX_BATCH_SIZE,
-  drainOutboxBatch,
-} from "@/lib/email/outbox";
-import {
-  DEFAULT_REMINDER_BATCH_SIZE,
-  processDueReminders,
-} from "@/lib/email/reminders";
-import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { runScheduledCronJob } from "@/lib/email/cron-runner";
 
 function isValidCronAuthorization(
   headerValue: string | null,
@@ -42,32 +33,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const admin = createSupabaseAdminClient();
-  const { data: prunedCount, error: pruneError } = await admin.rpc(
-    "prune_expired_rate_limits",
-  );
-  if (pruneError) {
-    logger.error("Failed to prune expired rate_limits", {
-      code: pruneError.code,
-    });
-  }
-
-  const outbox = await drainOutboxBatch(DEFAULT_OUTBOX_BATCH_SIZE);
-  const reminders = await processDueReminders(DEFAULT_REMINDER_BATCH_SIZE);
-
-  logger.info("Completed scheduled reminders and outbox cron", {
-    pruned_rate_limits: prunedCount ?? 0,
-    outbox,
-    reminders,
-  });
-
-  return NextResponse.json(
-    {
-      ok: true,
-      pruned_rate_limits: prunedCount ?? 0,
-      outbox,
-      reminders,
-    },
-    { status: 200 },
-  );
+  const result = await runScheduledCronJob();
+  return NextResponse.json(result, { status: 200 });
 }
