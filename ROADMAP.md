@@ -22,46 +22,74 @@
 - Automated post-shift follow-ups (default OFF, `1h–72h` window, `30m` check-in buffer, SMS-ready `channel` dedupe constraint) and Monday 8:00 AM org-local Weekly Coordinator Digest (zero volunteer PII, scanner-safe signed RFC 8058 unsubscribe).
 - Governing spec: [`docs/batch-d-email-templates-and-followups-spec.md`](docs/batch-d-email-templates-and-followups-spec.md)
 
-### Batch C1 — Supporter CRM, Unified Profile & Progressive Supporter Access (Complete)
+### Batch C1 — Supporter CRM, Unified Profile & Progressive Supporter Access (Complete — `9eedbe3`)
 - Unified 3-tier access model (`admin` + `aal2`, `organizer` + optional per-org `can_call_time` + `aal2`, and passwordless `supporter` via server-only `person_accounts` with zero PostgREST table exposure and zero login wall on public RSVPs).
-- `supporter_activities` (`yard_sign`, `house_party`, `donation_pledge`, `endorsement`, `outreach_touch`, `custom`) with strict in-RPC financial isolation and `donation_pledge` excluded from field engagement/lapsed calculations.
-- Upgraded `/app/[orgSlug]/people` CRM directory with distinct-person breakdowns and live org-local `Lapsed (30d+)` filter (zero extra cron jobs), `/app/[orgSlug]/people/[personId]` unified timeline, and `/app/[orgSlug]/me` Supporter "Your Impact" portal.
+- `supporter_activities` (`yard_sign`, `house_party`, `donation_pledge`, `endorsement`, `outreach_touch`, `custom`, with `created_by_person_id`) with strict in-RPC financial isolation and `donation_pledge` excluded from field engagement/lapsed calculations.
+- Upgraded `/app/[orgSlug]/people` CRM directory with distinct-person breakdowns and live org-local `Lapsed (30d+)` filter, `/app/[orgSlug]/people/[personId]` unified timeline, and `/app/[orgSlug]/me` Supporter "Your Impact" portal.
 - Governing spec: [`docs/batch-c1-supporter-crm-spec.md`](docs/batch-c1-supporter-crm-spec.md)
+
+---
+
+## Cross-Cutting Design Principle: AI & Experiment Readiness
+Every batch from C1.5 onward enforces five schema-level habits so historical data is immediately usable for operational analytics, formal R field experiments, and future zero-retention AI without schema rewrites or PII leakage:
+1. **Structural PII Separation:** Keep PII/financial columns strictly separated from analytical columns (`source_code`, `ward_precinct`, `tags`, `disposition`, coded responses, `turnout_vibe`, normalized `top_issues[]`, durations, timestamps).
+2. **Append-Only Events + Content Version Provenance:** Record immutable outcomes linked to exact `script_version_id`, `template_version`, and `source_code`.
+3. **Pre-Treatment Assignment Rosters:** Randomize before contact (`experiment_assignments`) so ITT and CACE estimates remain unbiased while callers stay blind.
+4. **Cluster & Stratification Keys:** Preserve deterministic `household_key`, `precinct`/`ward_precinct`, reliability signals, and source codes as clean blocking/clustering variables.
+5. **De-Identified Analytical Export Layer:** All research or AI pipelines read strictly from pseudonymized, non-PII, non-financial projections.
 
 ---
 
 ## Upcoming Batches (Target: 4–5 Stages Each)
 
-### Batch C2 — Relationship Calling & Shift Debrief (Next)
-- **Shared Calling Engine:** `scripts`, `call_sessions` (with `session_type` seam), atomic `call_queue_items` leases (with `not_before` callback scheduling and automatic lease expiry), and `call_results` using click-to-call (`tel:`) deep links.
-- **Two Relationship Calling Flavors (on `people`, excluded from Win Plan voter contact totals):**
-  - **Volunteer Recruitment Calls** (`organizer` / `admin`): invite supporters into upcoming shifts and log directly to the CRM timeline.
-  - **Candidate Call Time** (`admin` or `organizer + can_call_time` at `aal2`): donor/prospect call lists and pledge tracking linking to `orgs.external_donate_url` (zero payment processing or FEC compliance).
-- **CRM & Field Operations Additions:**
-  - `people.do_not_call` flag (distinct from email `reminders_opt_out`) and lightweight supporter tags for slicing call lists.
-  - Structured organizer **Shift Debrief / Field Notes** (top voter issues heard, turf blockers, standout volunteers) feeding an upgraded Weekly Coordinator Digest / Field Brief.
+### Batch C1.5 — Supporter CRM Seams (Next — Drafted for Council Review)
+- **Source Attribution & Referral Links:** `source_code`, `utm_source`, `utm_medium`, `utm_campaign`, `referrer_person_id` captured on public RSVPs and manual supporter creation, with per-organizer/host referral links and directory filtering.
+- **Tags & Reusable Saved Segments:** Org-scoped `supporter_tags`, `person_tags`, and `saved_segments` (combining tags, activity types, lapsed days, source, reliability, and contactability) with live counts—directly reusable by C2 calling queues and C3 broadcasts.
+- **Structured Supporter Profile Fields:** First-class typed columns on `people` (`ward_precinct`, `preferred_language`, `skills[]`, `availability[]`, `interests[]`) with fast directory filtering.
+- **Ownership & Next Action:** `owner_person_id`, `next_action_at`, and `pipeline_stage` on `people`, exposed on the Lapsed view and Captain Candidates list.
+- **Full Contactability:** `do_not_call`, `do_not_contact`, `bad_email`, `bad_phone`, `preferred_contact_method`, plus live `email_suppressions` join (lapsed and call-list queries exclude DNC/suppressed records by default).
+- **External IDs:** Nullable `van_id`, `actblue_id`, `action_network_id`, `ngp_id` with per-org partial `UNIQUE` indexes, displayed on profile and included in `admin` CSV export.
+- **Pledge Fulfillment & Reliability Signals:** `fulfilled_on` on `donation_pledge` with pledged vs. fulfilled totals (`aal2` financial-gated), plus live RSVP-computed `attended_count`, `no_show_count`, `show_rate`, `is_repeat`, and `last_attended_on`.
+- Governing spec: [`docs/batch-c1-5-crm-seams-spec.md`](docs/batch-c1-5-crm-seams-spec.md)
 
-### Batch C3 — Supporter Experience Polish & Data Hygiene
-- Personal goals, starter milestones/badges, and gentle action-ladder nudges on `/app/[orgSlug]/me`.
-- `admin`-only **Merge Duplicate Supporters** tool (repointing `rsvps`, `supporter_activities`, and `call_results`).
-- Optional ActBlue / WinRed CSV importer to reconcile `donation_pledge` records without live payment integrations.
+### Batch C2 — Relationship Calling Engine & Shift Debrief
+- **Shared Calling Engine (Versioned Seam for Batch B):** `call_scripts` + `call_script_versions`, `call_sessions` (`session_type`), atomic `call_queue_items` leases (populated directly from C1.5 Saved Segments, with `not_before` callbacks, 24h no-answer cooldown, and automatic lease expiry), and `call_results` (`call_duration_sec`, `script_version_id`, click-to-call `tel:` deep links).
+- **Two Relationship Calling Modes (Excluded from Win Plan Voter Totals):**
+  - **Volunteer Recruitment Calls** (`organizer` / `admin`): inline shift RSVP from the Call Page + automatic `outreach_touch` timeline logging.
+  - **Candidate Call Time** (`admin` or `organizer + can_call_time` at `aal2`): financial-isolated scripts/queues, pledge logging, and one-click `orgs.external_donate_url` copy.
+- **Structured Organizer Shift Debriefs:** `shift_debriefs` (`turnout_vibe`, normalized `top_issues[]`, `turf_blockers`, `standout_volunteers`, `general_notes`) feeding aggregate highlights and top issue chips into the zero-PII Weekly Coordinator Digest.
+- Governing spec: [`docs/batch-c2-relationship-calling-and-debrief-spec.md`](docs/batch-c2-relationship-calling-and-debrief-spec.md)
 
-### Batch B — Voter Contact, Operational Analytics & Native AI Co-Pilot
-- **Voter Contact (`session_type = 'voter_outreach'`):** Plugs into the C2 calling engine, adds a flexible CSV voter-list column mapper (supporting VAN / PDI / L2 / state files with `precinct` and `household_key`), one-click **"Promote to Supporter"** on the Call Page, and `UNION ALL` into `get_win_plan_aggregates`.
-- **Campaign-Facing Operational Analytics:** Contact rate by session/script, Support ID rate, calls per volunteer hour, and Win Plan pace impact.
-- **Native Call-Page AI Co-Pilot (Replaces Chrome Extension for Native Calling):** Curated org **Campaign Brief / Knowledge Base** (stances, issue Q&As, voting dates — zero voter PII) queried via an instant Call-Page sidebar lookup.
-- **In-App PII-Scrubbed Issue & Sentiment Tracking:** Server-side zero-retention LLM extraction on scrubbed call/debrief notes (zero PII sent to cloud APIs) powering live top-issues and sentiment trends inside AllPolitics.
+### Batch C3a — Data Hygiene, Broadcast & Self-Service (Chargeable-Client Threshold, Part 1)
+- **CSV People Import:** Column-mapping UI, duplicate detection on email/phone/external ID, merge-or-skip resolution per row, source code applied to import, and import summary report.
+- **Admin Dedupe / Merge Tool:** Merge two `people` rows, atomically repointing `rsvps`, `supporter_activities`, `person_accounts`, `person_tags`, and `call_results` with full `audit_log`.
+- **Broadcast Email:** Send to a C1.5 Saved Segment or event attendee list via Batch D's template/outbox engine, respecting opt-outs and `email_suppressions`, with test-send and per-send delivery/bounce counts.
+- **Supporter Self-Service (`/me`):** Allow supporters to update phone, availability, interests, language, and contact preferences, plus cancel/reschedule upcoming RSVPs.
 
-### Operator-Only Single-Blind Field Experiments (`platform_admin`)
-- Deterministic hash-based cluster randomizer (porting Taro's `Randomizer.gs` with household/precinct clustering and stratum balance reporting).
-- Runs silently behind normal campaign operations (zero campaign UI, preventing peeking or single-blind contamination; covered by onboarding terms).
-- Exports clean, de-identified CSV snapshots straight into local R for formal causal inference (cluster-robust SEs, randomization inference, covariate-adjusted treatment effects).
+### Batch C3b — Events Power Pack, Relational Share Kit & Funnel Reporting (Chargeable-Client Threshold, Part 2)
+- **Duplicate & Recurring Events:** Duplicate an event with shifts; recurring event series with per-instance edit/cancel and series-level RSVP reporting.
+- **Shift Waitlist:** Waitlist signup when a shift hits capacity, ordered auto-promotion when a spot opens, confirmation email, and expiry window.
+- **Host Flow & Personal Share Kit (`/me`):** Supporter-submitted event/host request with admin approval, house-party guests linked to host `people` row, plus a web-native **Personal Share Kit** on `/me` giving every supporter their `referral_code` link, campaign-written `sms:` / Web Share templates, and friend-RSVP conversion counts.
+- **Funnel Reporting:** RSVP → attended → repeat → captain/donor conversion by source, referral, event, and organizer; shift fill rate and show rate by event type.
+
+### Batch B — Voter Outreach (Phonebank-First) & Experiment Seam
+- **Separate Voter Universe Tables:** Voter records never live in `people`; conversion (volunteer, donor, yard sign, endorsement) links/creates a `people` row and writes a `supporter_activities` record.
+- **VAN Round-Trip & Retention Compliance:** CSV voter-file ingestion with column mapping, license attestation, hard-deletion date per import, VANID preservation, and VAN-append export with survey-question mapping.
+- **Universe, Householding & Queue Controls:** Address householding (one-contact-per-household default), precinct/ward/party/vote history, phone quality, suppression (moved, deceased, DNC, already-voted), voter-timezone calling hours, and turf assignment.
+- **Branching Versioned Scripts & Training Mode:** Multi-page branching script graph (`{{field}}` substitution, coded survey responses, vote plan), immutable script versions, and Training Mode on test contacts.
+- **Zero-VoIP Caller Experience & QR Pairing:** Mobile-first caller page with `tel:`/`sms:` deep links, desktop-to-cell QR pairing, text templates, one-contact-at-a-time disclosure, expiring shift-bound caller invites, and edit/undo last result.
+- **Vote Plan, Ballot Chase & GOTV Relational Checklist:** Vote-plan capture, early/mail ballot chase lists, already-voted refresh removal, plus a private supporter **"Friends to Reach" GOTV checklist** on `/me` (never added to campaign cold-call queues unless the friend opts in).
+- **QA Signals & Win Plan Auto-Feed:** QA anomaly signals (short calls, straight-lining, contact-rate outliers) and `UNION ALL` into `get_win_plan_aggregates`.
+- **Single-Blind Experiment Seam (`platform_admin`):** Pre-treatment `experiment_assignments` (voter, household, or precinct unit), blind variant script routing, and pseudonymized CSV export straight into local R for formal causal inference.
 
 ---
 
-## Parked or Explicitly Out of Scope
-- **SMS Channel (Parked):** Viable later as a focused add-on for opt-in supporter & team operational alerts (2h shift reminders, location changes) once A2P 10DLC Brand + Campaign Registration is worth taking on. Schema is already SMS-ready (`people.phone`, `sms_consent`, `channel` dedupe keys).
-- **Embedded VoIP / Twilio Dialer (Deferred):** Click-to-call (`tel:`) ships first; calling engine is decoupled so embedded VoIP can swap in later as a Dial-button upgrade.
-- **Chrome Extension Co-Pilot (Deferred):** Native Call-Page Co-Pilot replaces it for AllPolitics calling; only reconsider an extension if a client must dial inside external tools (OpenVPB / VAN).
-- **Meta Ads / Custom Audiences (Scrapped):** Political-ad API restrictions and compliance overhead outweigh value.
-- **Payment Processing & FEC/State Compliance Filing (Out of Scope):** Permanently out of scope; link out via `orgs.external_donate_url`.
+## Explicitly Deferred / Out of Scope
+- **Public Event Discovery Network:** Permanently out of scope (org-branded spaces only).
+- **Payment Processing & FEC/State Compliance Filing:** Permanently out of scope; link out via `orgs.external_donate_url`.
+- **Built-In SMS / Telephony / Predictive Dialer:** Click-to-call (`tel:`/`sms:` deep links) and QR pairing first; SMS channel parked pending A2P 10DLC.
+- **Native Contact-Sync Relational App (Empower / Reach Style):** Deferred until after Batch B (requires native mobile app, automated voter-file matching, and contact-book privacy governance).
+- **Gamification & Custom Role/ACL Matrix:** Keep 3 access tiers + `can_call_time` and clean impact history.
+- **Canvass Mapping / Walk Packets & Voter-File Purchase / Phone Append:** Phonebank-first; campaigns supply their own voter files.
+- **AI Extraction of Debriefs:** Deferred until after Batch B (structured debrief chips ship in C2/B first, keeping data AI-ready without premature LLM coupling).
+- **Meta Ads / Custom Audiences:** Scrapped.
