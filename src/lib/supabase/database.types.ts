@@ -191,6 +191,56 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"field_log": {
+                  Row: {
+                    "activity_date": string,"activity_type": string,"attempts": number,"contacts": number,"created_at": string,"event_id": string | null,"id": string,"idempotency_key": string,"logged_by": string | null,"notes": string,"org_id": string,"shift_id": string | null,"support_ids": number,"updated_at": string,"volunteers_attended": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activity_date": string,"activity_type": string,"attempts"?: number,"contacts"?: number,"created_at"?: string,"event_id"?: string | null,"id"?: string,"idempotency_key": string,"logged_by"?: string | null,"notes"?: string,"org_id": string,"shift_id"?: string | null,"support_ids"?: number,"updated_at"?: string,"volunteers_attended"?: number
+                  }
+                  Update: {
+                    "activity_date"?: string,"activity_type"?: string,"attempts"?: number,"contacts"?: number,"created_at"?: string,"event_id"?: string | null,"id"?: string,"idempotency_key"?: string,"logged_by"?: string | null,"notes"?: string,"org_id"?: string,"shift_id"?: string | null,"support_ids"?: number,"updated_at"?: string,"volunteers_attended"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "field_log_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "field_log_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "public_events"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "field_log_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "field_log_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "field_log_shift_id_event_id_org_id_fkey"
+      columns: ["shift_id","event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "public_shifts"
+      referencedColumns: ["id","event_id","org_id"]
+    },{
+      foreignKeyName: "field_log_shift_id_event_id_org_id_fkey"
+      columns: ["shift_id","event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "shifts"
+      referencedColumns: ["id","event_id","org_id"]
+    }
+                  ]
                 },"memberships": {
                   Row: {
                     "created_at": string,"id": string,"org_id": string,"role": string,"user_id": string
@@ -421,6 +471,32 @@ isOneToOne: false
       referencedColumns: ["id","org_id"]
     }
                   ]
+                },"win_plan_settings": {
+                  Row: {
+                    "baseline_support_pct": number,"campaign_start_date": string | null,"election_date": string,"expected_turnout_pct": number,"org_id": string,"registered_voters": number,"support_id_buffer": number,"target_contact_rate": number,"target_contacts_per_shift": number,"target_support_id_rate": number,"updated_at": string,"updated_by": string | null,"win_threshold_pct": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "baseline_support_pct"?: number,"campaign_start_date"?: string | null,"election_date": string,"expected_turnout_pct"?: number,"org_id": string,"registered_voters"?: number,"support_id_buffer"?: number,"target_contact_rate"?: number,"target_contacts_per_shift"?: number,"target_support_id_rate"?: number,"updated_at"?: string,"updated_by"?: string | null,"win_threshold_pct"?: number
+                  }
+                  Update: {
+                    "baseline_support_pct"?: number,"campaign_start_date"?: string | null,"election_date"?: string,"expected_turnout_pct"?: number,"org_id"?: string,"registered_voters"?: number,"support_id_buffer"?: number,"target_contact_rate"?: number,"target_contacts_per_shift"?: number,"target_support_id_rate"?: number,"updated_at"?: string,"updated_by"?: string | null,"win_threshold_pct"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "win_plan_settings_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: true
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "win_plan_settings_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: true
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -519,16 +595,25 @@ isOneToOne: false
               "attempt_count": number,"claim_expires_at": string,"created_at": string,"event_id": string,"id": string,"kind": string,"org_id": string,"payload": Json,"person_id": string
             }[]
                            },
+"create_field_log_entry":
+{ Args: { "p_activity_date": string,"p_activity_type": string,"p_actor_user_id": string,"p_attempts": number,"p_contacts": number,"p_event_id": string,"p_idempotency_key": string,"p_notes": string,"p_org_id": string,"p_shift_id": string,"p_support_ids": number,"p_volunteers_attended": number }; Returns: Json
+                           },
 "create_or_update_rsvp":
 { Args: { "p_event_id": string,"p_manage_hash": string,"p_manage_key_ver": number,"p_manage_token_id": string,"p_org_id": string,"p_person_id": string,"p_person_input": Json,"p_shift_ids": (string)[],"p_unsub_hash": string,"p_unsub_key_ver": number }; Returns: {
               "manage_token_id": string,"outbox_id": string,"outcome": string,"person_id": string
             }[]
+                           },
+"delete_field_log_entry":
+{ Args: { "p_actor_user_id": string,"p_id": string,"p_org_id": string }; Returns: Json
                            },
 "duplicate_event":
 { Args: { "p_actor_id": string,"p_event_id": string,"p_new_shifts": Json,"p_org_id": string }; Returns: string
                            },
 "find_auth_user_id_by_email":
 { Args: { "p_email": string }; Returns: string
+                           },
+"get_win_plan_aggregates":
+{ Args: { "p_actor_user_id": string,"p_org_id": string }; Returns: Json
                            },
 "list_org_admin_accessibility":
 { Args: { "p_org_id": string }; Returns: {
@@ -548,11 +633,57 @@ isOneToOne: false
               "person_id": string,"rsvp_id": string,"status": string,"was_existing_rsvp": boolean
             }[]
                            },
+"update_field_log_entry":
+{ Args: { "p_activity_date": string,"p_activity_type": string,"p_actor_user_id": string,"p_attempts": number,"p_contacts": number,"p_event_id": string,"p_id": string,"p_notes": string,"p_org_id": string,"p_shift_id": string,"p_support_ids": number,"p_volunteers_attended": number }; Returns: {
+              "activity_date": string,
+"activity_type": string,
+"attempts": number,
+"contacts": number,
+"created_at": string,
+"event_id": string | null,
+"id": string,
+"idempotency_key": string,
+"logged_by": string | null,
+"notes": string,
+"org_id": string,
+"shift_id": string | null,
+"support_ids": number,
+"updated_at": string,
+"volunteers_attended": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "field_log"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "update_shift_times":
 { Args: { "p_ends_at": string,"p_org_id": string,"p_shift_id": string,"p_starts_at": string }; Returns: {
               "queued_outbox_count": number,"sequence": number,"shift_id": string
             }[]
-                           }
+                           },
+"upsert_win_plan_settings":
+{ Args: { "p_actor_user_id": string,"p_baseline_support_pct": number,"p_campaign_start_date": string,"p_election_date": string,"p_expected_turnout_pct": number,"p_org_id": string,"p_registered_voters": number,"p_support_id_buffer": number,"p_target_contact_rate": number,"p_target_contacts_per_shift": number,"p_target_support_id_rate": number,"p_win_threshold_pct": number }; Returns: {
+              "baseline_support_pct": number,
+"campaign_start_date": string | null,
+"election_date": string,
+"expected_turnout_pct": number,
+"org_id": string,
+"registered_voters": number,
+"support_id_buffer": number,
+"target_contact_rate": number,
+"target_contacts_per_shift": number,
+"target_support_id_rate": number,
+"updated_at": string,
+"updated_by": string | null,
+"win_threshold_pct": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "win_plan_settings"
+        isOneToOne: true
+        isSetofReturn: false
+      } }
           }
           Enums: {
             [_ in never]: never

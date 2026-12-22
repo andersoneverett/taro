@@ -45,6 +45,7 @@ const EXPECTED_PUBLIC_TABLES = [
   "event_manage_tokens",
   "event_private_details",
   "events",
+  "field_log",
   "memberships",
   "notification_log",
   "org_private_settings",
@@ -55,6 +56,7 @@ const EXPECTED_PUBLIC_TABLES = [
   "reminder_sends",
   "rsvps",
   "shifts",
+  "win_plan_settings",
 ] as const;
 
 const EXPECTED_SECURITY_DEFINER_RPCS = [
@@ -66,14 +68,19 @@ const EXPECTED_SECURITY_DEFINER_RPCS = [
   "claim_due_reminders",
   "claim_outbox_batch",
   "claim_outbox_row",
+  "create_field_log_entry",
   "create_or_update_rsvp",
+  "delete_field_log_entry",
   "duplicate_event",
   "find_auth_user_id_by_email",
+  "get_win_plan_aggregates",
   "list_org_admin_accessibility",
   "list_org_members",
   "prune_expired_rate_limits",
   "record_walk_in",
+  "update_field_log_entry",
   "update_shift_times",
+  "upsert_win_plan_settings",
 ] as const;
 
 function slug(prefix: string): string {
@@ -187,6 +194,11 @@ describe("Stage 7 Full Acceptance & Security Audit", () => {
         ["claim_outbox_row", { p_outbox_id: uid }],
         ["claim_due_reminders", { p_batch_size: 1 }],
         ["record_walk_in", { p_org_id: uid, p_event_id: uid, p_shift_id: uid, p_person_id: uid, p_unsub_hash: "a".repeat(64), p_unsub_key_ver: 1, p_person_input: {} }],
+        ["get_win_plan_aggregates", { p_org_id: uid, p_actor_user_id: uid }],
+        ["upsert_win_plan_settings", { p_org_id: uid, p_actor_user_id: uid, p_election_date: "2027-01-01", p_campaign_start_date: null, p_registered_voters: 50000, p_expected_turnout_pct: 0.3, p_win_threshold_pct: 0.52, p_baseline_support_pct: 0.42, p_target_contact_rate: 0.22, p_target_support_id_rate: 0.35, p_target_contacts_per_shift: 20, p_support_id_buffer: 1.15 }],
+        ["create_field_log_entry", { p_org_id: uid, p_actor_user_id: uid, p_activity_date: "2026-12-20", p_activity_type: "canvass", p_volunteers_attended: 1, p_attempts: 10, p_contacts: 2, p_support_ids: 1, p_notes: "", p_event_id: null, p_shift_id: null, p_idempotency_key: "k" }],
+        ["update_field_log_entry", { p_org_id: uid, p_id: uid, p_actor_user_id: uid, p_activity_date: "2026-12-20", p_activity_type: "canvass", p_volunteers_attended: 1, p_attempts: 10, p_contacts: 2, p_support_ids: 1, p_notes: "", p_event_id: null, p_shift_id: null }],
+        ["delete_field_log_entry", { p_org_id: uid, p_id: uid, p_actor_user_id: uid }],
       ];
 
       for (const [name, args] of rpcCalls) {
