@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { TaroLogo } from "@/components/brand";
 
 export interface AdminOrgMemberSummary {
   user_id: string;
@@ -192,9 +193,13 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
         <div className="h-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />
         <div className="flex flex-wrap items-center justify-between gap-4 p-6">
           <div>
-            <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
-              Platform Operator Console
-            </p>
+            <div className="mb-2 flex items-center gap-2.5">
+              <TaroLogo variant="horizontal" height={28} />
+              <span className="h-4 w-px bg-[var(--brand-border)]" aria-hidden="true" />
+              <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
+                Platform Operator Console
+              </p>
+            </div>
             <h1 className="mt-1 text-3xl font-bold tracking-tight text-[var(--brand-ink)]">
               Organizations
             </h1>

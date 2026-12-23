@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { PoweredByTaro } from "@/components/brand";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import { formatOrgLocalDate } from "@/lib/crm/supporter-data";
 import {
@@ -398,6 +399,10 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
           </ul>
         )}
       </section>
+
+      <footer className="flex justify-center pt-2 pb-4">
+        <PoweredByTaro variant="horizontal" height={22} />
+      </footer>
     </div>
   );
 }

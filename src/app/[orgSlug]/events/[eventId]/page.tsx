@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PoweredByTaro } from "@/components/brand";
 import { PublicRsvpForm } from "@/components/public-rsvp-form";
 import { getServerEnv } from "@/lib/env";
 import { loadPublicEventPageData } from "@/lib/public-pages";
@@ -20,7 +21,7 @@ export async function generateMetadata({
   const { orgSlug, eventId } = await params;
   const data = await loadPublicEventPageData(orgSlug, eventId);
   if (!data) {
-    return { title: "Event Not Found — AllPolitics" };
+    return { title: "Event Not Found" };
   }
   return {
     title: `${data.event.title} — ${data.org.name}`,
@@ -178,8 +179,10 @@ export default async function PublicEventPage({
         </div>
       </main>
 
-      <footer className="border-t border-[var(--brand-border)] bg-white py-5 text-center text-xs text-[var(--brand-muted)]">
-        Powered by <span className="font-semibold text-[var(--brand-ink)]">AllPolitics</span>
+      <footer className="border-t border-[var(--brand-border)] bg-white py-5">
+        <div className="flex justify-center">
+          <PoweredByTaro variant="horizontal" height={24} />
+        </div>
       </footer>
     </div>
   );

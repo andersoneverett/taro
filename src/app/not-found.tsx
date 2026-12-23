@@ -1,8 +1,14 @@
 import Link from "next/link";
+import { TaroLogo } from "@/components/brand";
 
 export default function NotFound() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[var(--brand-canvas)] px-6 py-12 text-[var(--brand-ink)]">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-[var(--brand-canvas)] px-6 py-12 text-[var(--brand-ink)]">
+      <div className="mb-6">
+        <Link href="/" aria-label="Taro home">
+          <TaroLogo variant="horizontal" height={34} />
+        </Link>
+      </div>
       <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
         <div className="h-1.5 w-full bg-[var(--brand-primary)]" />
         <div className="p-8 text-center">

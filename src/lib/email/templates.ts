@@ -221,6 +221,7 @@ export function buildOutboxEmailContent(
     if (input.manageUrl) {
       customTextLines.push("", `Manage your RSVP: ${input.manageUrl}`);
     }
+    customTextLines.push("", "Powered by Taro");
 
     const shiftsHtml = formattedShifts
       .map((line) => `<li>${escapeHtml(line)}</li>`)
@@ -228,30 +229,39 @@ export function buildOutboxEmailContent(
 
     const customHtml = `<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
-    ${htmlParagraphs}
-    <p><strong>${escapeHtml(input.eventTitle)}</strong></p>
-    ${
-      formattedShifts.length > 0
-        ? `<p style="margin-bottom: 4px;"><strong>Shift(s):</strong></p><ul style="margin-top: 4px;">${shiftsHtml}</ul>`
-        : ""
-    }
-    ${
-      input.addressText
-        ? `<p><strong>Location:</strong> ${escapeHtml(input.addressText)}</p>`
-        : ""
-    }
-    ${
-      input.joinUrl
-        ? `<p><strong>Join link:</strong> <a href="${escapeHtml(input.joinUrl)}">${escapeHtml(input.joinUrl)}</a></p>`
-        : ""
-    }
-    ${
-      input.manageUrl
-        ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 10px 18px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>`
-        : ""
-    }
+  <body style="margin: 0; padding: 24px 16px; background-color: #F7F5FA; color: #1B1426; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.5;">
+    <div style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #D8CCE8; border-radius: 14px; overflow: hidden;">
+      <div style="height: 4px; background-color: ${buttonBg};"></div>
+      <div style="padding: 28px;">
+        <p style="font-size: 13px; font-weight: 600; color: #544A66; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
+        ${htmlParagraphs}
+        <div style="margin: 18px 0; padding: 14px 16px; background-color: #EFEAF6; border: 1px solid #D8CCE8; border-radius: 10px;">
+          <p style="margin: 0;"><strong>${escapeHtml(input.eventTitle)}</strong></p>
+          ${
+            formattedShifts.length > 0
+              ? `<p style="margin: 8px 0 4px;"><strong>Shift(s):</strong></p><ul style="margin: 4px 0 0; padding-left: 18px;">${shiftsHtml}</ul>`
+              : ""
+          }
+          ${
+            input.addressText
+              ? `<p style="margin: 8px 0 0;"><strong>Location:</strong> ${escapeHtml(input.addressText)}</p>`
+              : ""
+          }
+          ${
+            input.joinUrl
+              ? `<p style="margin: 8px 0 0;"><strong>Join link:</strong> <a href="${escapeHtml(input.joinUrl)}" style="color: #5B3E8C;">${escapeHtml(input.joinUrl)}</a></p>`
+              : ""
+          }
+        </div>
+        ${
+          input.manageUrl
+            ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 11px 20px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 8px; font-weight: 600;">Manage RSVP</a></p>`
+            : ""
+        }
+        <hr style="border: 0; border-top: 1px solid #D8CCE8; margin: 28px 0 14px;" />
+        <p style="font-size: 11px; color: #544A66; margin: 0;">Powered by Taro</p>
+      </div>
+    </div>
   </body>
 </html>`;
 
@@ -294,6 +304,7 @@ export function buildOutboxEmailContent(
   if (input.manageUrl) {
     textLines.push("", `Manage your RSVP: ${input.manageUrl}`);
   }
+  textLines.push("", "Powered by Taro");
 
   const shiftsHtml = formattedShifts
     .map((line) => `<li>${escapeHtml(line)}</li>`)
@@ -304,37 +315,46 @@ export function buildOutboxEmailContent(
 
   const html = `<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
-    <h1 style="font-size: 22px; margin: 0 0 12px;">${escapeHtml(copy.heading)}</h1>
-    <p>Hi ${escapeHtml(input.recipientFirstName)},</p>
-    <p>${escapeHtml(copy.intro)}</p>
-    <p><strong>${escapeHtml(input.eventTitle)}</strong></p>
-    ${
-      formattedShifts.length > 0
-        ? `<p style="margin-bottom: 4px;"><strong>${isCancellation ? "Cancelled shift(s):" : "Shift(s):"}</strong></p><ul style="margin-top: 4px;">${shiftsHtml}</ul>`
-        : ""
-    }
-    ${
-      formattedCancelled.length > 0
-        ? `<p style="margin-bottom: 4px;"><strong>Removed shift(s):</strong></p><ul style="margin-top: 4px;">${cancelledHtml}</ul>`
-        : ""
-    }
-    ${
-      !isCancellation && input.addressText
-        ? `<p><strong>Location:</strong> ${escapeHtml(input.addressText)}</p>`
-        : ""
-    }
-    ${
-      !isCancellation && input.joinUrl
-        ? `<p><strong>Join link:</strong> <a href="${escapeHtml(input.joinUrl)}">${escapeHtml(input.joinUrl)}</a></p>`
-        : ""
-    }
-    ${
-      input.manageUrl
-        ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>`
-        : ""
-    }
+  <body style="margin: 0; padding: 24px 16px; background-color: #F7F5FA; color: #1B1426; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.5;">
+    <div style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #D8CCE8; border-radius: 14px; overflow: hidden;">
+      <div style="height: 4px; background-color: #5B3E8C;"></div>
+      <div style="padding: 28px;">
+        <p style="font-size: 13px; font-weight: 600; color: #544A66; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
+        <h1 style="font-size: 22px; color: #1B1426; margin: 0 0 12px;">${escapeHtml(copy.heading)}</h1>
+        <p>Hi ${escapeHtml(input.recipientFirstName)},</p>
+        <p>${escapeHtml(copy.intro)}</p>
+        <div style="margin: 18px 0; padding: 14px 16px; background-color: #EFEAF6; border: 1px solid #D8CCE8; border-radius: 10px;">
+          <p style="margin: 0;"><strong>${escapeHtml(input.eventTitle)}</strong></p>
+          ${
+            formattedShifts.length > 0
+              ? `<p style="margin: 8px 0 4px;"><strong>${isCancellation ? "Cancelled shift(s):" : "Shift(s):"}</strong></p><ul style="margin: 4px 0 0; padding-left: 18px;">${shiftsHtml}</ul>`
+              : ""
+          }
+          ${
+            formattedCancelled.length > 0
+              ? `<p style="margin: 8px 0 4px;"><strong>Removed shift(s):</strong></p><ul style="margin: 4px 0 0; padding-left: 18px;">${cancelledHtml}</ul>`
+              : ""
+          }
+          ${
+            !isCancellation && input.addressText
+              ? `<p style="margin: 8px 0 0;"><strong>Location:</strong> ${escapeHtml(input.addressText)}</p>`
+              : ""
+          }
+          ${
+            !isCancellation && input.joinUrl
+              ? `<p style="margin: 8px 0 0;"><strong>Join link:</strong> <a href="${escapeHtml(input.joinUrl)}" style="color: #5B3E8C;">${escapeHtml(input.joinUrl)}</a></p>`
+              : ""
+          }
+        </div>
+        ${
+          input.manageUrl
+            ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 11px 20px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: 600;">Manage RSVP</a></p>`
+            : ""
+        }
+        <hr style="border: 0; border-top: 1px solid #D8CCE8; margin: 28px 0 14px;" />
+        <p style="font-size: 11px; color: #544A66; margin: 0;">Powered by Taro</p>
+      </div>
+    </div>
   </body>
 </html>`;
 
@@ -415,34 +435,43 @@ export function buildReminderEmailContent(
     customTextLines.push(
       "",
       `Unsubscribe from reminder and follow-up emails: ${input.unsubscribeUrl}`,
+      "Powered by Taro",
     );
 
     const customHtml = `<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
-    ${htmlParagraphs}
-    <p><strong>${escapeHtml(input.eventTitle)}</strong><br/>${escapeHtml(shiftLine)}</p>
-    ${
-      input.addressText
-        ? `<p><strong>Location:</strong> ${escapeHtml(input.addressText)}</p>`
-        : ""
-    }
-    ${
-      input.joinUrl
-        ? `<p><strong>Join link:</strong> <a href="${escapeHtml(input.joinUrl)}">${escapeHtml(input.joinUrl)}</a></p>`
-        : ""
-    }
-    ${
-      input.manageUrl
-        ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 10px 18px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>`
-        : ""
-    }
-    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 28px 0 16px;" />
-    <p style="font-size: 12px; color: #5b6375;">
-      You're receiving this reminder for an upcoming shift you signed up for.
-      <a href="${escapeHtml(input.unsubscribeUrl)}">Unsubscribe from reminder and follow-up emails</a>.
-    </p>
+  <body style="margin: 0; padding: 24px 16px; background-color: #F7F5FA; color: #1B1426; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.5;">
+    <div style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #D8CCE8; border-radius: 14px; overflow: hidden;">
+      <div style="height: 4px; background-color: ${buttonBg};"></div>
+      <div style="padding: 28px;">
+        <p style="font-size: 13px; font-weight: 600; color: #544A66; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
+        ${htmlParagraphs}
+        <div style="margin: 18px 0; padding: 14px 16px; background-color: #EFEAF6; border: 1px solid #D8CCE8; border-radius: 10px;">
+          <p style="margin: 0;"><strong>${escapeHtml(input.eventTitle)}</strong><br/>${escapeHtml(shiftLine)}</p>
+          ${
+            input.addressText
+              ? `<p style="margin: 8px 0 0;"><strong>Location:</strong> ${escapeHtml(input.addressText)}</p>`
+              : ""
+          }
+          ${
+            input.joinUrl
+              ? `<p style="margin: 8px 0 0;"><strong>Join link:</strong> <a href="${escapeHtml(input.joinUrl)}" style="color: #5B3E8C;">${escapeHtml(input.joinUrl)}</a></p>`
+              : ""
+          }
+        </div>
+        ${
+          input.manageUrl
+            ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 11px 20px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 8px; font-weight: 600;">Manage RSVP</a></p>`
+            : ""
+        }
+        <hr style="border: 0; border-top: 1px solid #D8CCE8; margin: 28px 0 16px;" />
+        <p style="font-size: 12px; color: #544A66; margin: 0 0 6px;">
+          You're receiving this reminder for an upcoming shift you signed up for.
+          <a href="${escapeHtml(input.unsubscribeUrl)}" style="color: #5B3E8C;">Unsubscribe from reminder and follow-up emails</a>.
+        </p>
+        <p style="font-size: 11px; color: #544A66; margin: 0;">Powered by Taro</p>
+      </div>
+    </div>
   </body>
 </html>`;
 
@@ -477,35 +506,44 @@ export function buildReminderEmailContent(
   textLines.push(
     "",
     `Unsubscribe from reminder emails: ${input.unsubscribeUrl}`,
+    "Powered by Taro",
   );
 
   const html = `<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
-    <h1 style="font-size: 22px; margin: 0 0 12px;">Reminder: your shift is ${escapeHtml(windowLabel)}</h1>
-    <p>Hi ${escapeHtml(input.recipientFirstName)},</p>
-    <p><strong>${escapeHtml(input.eventTitle)}</strong><br/>${escapeHtml(shiftLine)}</p>
-    ${
-      input.addressText
-        ? `<p><strong>Location:</strong> ${escapeHtml(input.addressText)}</p>`
-        : ""
-    }
-    ${
-      input.joinUrl
-        ? `<p><strong>Join link:</strong> <a href="${escapeHtml(input.joinUrl)}">${escapeHtml(input.joinUrl)}</a></p>`
-        : ""
-    }
-    ${
-      input.manageUrl
-        ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 10px 18px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 6px;">Manage RSVP</a></p>`
-        : ""
-    }
-    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 28px 0 16px;" />
-    <p style="font-size: 12px; color: #5b6375;">
-      You're receiving this reminder for an upcoming shift you signed up for.
-      <a href="${escapeHtml(input.unsubscribeUrl)}">Unsubscribe from reminder emails</a>.
-    </p>
+  <body style="margin: 0; padding: 24px 16px; background-color: #F7F5FA; color: #1B1426; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.5;">
+    <div style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #D8CCE8; border-radius: 14px; overflow: hidden;">
+      <div style="height: 4px; background-color: #5B3E8C;"></div>
+      <div style="padding: 28px;">
+        <p style="font-size: 13px; font-weight: 600; color: #544A66; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
+        <h1 style="font-size: 22px; color: #1B1426; margin: 0 0 12px;">Reminder: your shift is ${escapeHtml(windowLabel)}</h1>
+        <p>Hi ${escapeHtml(input.recipientFirstName)},</p>
+        <div style="margin: 18px 0; padding: 14px 16px; background-color: #EFEAF6; border: 1px solid #D8CCE8; border-radius: 10px;">
+          <p style="margin: 0;"><strong>${escapeHtml(input.eventTitle)}</strong><br/>${escapeHtml(shiftLine)}</p>
+          ${
+            input.addressText
+              ? `<p style="margin: 8px 0 0;"><strong>Location:</strong> ${escapeHtml(input.addressText)}</p>`
+              : ""
+          }
+          ${
+            input.joinUrl
+              ? `<p style="margin: 8px 0 0;"><strong>Join link:</strong> <a href="${escapeHtml(input.joinUrl)}" style="color: #5B3E8C;">${escapeHtml(input.joinUrl)}</a></p>`
+              : ""
+          }
+        </div>
+        ${
+          input.manageUrl
+            ? `<p style="margin-top: 20px;"><a href="${escapeHtml(input.manageUrl)}" style="display: inline-block; padding: 11px 20px; background: #5B3E8C; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: 600;">Manage RSVP</a></p>`
+            : ""
+        }
+        <hr style="border: 0; border-top: 1px solid #D8CCE8; margin: 28px 0 16px;" />
+        <p style="font-size: 12px; color: #544A66; margin: 0 0 6px;">
+          You're receiving this reminder for an upcoming shift you signed up for.
+          <a href="${escapeHtml(input.unsubscribeUrl)}" style="color: #5B3E8C;">Unsubscribe from reminder emails</a>.
+        </p>
+        <p style="font-size: 11px; color: #544A66; margin: 0;">Powered by Taro</p>
+      </div>
+    </div>
   </body>
 </html>`;
 

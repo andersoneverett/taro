@@ -324,6 +324,7 @@ export function renderWeeklyDigestEmail(input: RenderWeeklyDigestInput): {
     "",
     "Note: Win Plan metrics are operational planning estimates based on aggregate activity counts rather than unique-voter totals or election forecasts.",
     `Unsubscribe from weekly digest emails: ${input.unsubscribeUrl}`,
+    "Powered by Taro",
   );
 
   const underfilledHtml =
@@ -339,33 +340,39 @@ export function renderWeeklyDigestEmail(input: RenderWeeklyDigestInput): {
 
   const html = `<!DOCTYPE html>
 <html lang="en">
-  <body style="font-family: system-ui, -apple-system, sans-serif; color: #1f2430; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
-    <p style="font-size: 13px; color: #5b6375; margin: 0 0 6px;">${escapeHtml(input.orgName)} · ${escapeHtml(input.isoWeek)}</p>
-    <h1 style="font-size: 22px; margin: 0 0 4px;">Weekly Coordinator Digest</h1>
-    <p style="font-size: 12px; color: #5b6375; margin: 0 0 16px;">As of ${escapeHtml(agg.today_date)} (${escapeHtml(input.timeZone)})</p>
-    ${pacingHtml}
-    <h2 style="font-size:15px;margin:20px 0 8px;">Last 7 Days Field Log</h2>
-    <ul style="margin:0;padding-left:18px;">
-      <li>Entries logged: ${stats.last_7d_field_log.entries_count}</li>
-      <li>Volunteer attendances: ${stats.last_7d_field_log.volunteers_attended.toLocaleString()}</li>
-      <li>Attempts: ${stats.last_7d_field_log.attempts.toLocaleString()}</li>
-      <li>Contacts: ${stats.last_7d_field_log.contacts.toLocaleString()}</li>
-      <li>Support IDs: ${stats.last_7d_field_log.support_ids.toLocaleString()}</li>
-    </ul>
-    <h2 style="font-size:15px;margin:20px 0 8px;">Upcoming 7 Days</h2>
-    <p style="margin:0;">${stats.upcoming_7d.events_count} event(s) · ${stats.upcoming_7d.shift_count} shift(s) · ${stats.upcoming_7d.confirmed_rsvp_count} active RSVP(s)</p>
-    ${volCallsHtml}
-    ${debriefsHtml}
-    ${underfilledHtml}
-    <h2 style="font-size:15px;margin:20px 0 8px;">Captain Candidates</h2>
-    <p style="margin:0;"><strong>${agg.captain_candidate_count}</strong> volunteer(s) with 2+ distinct attended shifts. Individual names are only visible inside the authenticated admin dashboard.</p>
-    <p style="margin-top: 24px;"><a href="${escapeHtml(input.dashboardUrl)}" style="display: inline-block; padding: 10px 18px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 6px; font-weight: 600;">Open Dashboard</a></p>
-    <p style="font-size: 11px; color: #5b6375; margin-top: 20px;">Win Plan metrics are operational planning estimates based on aggregate activity counts rather than deduplicated unique-voter totals or election forecasts.</p>
-    <hr style="border: 0; border-top: 1px solid #e2e5ec; margin: 20px 0 14px;" />
-    <p style="font-size: 12px; color: #5b6375;">
-      You're receiving this weekly summary for ${escapeHtml(input.orgName)}.
-      <a href="${escapeHtml(input.unsubscribeUrl)}">Unsubscribe from weekly digest emails</a>.
-    </p>
+  <body style="margin: 0; padding: 24px 16px; background-color: #F7F5FA; color: #1B1426; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.5;">
+    <div style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #D8CCE8; border-radius: 14px; overflow: hidden;">
+      <div style="height: 4px; background-color: ${buttonBg};"></div>
+      <div style="padding: 28px;">
+        <p style="font-size: 13px; font-weight: 600; color: #544A66; margin: 0 0 6px;">${escapeHtml(input.orgName)} · ${escapeHtml(input.isoWeek)}</p>
+        <h1 style="font-size: 22px; color: #1B1426; margin: 0 0 4px;">Weekly Coordinator Digest</h1>
+        <p style="font-size: 12px; color: #544A66; margin: 0 0 16px;">As of ${escapeHtml(agg.today_date)} (${escapeHtml(input.timeZone)})</p>
+        ${pacingHtml}
+        <h2 style="font-size:15px;margin:20px 0 8px;">Last 7 Days Field Log</h2>
+        <ul style="margin:0;padding-left:18px;">
+          <li>Entries logged: ${stats.last_7d_field_log.entries_count}</li>
+          <li>Volunteer attendances: ${stats.last_7d_field_log.volunteers_attended.toLocaleString()}</li>
+          <li>Attempts: ${stats.last_7d_field_log.attempts.toLocaleString()}</li>
+          <li>Contacts: ${stats.last_7d_field_log.contacts.toLocaleString()}</li>
+          <li>Support IDs: ${stats.last_7d_field_log.support_ids.toLocaleString()}</li>
+        </ul>
+        <h2 style="font-size:15px;margin:20px 0 8px;">Upcoming 7 Days</h2>
+        <p style="margin:0;">${stats.upcoming_7d.events_count} event(s) · ${stats.upcoming_7d.shift_count} shift(s) · ${stats.upcoming_7d.confirmed_rsvp_count} active RSVP(s)</p>
+        ${volCallsHtml}
+        ${debriefsHtml}
+        ${underfilledHtml}
+        <h2 style="font-size:15px;margin:20px 0 8px;">Captain Candidates</h2>
+        <p style="margin:0;"><strong>${agg.captain_candidate_count}</strong> volunteer(s) with 2+ distinct attended shifts. Individual names are only visible inside the authenticated admin dashboard.</p>
+        <p style="margin-top: 24px;"><a href="${escapeHtml(input.dashboardUrl)}" style="display: inline-block; padding: 11px 20px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 8px; font-weight: 600;">Open Dashboard</a></p>
+        <p style="font-size: 11px; color: #544A66; margin-top: 20px;">Win Plan metrics are operational planning estimates based on aggregate activity counts rather than deduplicated unique-voter totals or election forecasts.</p>
+        <hr style="border: 0; border-top: 1px solid #D8CCE8; margin: 20px 0 14px;" />
+        <p style="font-size: 12px; color: #544A66; margin: 0 0 6px;">
+          You're receiving this weekly summary for ${escapeHtml(input.orgName)}.
+          <a href="${escapeHtml(input.unsubscribeUrl)}" style="color: #5B3E8C;">Unsubscribe from weekly digest emails</a>.
+        </p>
+        <p style="font-size: 11px; color: #544A66; margin: 0;">Powered by Taro</p>
+      </div>
+    </div>
   </body>
 </html>`;
 

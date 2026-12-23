@@ -71,11 +71,11 @@ export function getFromAddress(appBaseUrl: string): string {
       hostname === "::1" ||
       /^\d+\.\d+\.\d+\.\d+$/.test(hostname)
     ) {
-      return "AllPolitics <noreply@example.com>";
+      return "Taro <noreply@example.com>";
     }
-    return `AllPolitics <noreply@${hostname}>`;
+    return `Taro <noreply@${hostname}>`;
   } catch {
-    return "AllPolitics <noreply@example.com>";
+    return "Taro <noreply@example.com>";
   }
 }
 

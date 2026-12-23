@@ -22,12 +22,11 @@ function renderPage(content: string): string {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <title>Weekly Digest Preferences — AllPolitics</title>
+    <title>Weekly Digest Preferences — Taro</title>
   </head>
   <body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#F7F5FA;color:#1B1426;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:24px;box-sizing:border-box;">
-    <div style="margin-bottom:20px;display:flex;align-items:center;gap:10px;">
-      <span style="display:inline-flex;width:32px;height:32px;border-radius:8px;background:#5B3E8C;color:#FFFFFF;font-weight:700;font-size:15px;align-items:center;justify-content:center;">A</span>
-      <span style="font-weight:700;font-size:18px;letter-spacing:-0.01em;color:#1B1426;">AllPolitics</span>
+    <div style="margin-bottom:20px;">
+      <img src="/brand/taro-logo-horizontal.svg" alt="Taro" height="32" style="display:block;height:32px;width:auto;" />
     </div>
     <main style="width:100%;max-width:440px;background:#FFFFFF;border:1px solid #D8CCE8;border-radius:16px;overflow:hidden;box-shadow:0 4px 16px rgba(27,20,38,0.06);">
       <div style="height:6px;background:#5B3E8C;"></div>
@@ -35,7 +34,7 @@ function renderPage(content: string): string {
         ${content}
       </div>
     </main>
-    <p style="margin:20px 0 0;font-size:12px;color:#544A66;text-align:center;">Volunteer shift reminders &amp; RSVP confirmations are unaffected.</p>
+    <p style="margin:20px 0 0;font-size:12px;color:#544A66;text-align:center;">Volunteer shift reminders &amp; RSVP confirmations are unaffected · Powered by Taro</p>
   </body>
 </html>`;
 }

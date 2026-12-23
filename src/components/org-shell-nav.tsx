@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { TaroMark } from "@/components/brand";
 
 interface OrgShellNavProps {
   orgSlug: string;
@@ -112,6 +113,16 @@ export function OrgShellNav({
             className="mx-1 hidden h-5 w-px bg-[var(--brand-border)] sm:inline-block"
             aria-hidden="true"
           />
+          {!isSupporter ? (
+            <Link
+              href="/app"
+              aria-label="Taro workspaces"
+              title="All workspaces"
+              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-transparent px-1.5 hover:border-[var(--brand-border)] hover:bg-[var(--brand-surface)]"
+            >
+              <TaroMark variant="primary" height={22} decorative />
+            </Link>
+          ) : null}
           {isPlatformAdmin ? (
             <Link
               href="/admin"

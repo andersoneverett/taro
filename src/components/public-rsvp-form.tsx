@@ -169,17 +169,17 @@ export function PublicRsvpForm({
           </span>
           <div>
             <p className="text-xs font-bold tracking-wider text-white/90 uppercase">
-              RSVP Confirmed
+              You&apos;re on the list
             </p>
-            <h2 className="text-lg font-bold">You&apos;re signed up!</h2>
+            <h2 className="text-lg font-bold">You&apos;re in!</h2>
           </div>
         </div>
 
         <div className="space-y-4 p-6">
           <p className="text-sm leading-relaxed text-[var(--brand-muted)]">
             A confirmation email with calendar invites and your private manage
-            link is on its way. Use the link in that email to change or cancel
-            your shifts anytime.
+            link is on its way. We&apos;ll remind you before your shift, and you
+            can change or cancel anytime from that email.
           </p>
 
           {confirmedShifts.length > 0 ? (
@@ -249,10 +249,11 @@ export function PublicRsvpForm({
 
       <div className="border-b border-[var(--brand-border)] bg-[var(--brand-surface)] px-6 py-4">
         <h2 className="text-lg font-bold text-[var(--brand-ink)]">
-          Sign up to volunteer
+          Pick a shift
         </h2>
         <p className="text-xs text-[var(--brand-muted)]">
-          No account needed — pick one or more shifts below.
+          No account needed — pick one or more shifts below. We&apos;ll remind
+          you before your shift.
         </p>
       </div>
 
@@ -434,10 +435,10 @@ export function PublicRsvpForm({
           style={{ backgroundColor: brandColor, color: buttonInk }}
         >
           {submitting
-            ? "Submitting RSVP..."
+            ? "Saving your spot..."
             : selectedShiftIds.length > 0
-              ? `Confirm RSVP (${selectedShiftIds.length} shift${selectedShiftIds.length === 1 ? "" : "s"})`
-              : "Confirm RSVP"}
+              ? `Count me in (${selectedShiftIds.length} shift${selectedShiftIds.length === 1 ? "" : "s"})`
+              : "Count me in"}
         </button>
       </div>
     </form>

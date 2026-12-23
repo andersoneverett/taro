@@ -101,7 +101,7 @@ export function buildShiftIcs(input: BuildShiftIcsInput): string {
   const rawLines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//AllPolitics//Volunteer Events//EN",
+    "PRODID:-//Taro//Volunteer Events//EN",
     "CALSCALE:GREGORIAN",
     `METHOD:${input.method}`,
     "BEGIN:VEVENT",

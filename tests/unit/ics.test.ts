@@ -78,6 +78,7 @@ describe("RFC 5545 .ics builder", () => {
     });
 
     const uidLine = `UID:${shiftId}@events.allpolitics.example`;
+    expect(req0).toContain("PRODID:-//Taro//Volunteer Events//EN\r\n");
     expect(req0).toContain(uidLine);
     expect(req1).toContain(uidLine);
     expect(cancel2).toContain(uidLine);

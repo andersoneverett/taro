@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PoweredByTaro, TaroLogo } from "@/components/brand";
 import { ManageRsvpClient } from "@/components/manage-rsvp-client";
 import { resolveManageTokenContext } from "@/lib/manage-token";
 import { getContrastInk } from "@/lib/ui/format";
@@ -6,7 +7,7 @@ import { getContrastInk } from "@/lib/ui/format";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Manage RSVP — AllPolitics",
+  title: "Manage RSVP",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
@@ -22,16 +23,8 @@ export default async function ManageTokenPage({ params }: ManageTokenPageProps) 
   if (!ctx.ok) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center bg-[var(--brand-canvas)] px-6 py-12">
-        <div className="mb-5 flex items-center gap-2.5">
-          <span
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--brand-primary)] text-sm font-bold text-white shadow-sm"
-            aria-hidden="true"
-          >
-            A
-          </span>
-          <span className="text-lg font-bold tracking-tight text-[var(--brand-ink)]">
-            AllPolitics
-          </span>
+        <div className="mb-5">
+          <TaroLogo variant="horizontal" height={34} />
         </div>
         <section className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
           <div className="h-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />
@@ -142,6 +135,11 @@ export default async function ManageTokenPage({ params }: ManageTokenPageProps) 
           />
         </section>
       </main>
+      <footer className="border-t border-[var(--brand-border)] bg-white py-5">
+        <div className="flex justify-center">
+          <PoweredByTaro variant="horizontal" height={22} />
+        </div>
+      </footer>
     </div>
   );
 }

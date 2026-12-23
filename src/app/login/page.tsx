@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { TaroLogo } from "@/components/brand";
 import { LoginForm } from "@/components/login-form";
 import { postLoginDestination, resolveAuthState } from "@/lib/auth/guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -23,15 +24,10 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="mb-6 text-center">
           <Link
             href="/"
-            className="inline-flex items-center gap-2.5 text-[var(--brand-ink)]"
+            aria-label="Taro home"
+            className="inline-flex items-center"
           >
-            <span
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--brand-primary)] text-sm font-bold text-white shadow-sm"
-              aria-hidden="true"
-            >
-              A
-            </span>
-            <span className="text-lg font-bold tracking-tight">AllPolitics</span>
+            <TaroLogo variant="horizontal" height={36} priority />
           </Link>
         </div>
 
