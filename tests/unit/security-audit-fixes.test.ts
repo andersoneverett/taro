@@ -1,11 +1,14 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import nextConfig from "../../next.config";
 import * as cronRoute from "@/app/api/cron/reminders/route";
+import { buildContentSecurityPolicy, generateCspNonce } from "@/lib/security/csp";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { emailSchema, optionalHttpsUrlSchema } from "@/lib/validation/org";
 import { e164PhoneSchema, publicRsvpSchema } from "@/lib/validation/rsvp";
+import { proxy } from "@/proxy";
 
 describe("Security & efficiency audit fixes", () => {
   describe("H1 & E5: Cron reminders route", () => {
@@ -36,8 +39,8 @@ describe("Security & efficiency audit fixes", () => {
     });
   });
 
-  describe("M1: Global security headers in next.config.ts", () => {
-    it("configures site-wide security headers and preserves token no-referrer/no-store headers", async () => {
+  describe("M1: Global security headers & nonce-based CSP", () => {
+    it("configures site-wide security headers, strict API CSP, and token no-referrer/no-store headers", async () => {
       const rules = await nextConfig.headers?.();
       expect(Array.isArray(rules)).toBe(true);
       const globalRule = rules?.find((r) => r.source === "/:path*");
@@ -49,9 +52,12 @@ describe("Security & efficiency audit fixes", () => {
       expect(headerMap.get("X-Content-Type-Options")).toBe("nosniff");
       expect(headerMap.get("Strict-Transport-Security")).toContain("max-age=");
       expect(headerMap.get("Permissions-Policy")).toContain("camera=()");
-      expect(headerMap.get("Content-Security-Policy")).toContain(
-        "frame-ancestors 'none'",
-      );
+      expect(headerMap.has("Content-Security-Policy")).toBe(false);
+
+      const apiRule = rules?.find((r) => r.source === "/api/:path*");
+      const apiCsp = apiRule?.headers.find((h) => h.key === "Content-Security-Policy")?.value;
+      expect(apiCsp).toContain("default-src 'none'");
+      expect(apiCsp).toContain("frame-ancestors 'none'");
 
       const unsubRule = rules?.find((r) => r.source === "/unsubscribe/:path*");
       expect(unsubRule?.headers).toEqual(
@@ -60,6 +66,29 @@ describe("Security & efficiency audit fixes", () => {
           { key: "Cache-Control", value: "no-store" },
         ]),
       );
+    });
+
+    it("builds a nonce-based production CSP without unsafe-inline scripts and attaches unique nonces in proxy", async () => {
+      const nonce = generateCspNonce();
+      expect(nonce.length).toBeGreaterThanOrEqual(16);
+      const prodCsp = buildContentSecurityPolicy(nonce, { isDev: false });
+      expect(prodCsp).toContain(`script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`);
+      expect(prodCsp).toContain("frame-ancestors 'none'");
+      const scriptDirective = prodCsp
+        .split(";")
+        .map((d) => d.trim())
+        .find((d) => d.startsWith("script-src "));
+      expect(scriptDirective).toBeDefined();
+      expect(scriptDirective).not.toContain("'unsafe-inline'");
+      expect(scriptDirective).not.toContain("'unsafe-eval'");
+
+      const res1 = await proxy(new NextRequest("https://example.com/privacy"));
+      const res2 = await proxy(new NextRequest("https://example.com/privacy"));
+      const csp1 = res1.headers.get("Content-Security-Policy");
+      const csp2 = res2.headers.get("Content-Security-Policy");
+      expect(csp1).toContain("'nonce-");
+      expect(csp2).toContain("'nonce-");
+      expect(csp1).not.toBe(csp2);
     });
   });
 

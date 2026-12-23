@@ -1,21 +1,7 @@
 import type { NextConfig } from "next";
-
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https:",
-  "font-src 'self' data:",
-  "connect-src 'self' https://challenges.cloudflare.com https://*.supabase.co wss://*.supabase.co",
-  "frame-src https://challenges.cloudflare.com",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-].join("; ");
+import { API_FALLBACK_CSP } from "./src/lib/security/csp";
 
 const GLOBAL_SECURITY_HEADERS = [
-  { key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   {
@@ -38,6 +24,10 @@ const nextConfig: NextConfig = {
     ];
     return [
       { source: "/:path*", headers: GLOBAL_SECURITY_HEADERS },
+      {
+        source: "/api/:path*",
+        headers: [{ key: "Content-Security-Policy", value: API_FALLBACK_CSP }],
+      },
       { source: "/m/:path*", headers: tokenPageHeaders },
       { source: "/unsubscribe/:path*", headers: tokenPageHeaders },
       { source: "/api/manage/:path*", headers: tokenPageHeaders },

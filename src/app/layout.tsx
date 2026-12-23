@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Baloo_2, Nunito } from "next/font/google";
+import { headers } from "next/headers";
 import "./globals.css";
 
 const baloo2 = Baloo_2({
@@ -82,11 +83,13 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Opt into per-request rendering so Next.js attaches the proxy-generated CSP nonce.
+  await headers();
   return (
     <html lang="en" className={`${baloo2.variable} ${nunito.variable}`}>
       <body className="font-sans antialiased">{children}</body>
