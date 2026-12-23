@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { getServerEnv } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
@@ -30,7 +30,25 @@ export function getClientIp(request: NextRequest): string {
       return first;
     }
   }
-  return "127.0.0.1";
+  if (process.env.NODE_ENV !== "production") {
+    return "127.0.0.1";
+  }
+  // In production, never collapse headerless requests into a single shared 127.0.0.1 bucket.
+  const ua = request.headers.get("user-agent")?.trim() ?? "";
+  const lang = request.headers.get("accept-language")?.trim() ?? "";
+  const chUa = request.headers.get("sec-ch-ua")?.trim() ?? "";
+  if (ua || lang || chUa) {
+    const fp = createHash("sha256")
+      .update(`${ua}|${lang}|${chUa}`, "utf8")
+      .digest("hex")
+      .slice(0, 24);
+    return `no-ip:${fp}`;
+  }
+  return `no-ip-anon:${randomUUID()}`;
+}
+
+export function getTurnstileRemoteIp(clientIp: string): string | undefined {
+  return clientIp.startsWith("no-ip") ? undefined : clientIp;
 }
 
 /**

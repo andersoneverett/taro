@@ -129,4 +129,41 @@ describe("Security & efficiency audit fixes", () => {
       }
     });
   });
+
+  describe("M2, M3 & E2: Turnstile ordering, RSVP 500 fallback, and single-pass segment counts", () => {
+    const root = resolve(__dirname, "../..");
+
+    it("verifies Turnstile before consuming IP rate-limit buckets on public routes", () => {
+      const routes = [
+        "src/app/api/public/[orgSlug]/events/[eventId]/rsvp/route.ts",
+        "src/app/api/public/request-access/route.ts",
+        "src/app/api/orgs/[orgSlug]/supporter-access/route.ts",
+      ];
+      for (const rel of routes) {
+        const src = readFileSync(resolve(root, rel), "utf8");
+        const turnstileIdx = src.indexOf("verifyTurnstileToken(");
+        const ipLimitIdx = src.indexOf("buildIpRateLimitKey(");
+        expect(turnstileIdx, `${rel} must call verifyTurnstileToken`).toBeGreaterThan(-1);
+        expect(ipLimitIdx, `${rel} must call buildIpRateLimitKey`).toBeGreaterThan(turnstileIdx);
+      }
+    });
+
+    it("returns 500 for unknown RSVP RPC errors", () => {
+      const rsvpSrc = readFileSync(
+        resolve(root, "src/app/api/public/[orgSlug]/events/[eventId]/rsvp/route.ts"),
+        "utf8",
+      );
+      expect(rsvpSrc).toContain('code: "rsvp_failed",\n      },\n      { status: 500 }');
+    });
+
+    it("defines single-pass materialized org snapshot for list_saved_segments_with_counts", () => {
+      const migrationSrc = readFileSync(
+        resolve(root, "supabase/migrations/20270102000001_e2_single_pass_segment_counts.sql"),
+        "utf8",
+      );
+      expect(migrationSrc).toContain("CREATE OR REPLACE FUNCTION public.list_saved_segments_with_counts(");
+      expect(migrationSrc).toContain("people_snapshot AS MATERIALIZED");
+      expect(migrationSrc).not.toContain("FROM private.segment_matching_people(");
+    });
+  });
 });

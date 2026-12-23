@@ -12,6 +12,7 @@ import {
   enforceRateLimit,
   FIFTEEN_MINUTES_SECONDS,
   getClientIp,
+  getTurnstileRemoteIp,
 } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { requestAccessSchema } from "@/lib/validation/request-access";
@@ -39,23 +40,6 @@ function resolveRequestAccessRecipient(): string | null {
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  const clientIp = getClientIp(request);
-  const ipAllowed = await enforceRateLimit({
-    key: buildIpRateLimitKey("request_access_ip", clientIp),
-    limit: REQUEST_ACCESS_IP_LIMIT,
-    windowSeconds: FIFTEEN_MINUTES_SECONDS,
-  });
-  if (!ipAllowed) {
-    return NextResponse.json(
-      {
-        error:
-          "Too many access requests from this connection. Please wait a few minutes and try again.",
-        code: "rate_limited",
-      },
-      { status: 429, headers: NO_STORE_HEADERS },
-    );
-  }
-
   let body: unknown;
   try {
     body = await request.json();
@@ -78,9 +62,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  const clientIp = getClientIp(request);
   const turnstile = await verifyTurnstileToken({
     token: parsed.data.turnstile_token,
-    remoteIp: clientIp,
+    remoteIp: getTurnstileRemoteIp(clientIp),
   });
   if (!turnstile.success) {
     return NextResponse.json(
@@ -89,6 +74,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         code: "turnstile_failed",
       },
       { status: 400, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const ipAllowed = await enforceRateLimit({
+    key: buildIpRateLimitKey("request_access_ip", clientIp),
+    limit: REQUEST_ACCESS_IP_LIMIT,
+    windowSeconds: FIFTEEN_MINUTES_SECONDS,
+  });
+  if (!ipAllowed) {
+    return NextResponse.json(
+      {
+        error:
+          "Too many access requests from this connection. Please wait a few minutes and try again.",
+        code: "rate_limited",
+      },
+      { status: 429, headers: NO_STORE_HEADERS },
     );
   }
 

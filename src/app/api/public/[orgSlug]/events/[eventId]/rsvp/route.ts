@@ -11,6 +11,7 @@ import {
   buildOrgEmailRateLimitKey,
   enforceRateLimit,
   getClientIp,
+  getTurnstileRemoteIp,
 } from "@/lib/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { deriveVersionedToken } from "@/lib/tokens";
@@ -30,19 +31,6 @@ export async function POST(
   const normalizedSlug = orgSlug.trim().toLowerCase();
   if (!normalizedSlug || RESERVED_ORG_SLUGS.has(normalizedSlug)) {
     return NextResponse.json({ error: "Event not found" }, { status: 404 });
-  }
-
-  const clientIp = getClientIp(request);
-  const ipAllowed = await enforceRateLimit({
-    key: buildIpRateLimitKey("rsvp_ip", clientIp),
-    limit: RSVP_IP_LIMIT,
-    windowSeconds: FIFTEEN_MINUTES_SECONDS,
-  });
-  if (!ipAllowed) {
-    return NextResponse.json(
-      { error: "Too many RSVP attempts. Please wait a few minutes and try again.", code: "rate_limited" },
-      { status: 429 },
-    );
   }
 
   let body: unknown;
@@ -66,14 +54,27 @@ export async function POST(
     );
   }
 
+  const clientIp = getClientIp(request);
   const turnstile = await verifyTurnstileToken({
     token: parsed.data.turnstile_token,
-    remoteIp: clientIp,
+    remoteIp: getTurnstileRemoteIp(clientIp),
   });
   if (!turnstile.success) {
     return NextResponse.json(
       { error: "Human verification failed. Please try again.", code: "turnstile_failed" },
       { status: 400 },
+    );
+  }
+
+  const ipAllowed = await enforceRateLimit({
+    key: buildIpRateLimitKey("rsvp_ip", clientIp),
+    limit: RSVP_IP_LIMIT,
+    windowSeconds: FIFTEEN_MINUTES_SECONDS,
+  });
+  if (!ipAllowed) {
+    return NextResponse.json(
+      { error: "Too many RSVP attempts. Please wait a few minutes and try again.", code: "rate_limited" },
+      { status: 429 },
     );
   }
 
@@ -195,7 +196,7 @@ export async function POST(
         error: "We couldn't complete your RSVP right now. Please try again.",
         code: "rsvp_failed",
       },
-      { status: 400 },
+      { status: 500 },
     );
   }
 

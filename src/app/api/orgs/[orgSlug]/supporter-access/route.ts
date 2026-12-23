@@ -9,6 +9,7 @@ import {
   buildOrgEmailRateLimitKey,
   enforceRateLimit,
   getClientIp,
+  getTurnstileRemoteIp,
 } from "@/lib/rate-limit";
 import {
   createSupabaseAdminClient,
@@ -39,22 +40,6 @@ export async function POST(
   const { orgSlug } = await context.params;
   const normalizedSlug = orgSlug.trim().toLowerCase();
 
-  const clientIp = getClientIp(request);
-  const ipAllowed = await enforceRateLimit({
-    key: buildIpRateLimitKey("supporter_access_ip", clientIp),
-    limit: SUPPORTER_ACCESS_IP_LIMIT,
-    windowSeconds: FIFTEEN_MINUTES_SECONDS,
-  });
-  if (!ipAllowed) {
-    return NextResponse.json(
-      {
-        error: "Too many sign-in link requests. Please wait a few minutes and try again.",
-        code: "rate_limited",
-      },
-      { status: 429, headers: NO_STORE_HEADERS },
-    );
-  }
-
   let body: unknown;
   try {
     body = await request.json();
@@ -79,9 +64,10 @@ export async function POST(
     );
   }
 
+  const clientIp = getClientIp(request);
   const turnstile = await verifyTurnstileToken({
     token: parsed.data.turnstile_token,
-    remoteIp: clientIp,
+    remoteIp: getTurnstileRemoteIp(clientIp),
   });
   if (!turnstile.success) {
     return NextResponse.json(
@@ -90,6 +76,21 @@ export async function POST(
         code: "turnstile_failed",
       },
       { status: 400, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const ipAllowed = await enforceRateLimit({
+    key: buildIpRateLimitKey("supporter_access_ip", clientIp),
+    limit: SUPPORTER_ACCESS_IP_LIMIT,
+    windowSeconds: FIFTEEN_MINUTES_SECONDS,
+  });
+  if (!ipAllowed) {
+    return NextResponse.json(
+      {
+        error: "Too many sign-in link requests. Please wait a few minutes and try again.",
+        code: "rate_limited",
+      },
+      { status: 429, headers: NO_STORE_HEADERS },
     );
   }
 
