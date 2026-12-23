@@ -33,15 +33,16 @@ export default async function OrgMembersPage({ params }: OrgMembersPageProps) {
 
   const membership = auth.memberships.find((m) => m.org.id === org.id);
   const hasSupporterLink = auth.personAccounts.some((pa) => pa.org.id === org.id);
-  if (!membership) {
+  if (!membership && !auth.isPlatformAdmin) {
     redirect(hasSupporterLink ? `/app/${org.slug}/me` : "/app");
   }
-  if (membership.role !== "admin") {
+  if (membership && membership.role !== "admin") {
     redirect(`/app/${org.slug}`);
   }
   if (auth.aal !== "aal2") {
     redirect(mfaRedirectPath(auth, `/app/${org.slug}/members`));
   }
+  const isReadOnlyPlatformAdmin = !membership && auth.isPlatformAdmin;
 
   const { members: initialMembers, error: membersError } = await listEnrichedOrgMembers(org.id);
 
@@ -67,6 +68,7 @@ export default async function OrgMembersPage({ params }: OrgMembersPageProps) {
         <OrgMembersManager
           orgSlug={org.slug}
           isSuspended={org.status !== "active"}
+          isReadOnlyPlatformAdmin={isReadOnlyPlatformAdmin}
           initialMembers={initialMembers}
         />
       )}

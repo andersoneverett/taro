@@ -47,6 +47,7 @@ interface EventDetailEditorProps {
   orgSlug: string;
   orgTimezone: string;
   isSuspended: boolean;
+  isReadOnlyPlatformAdmin?: boolean;
   initialEvent: EventDetailData;
   initialRsvps?: RosterRsvpItem[];
   initialTab?: "checkin" | "edit";
@@ -62,10 +63,12 @@ export function EventDetailEditor({
   orgSlug,
   orgTimezone,
   isSuspended,
+  isReadOnlyPlatformAdmin = false,
   initialEvent,
   initialRsvps = [],
   initialTab = "checkin",
 }: EventDetailEditorProps) {
+  const isReadOnly = isSuspended || isReadOnlyPlatformAdmin;
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"checkin" | "edit">(initialTab);
   const [eventData, setEventData] = useState<EventDetailData>(initialEvent);
@@ -126,7 +129,7 @@ export function EventDetailEditor({
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const locked = isSuspended || eventData.status === "cancelled";
+  const locked = isReadOnly || eventData.status === "cancelled";
 
   async function reloadEvent() {
     const res = await fetch(`/api/orgs/${orgSlug}/events/${eventData.id}`, {
@@ -181,7 +184,7 @@ export function EventDetailEditor({
   }
 
   async function handleDuplicate() {
-    if (isSuspended) {
+    if (isReadOnly) {
       return;
     }
     setBusy("duplicate");
@@ -376,32 +379,34 @@ export function EventDetailEditor({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <input
-              id="duplicate-day-offset"
-              type="number"
-              min={1}
-              value={dayOffset}
-              onChange={(e) => setDayOffset(Number(e.target.value))}
-              className="w-16 rounded-lg border border-[var(--brand-border)] bg-white px-2.5 py-2 text-xs"
-            />
-            <label
-              htmlFor="duplicate-day-offset"
-              className="text-xs text-[var(--brand-muted)]"
+        {!isReadOnlyPlatformAdmin ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <input
+                id="duplicate-day-offset"
+                type="number"
+                min={1}
+                value={dayOffset}
+                onChange={(e) => setDayOffset(Number(e.target.value))}
+                className="w-16 rounded-lg border border-[var(--brand-border)] bg-white px-2.5 py-2 text-xs"
+              />
+              <label
+                htmlFor="duplicate-day-offset"
+                className="text-xs text-[var(--brand-muted)]"
+              >
+                days later
+              </label>
+            </div>
+            <button
+              type="button"
+              disabled={isReadOnly || busy === "duplicate"}
+              onClick={handleDuplicate}
+              className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--brand-ink)] disabled:opacity-50"
             >
-              days later
-            </label>
+              {busy === "duplicate" ? "Duplicating..." : "Duplicate Event"}
+            </button>
           </div>
-          <button
-            type="button"
-            disabled={isSuspended || busy === "duplicate"}
-            onClick={handleDuplicate}
-            className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--brand-ink)] disabled:opacity-50"
-          >
-            {busy === "duplicate" ? "Duplicating..." : "Duplicate Event"}
-          </button>
-        </div>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap gap-2 border-b border-[var(--brand-border)] pb-3" role="tablist">
@@ -439,6 +444,7 @@ export function EventDetailEditor({
           orgTimezone={orgTimezone}
           eventId={eventData.id}
           isSuspended={isSuspended}
+          isReadOnlyPlatformAdmin={isReadOnlyPlatformAdmin}
           eventStatus={eventData.status}
           shifts={eventData.shifts}
           initialRsvps={initialRsvps}

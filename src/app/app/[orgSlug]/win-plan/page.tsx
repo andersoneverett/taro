@@ -46,8 +46,7 @@ export default async function WinPlanPage({ params }: WinPlanPageProps) {
   const effectiveRole: "admin" | "organizer" | "platform_admin" = membership
     ? membership.role
     : "platform_admin";
-  const canEdit =
-    effectiveRole === "admin" || effectiveRole === "platform_admin";
+  const canEdit = effectiveRole === "admin" && org.status === "active";
 
   const wp = await loadWinPlanDashboardData(org.id, auth.userId);
 

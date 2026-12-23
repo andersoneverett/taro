@@ -209,7 +209,7 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
               <TaroLogo variant="horizontal" height={28} />
               <span className="h-4 w-px bg-[var(--brand-border)]" aria-hidden="true" />
               <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
-                Platform Operator Console
+                Operator Console
               </p>
             </div>
             <h1 className="mt-1 text-3xl font-bold tracking-tight text-[var(--brand-ink)]">

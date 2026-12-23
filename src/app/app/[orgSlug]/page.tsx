@@ -77,9 +77,9 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
   const effectiveRole: "admin" | "organizer" | "platform_admin" = membership
     ? membership.role
     : "platform_admin";
-  const canConfigureWinPlan =
+  const canConfigureWinPlan = effectiveRole === "admin";
+  const canSeeCaptainNames =
     effectiveRole === "admin" || effectiveRole === "platform_admin";
-  const canSeeCaptainNames = canConfigureWinPlan;
 
   const nowIso = new Date().toISOString();
   let winPlanError: unknown = null;
@@ -456,18 +456,12 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
 
                     return (
                       <li key={shift.shift_id}>
-                        {membership ? (
-                          <Link
-                            href={`/app/${org.slug}/events/${shift.event_id}`}
-                            className="block rounded-lg border border-[var(--brand-border)] bg-white p-3 transition-colors hover:border-[var(--brand-primary)]"
-                          >
-                            {content}
-                          </Link>
-                        ) : (
-                          <div className="rounded-lg border border-[var(--brand-border)] bg-white p-3">
-                            {content}
-                          </div>
-                        )}
+                        <Link
+                          href={`/app/${org.slug}/events/${shift.event_id}`}
+                          className="block rounded-lg border border-[var(--brand-border)] bg-white p-3 transition-colors hover:border-[var(--brand-primary)]"
+                        >
+                          {content}
+                        </Link>
                       </li>
                     );
                   })}
@@ -556,19 +550,19 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
             </p>
           </Link>
 
-          {effectiveRole === "admin" ? (
-            <Link
-              href={`/app/${org.slug}/emails`}
-              className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 transition-colors hover:bg-[var(--brand-surface)]"
-            >
-              <p className="text-sm font-bold text-[var(--brand-ink)]">
-                Email Templates &amp; Broadcasts →
-              </p>
-              <p className="mt-1 text-xs text-[var(--brand-muted)]">
-                Customize reminders and message supporter segments.
-              </p>
-            </Link>
-          ) : null}
+          <Link
+            href={`/app/${org.slug}/settings/emails`}
+            className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 transition-colors hover:bg-[var(--brand-surface)]"
+          >
+            <p className="text-sm font-bold text-[var(--brand-ink)]">
+              Email Templates &amp; Follow-Ups →
+            </p>
+            <p className="mt-1 text-xs text-[var(--brand-muted)]">
+              {effectiveRole === "admin"
+                ? "Customize volunteer emails and automated follow-ups."
+                : "View volunteer email templates and automation status (read-only)."}
+            </p>
+          </Link>
         </div>
       </section>
     </div>

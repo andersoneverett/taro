@@ -43,17 +43,16 @@ export function OrgShellNav({
         { href: overviewHref, label: "Overview" },
         { href: `/app/${orgSlug}/win-plan`, label: "Win Plan" },
         { href: `/app/${orgSlug}/field-log`, label: "Field Log" },
-        ...(role === "admin" || role === "organizer"
-          ? [{ href: `/app/${orgSlug}/events`, label: "Events" }]
-          : []),
+        { href: `/app/${orgSlug}/events`, label: "Events" },
         { href: `/app/${orgSlug}/calling`, label: "Calling" },
         { href: `/app/${orgSlug}/people`, label: "People" },
-        ...(role === "admin"
+        { href: `/app/${orgSlug}/settings/emails`, label: "Emails" },
+        ...(role === "admin" || role === "platform_admin"
           ? [
               { href: `/app/${orgSlug}/settings`, label: "Settings" },
               { href: `/app/${orgSlug}/members`, label: "Team" },
             ]
-          : [{ href: `/app/${orgSlug}/settings/emails`, label: "Emails" }]),
+          : []),
       ];
 
   const roleLabel =
@@ -106,9 +105,12 @@ export function OrgShellNav({
           aria-label="Workspace navigation"
         >
           {links.map((link) => {
+            const isSettingsRoot = link.href === `/app/${orgSlug}/settings`;
             const active =
               pathname === link.href ||
-              (link.href !== overviewHref && pathname.startsWith(`${link.href}/`));
+              (link.href !== overviewHref &&
+                !isSettingsRoot &&
+                pathname.startsWith(`${link.href}/`));
             return (
               <Link
                 key={link.href}
@@ -141,7 +143,7 @@ export function OrgShellNav({
               href="/admin"
               className="inline-flex min-h-[36px] items-center rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-surface)]"
             >
-              Platform Admin
+              Operator Console
             </Link>
           ) : null}
           <button

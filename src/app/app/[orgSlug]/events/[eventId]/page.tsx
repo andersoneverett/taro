@@ -41,12 +41,17 @@ export default async function EventDetailPage({
 
   const membership = auth.memberships.find((m) => m.org.id === org.id);
   const hasSupporterLink = auth.personAccounts.some((pa) => pa.org.id === org.id);
-  if (!membership) {
+  if (!membership && !auth.isPlatformAdmin) {
     redirect(hasSupporterLink ? `/app/${org.slug}/me` : "/app");
   }
-  if (membership.role === "admin" && auth.aal !== "aal2") {
+  if (
+    ((membership && membership.role === "admin") ||
+      (!membership && auth.isPlatformAdmin)) &&
+    auth.aal !== "aal2"
+  ) {
     redirect(mfaRedirectPath(auth, `/app/${org.slug}/events/${eventId}`));
   }
+  const isReadOnlyPlatformAdmin = !membership && auth.isPlatformAdmin;
 
   const [
     { data: event, error: eventError },
@@ -121,6 +126,7 @@ export default async function EventDetailPage({
       orgSlug={org.slug}
       orgTimezone={org.timezone}
       isSuspended={org.status !== "active"}
+      isReadOnlyPlatformAdmin={isReadOnlyPlatformAdmin}
       initialTab={initialTab}
       initialRsvps={initialRsvps}
       initialEvent={{

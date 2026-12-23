@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { requireOrgRoleOrPlatformAdmin } from "@/lib/auth/guards";
+import { requireOrgRole } from "@/lib/auth/guards";
 import { loadMergedOrgEmailTemplates } from "@/lib/email/email-settings-data";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
@@ -18,7 +18,7 @@ export async function PUT(
   context: RouteContext,
 ): Promise<NextResponse> {
   const { orgSlug, templateKey } = await context.params;
-  const guard = await requireOrgRoleOrPlatformAdmin(request, {
+  const guard = await requireOrgRole(request, {
     orgSlug,
     allowedRoles: ["admin"],
     requireActiveOrg: true,
@@ -104,7 +104,7 @@ export async function DELETE(
   context: RouteContext,
 ): Promise<NextResponse> {
   const { orgSlug, templateKey } = await context.params;
-  const guard = await requireOrgRoleOrPlatformAdmin(request, {
+  const guard = await requireOrgRole(request, {
     orgSlug,
     allowedRoles: ["admin"],
     requireActiveOrg: true,

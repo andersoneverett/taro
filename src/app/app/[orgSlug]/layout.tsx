@@ -67,14 +67,26 @@ export default async function OrgDashboardLayout({
         isPlatformAdmin={displayRole !== "supporter" && auth.isPlatformAdmin}
       />
 
+      {displayRole === "platform_admin" ? (
+        <div
+          role="status"
+          className="border-b border-[var(--brand-border)] bg-[var(--brand-surface)] px-6 py-2.5 text-center text-sm font-medium text-[var(--brand-ink)]"
+        >
+          Viewing in read-only Platform Admin mode. Join this workspace as a
+          member to make changes.
+        </div>
+      ) : null}
+
       {org.status === "suspended" && displayRole !== "supporter" ? (
         <div
           role="alert"
           className="border-b border-amber-300 bg-amber-50 px-6 py-3 text-center text-sm font-medium text-amber-950"
         >
-          This organization is currently suspended and read-only. Changes to
-          events, check-ins, settings, people, and team memberships are disabled
-          (admins may still export CSV data).
+          This workspace is currently suspended and read-only. Changes to
+          events, shifts, check-ins, Win Plan, field logs, debriefs, calling
+          sessions and scripts, supporters, email settings and templates,
+          workspace settings, and team memberships are disabled (admins may
+          still export CSV data).
         </div>
       ) : null}
 

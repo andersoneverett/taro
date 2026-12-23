@@ -12,6 +12,7 @@ import {
 interface OrgSettingsFormProps {
   orgSlug: string;
   isSuspended: boolean;
+  isReadOnlyPlatformAdmin?: boolean;
   initial: {
     name: string;
     brand_color: string;
@@ -25,8 +26,10 @@ interface OrgSettingsFormProps {
 export function OrgSettingsForm({
   orgSlug,
   isSuspended,
+  isReadOnlyPlatformAdmin = false,
   initial,
 }: OrgSettingsFormProps) {
+  const isReadOnly = isSuspended || isReadOnlyPlatformAdmin;
   const [name, setName] = useState(initial.name);
   const [brandColor, setBrandColor] = useState(initial.brand_color);
   const [timezone, setTimezone] = useState(initial.timezone);
@@ -47,7 +50,7 @@ export function OrgSettingsForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSuspended) {
+    if (isReadOnly) {
       return;
     }
     if (validHex && !meetsContrastFloor) {
@@ -102,7 +105,7 @@ export function OrgSettingsForm({
         <input
           id="settings-name"
           required
-          disabled={isSuspended}
+          disabled={isReadOnly}
           value={name}
           onChange={(e) => setName(e.target.value)}
           className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
@@ -119,7 +122,7 @@ export function OrgSettingsForm({
           <input
             type="color"
             aria-label="Pick brand color"
-            disabled={isSuspended}
+            disabled={isReadOnly}
             value={previewColor}
             onChange={(e) => setBrandColor(e.target.value.toUpperCase())}
             className="h-[44px] w-[48px] shrink-0 cursor-pointer rounded-xl border border-[var(--brand-border-strong)] bg-white p-1 disabled:cursor-not-allowed"
@@ -127,7 +130,7 @@ export function OrgSettingsForm({
           <input
             id="settings-brand-color"
             required
-            disabled={isSuspended}
+            disabled={isReadOnly}
             value={brandColor}
             onChange={(e) => setBrandColor(e.target.value)}
             placeholder="#5B3E8C"
@@ -211,7 +214,7 @@ export function OrgSettingsForm({
         <select
           id="settings-timezone"
           required
-          disabled={isSuspended}
+          disabled={isReadOnly}
           value={timezone}
           onChange={(e) => setTimezone(e.target.value)}
           className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
@@ -237,7 +240,7 @@ export function OrgSettingsForm({
           id="settings-contact-email"
           type="email"
           required
-          disabled={isSuspended}
+          disabled={isReadOnly}
           value={contactEmail}
           onChange={(e) => setContactEmail(e.target.value)}
           className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
@@ -253,7 +256,7 @@ export function OrgSettingsForm({
         <input
           id="settings-logo-url"
           type="url"
-          disabled={isSuspended}
+          disabled={isReadOnly}
           value={logoUrl}
           onChange={(e) => setLogoUrl(e.target.value)}
           placeholder="https://example.org/logo.png"
@@ -273,7 +276,7 @@ export function OrgSettingsForm({
         <input
           id="settings-donate-url"
           type="url"
-          disabled={isSuspended}
+          disabled={isReadOnly}
           value={donateUrl}
           onChange={(e) => setDonateUrl(e.target.value)}
           placeholder="https://secure.example.org/donate"
@@ -299,15 +302,17 @@ export function OrgSettingsForm({
         </p>
       ) : null}
 
-      <div className="pt-1 sm:col-span-2">
-        <button
-          type="submit"
-          disabled={isSuspended || saving || (validHex && !meetsContrastFloor)}
-          className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-60"
-        >
-          {saving ? "Saving..." : "Save Settings"}
-        </button>
-      </div>
+      {!isReadOnlyPlatformAdmin ? (
+        <div className="pt-1 sm:col-span-2">
+          <button
+            type="submit"
+            disabled={isReadOnly || saving || (validHex && !meetsContrastFloor)}
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-60"
+          >
+            {saving ? "Saving..." : "Save Settings"}
+          </button>
+        </div>
+      ) : null}
     </form>
   );
 }

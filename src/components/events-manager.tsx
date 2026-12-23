@@ -41,6 +41,7 @@ interface EventsManagerProps {
   orgSlug: string;
   orgTimezone: string;
   isSuspended: boolean;
+  isReadOnlyPlatformAdmin?: boolean;
   initialEvents: EventListItem[];
 }
 
@@ -84,8 +85,10 @@ export function EventsManager({
   orgSlug,
   orgTimezone,
   isSuspended,
+  isReadOnlyPlatformAdmin = false,
   initialEvents,
 }: EventsManagerProps) {
+  const isReadOnly = isSuspended || isReadOnlyPlatformAdmin;
   const [events, setEvents] = useState<EventListItem[]>(initialEvents);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -157,7 +160,7 @@ export function EventsManager({
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSuspended) {
+    if (isReadOnly) {
       return;
     }
     setBusyId("create");
@@ -211,7 +214,7 @@ export function EventsManager({
   }
 
   async function handleDuplicate(eventId: string, dayOffset = 7) {
-    if (isSuspended) {
+    if (isReadOnly) {
       return;
     }
     setBusyId(`dup:${eventId}`);
@@ -242,7 +245,7 @@ export function EventsManager({
   }
 
   async function handleCancel(eventId: string) {
-    if (isSuspended) {
+    if (isReadOnly) {
       return;
     }
     setBusyId(`cancel:${eventId}`);
@@ -344,18 +347,20 @@ export function EventsManager({
           </div>
         </div>
 
-        <button
-          type="button"
-          disabled={isSuspended}
-          onClick={() => setShowCreateForm((prev) => !prev)}
-          className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
-        >
-          {showCreateForm ? "Close Form" : "+ New Event"}
-        </button>
+        {!isReadOnlyPlatformAdmin ? (
+          <button
+            type="button"
+            disabled={isReadOnly}
+            onClick={() => setShowCreateForm((prev) => !prev)}
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+          >
+            {showCreateForm ? "Close Form" : "+ New Event"}
+          </button>
+        ) : null}
       </div>
 
       {/* Collapsible Create Event Panel */}
-      {showCreateForm ? (
+      {showCreateForm && !isReadOnlyPlatformAdmin ? (
         <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -733,7 +738,7 @@ export function EventsManager({
                 ? "Create your first volunteer event to start collecting RSVPs."
                 : "Try clearing your search or switching the status filter."}
             </p>
-            {events.length === 0 && !isSuspended ? (
+            {events.length === 0 && !isReadOnly ? (
               <button
                 type="button"
                 onClick={() => setShowCreateForm(true)}
@@ -816,24 +821,28 @@ export function EventsManager({
                     >
                       Edit
                     </Link>
-                    <button
-                      type="button"
-                      disabled={isSuspended || busyId === `dup:${ev.id}`}
-                      onClick={() => handleDuplicate(ev.id, 7)}
-                      className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-border)]/40 disabled:opacity-50"
-                    >
-                      Duplicate next week
-                    </button>
-                    {ev.status !== "cancelled" ? (
-                      <InlineConfirmButton
-                        label="Cancel Event"
-                        confirmLabel="Cancel event — emails confirmed volunteers"
-                        abortLabel="Keep Event"
-                        busyLabel="Canceling..."
-                        busy={busyId === `cancel:${ev.id}`}
-                        disabled={isSuspended}
-                        onConfirm={() => handleCancel(ev.id)}
-                      />
+                    {!isReadOnlyPlatformAdmin ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={isReadOnly || busyId === `dup:${ev.id}`}
+                          onClick={() => handleDuplicate(ev.id, 7)}
+                          className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-border)]/40 disabled:opacity-50"
+                        >
+                          Duplicate next week
+                        </button>
+                        {ev.status !== "cancelled" ? (
+                          <InlineConfirmButton
+                            label="Cancel Event"
+                            confirmLabel="Cancel event — emails confirmed volunteers"
+                            abortLabel="Keep Event"
+                            busyLabel="Canceling..."
+                            busy={busyId === `cancel:${ev.id}`}
+                            disabled={isReadOnly}
+                            onConfirm={() => handleCancel(ev.id)}
+                          />
+                        ) : null}
+                      </>
                     ) : null}
                   </div>
                 </article>

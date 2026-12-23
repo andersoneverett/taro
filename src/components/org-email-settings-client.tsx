@@ -264,11 +264,13 @@ export function OrgEmailSettingsClient({
         <p className="mt-1 text-sm text-[var(--brand-muted)]">
           Manage volunteer email copy and automated follow-ups for{" "}
           <strong>{orgName}</strong>.
-          {role === "organizer"
-            ? " Read-only view — contact an organization admin to make changes."
-            : isSuspended
-              ? " Organization is suspended — email settings and templates are read-only."
-              : ""}
+          {role === "platform_admin"
+            ? " Read-only view — join this workspace as an admin to edit email settings or templates."
+            : role === "organizer"
+              ? " Read-only view — contact a workspace admin to make changes."
+              : isSuspended
+                ? " Workspace is suspended — email settings and templates are read-only."
+                : ""}
         </p>
       </section>
 

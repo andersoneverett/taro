@@ -19,6 +19,7 @@ export interface OrgMemberItem {
 interface OrgMembersManagerProps {
   orgSlug: string;
   isSuspended: boolean;
+  isReadOnlyPlatformAdmin?: boolean;
   initialMembers: OrgMemberItem[];
 }
 
@@ -47,8 +48,10 @@ function formatLastActive(iso: string | null | undefined): string {
 export function OrgMembersManager({
   orgSlug,
   isSuspended,
+  isReadOnlyPlatformAdmin = false,
   initialMembers,
 }: OrgMembersManagerProps) {
+  const isReadOnly = isSuspended || isReadOnlyPlatformAdmin;
   const [members, setMembers] = useState<OrgMemberItem[]>(initialMembers);
   const [memberSearch, setMemberSearch] = useState("");
   const [visibleMembersCount, setVisibleMembersCount] = useState(20);
@@ -78,7 +81,7 @@ export function OrgMembersManager({
 
   async function handleInvite(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSuspended) {
+    if (isReadOnly) {
       return;
     }
     setBusyId("invite");
@@ -117,7 +120,7 @@ export function OrgMembersManager({
     membershipId: string,
     nextRole: "admin" | "organizer",
   ) {
-    if (isSuspended) {
+    if (isReadOnly) {
       return;
     }
     setBusyId(`role:${membershipId}`);
@@ -153,7 +156,7 @@ export function OrgMembersManager({
     membershipId: string,
     nextValue: boolean,
   ) {
-    if (isSuspended) {
+    if (isReadOnly) {
       return;
     }
     setBusyId(`cap:${membershipId}`);
@@ -185,7 +188,7 @@ export function OrgMembersManager({
   }
 
   async function handleRemove(membershipId: string) {
-    if (isSuspended) {
+    if (isReadOnly) {
       return;
     }
     setBusyId(`remove:${membershipId}`);
@@ -223,6 +226,7 @@ export function OrgMembersManager({
         </div>
       </div>
 
+      {!isReadOnlyPlatformAdmin ? (
       <form
         onSubmit={handleInvite}
         className="flex flex-wrap items-end gap-3 rounded-2xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-5"
@@ -265,12 +269,13 @@ export function OrgMembersManager({
         </div>
         <button
           type="submit"
-          disabled={isSuspended || busyId === "invite"}
+          disabled={isReadOnly || busyId === "invite"}
           className="min-h-[44px] rounded-xl bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
         >
           {busyId === "invite" ? "Sending..." : "Invite Member"}
         </button>
       </form>
+      ) : null}
 
       {error ? (
         <p
@@ -391,6 +396,7 @@ export function OrgMembersManager({
                   </div>
                 </div>
 
+                {!isReadOnlyPlatformAdmin ? (
                 <div className="flex flex-wrap items-center gap-2">
                   {member.role === "organizer" ? (
                     <button
@@ -498,6 +504,7 @@ export function OrgMembersManager({
                     onConfirm={() => handleRemove(member.membership_id)}
                   />
                 </div>
+                ) : null}
               </li>
             );
           })}

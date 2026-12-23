@@ -36,15 +36,16 @@ export default async function OrgSettingsPage({
 
   const membership = auth.memberships.find((m) => m.org.id === org.id);
   const hasSupporterLink = auth.personAccounts.some((pa) => pa.org.id === org.id);
-  if (!membership) {
+  if (!membership && !auth.isPlatformAdmin) {
     redirect(hasSupporterLink ? `/app/${org.slug}/me` : "/app");
   }
-  if (membership.role !== "admin") {
+  if (membership && membership.role !== "admin") {
     redirect(`/app/${org.slug}`);
   }
   if (auth.aal !== "aal2") {
     redirect(mfaRedirectPath(auth, `/app/${org.slug}/settings`));
   }
+  const isReadOnlyPlatformAdmin = !membership && auth.isPlatformAdmin;
 
   const settings = Array.isArray(org.org_private_settings)
     ? org.org_private_settings[0]
@@ -95,6 +96,7 @@ export default async function OrgSettingsPage({
         <OrgSettingsForm
           orgSlug={org.slug}
           isSuspended={org.status !== "active"}
+          isReadOnlyPlatformAdmin={isReadOnlyPlatformAdmin}
           initial={{
             name: org.name,
             brand_color: org.brand_color,

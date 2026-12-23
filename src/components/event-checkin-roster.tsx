@@ -39,6 +39,7 @@ interface EventCheckInRosterProps {
   orgTimezone: string;
   eventId: string;
   isSuspended: boolean;
+  isReadOnlyPlatformAdmin?: boolean;
   eventStatus: "draft" | "published" | "cancelled";
   shifts: RosterShiftItem[];
   initialRsvps: RosterRsvpItem[];
@@ -79,6 +80,7 @@ export function EventCheckInRoster({
   orgTimezone,
   eventId,
   isSuspended,
+  isReadOnlyPlatformAdmin = false,
   eventStatus,
   shifts,
   initialRsvps,
@@ -148,6 +150,7 @@ export function EventCheckInRoster({
 
   const mutationsDisabled =
     isSuspended ||
+    isReadOnlyPlatformAdmin ||
     eventStatus === "cancelled" ||
     !activeShift ||
     activeShift.status !== "active";

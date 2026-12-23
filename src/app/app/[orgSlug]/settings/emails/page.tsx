@@ -54,9 +54,7 @@ export default async function OrgEmailSettingsPage({
   const effectiveRole: "admin" | "organizer" | "platform_admin" = membership
     ? membership.role
     : "platform_admin";
-  const canEdit =
-    (effectiveRole === "admin" || effectiveRole === "platform_admin") &&
-    org.status === "active";
+  const canEdit = effectiveRole === "admin" && org.status === "active";
 
   const [templates, emailSettings] = await Promise.all([
     loadMergedOrgEmailTemplates(org.id),
@@ -65,7 +63,7 @@ export default async function OrgEmailSettingsPage({
 
   return (
     <div className="space-y-4">
-      {effectiveRole === "admin" ? (
+      {effectiveRole === "admin" || effectiveRole === "platform_admin" ? (
         <nav
           aria-label="Settings sections"
           className="flex items-center gap-2 border-b border-[var(--brand-border)] pb-3"

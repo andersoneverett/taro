@@ -1,5 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { requireOrgRoleOrPlatformAdmin } from "@/lib/auth/guards";
+import {
+  requireOrgRole,
+  requireOrgRoleOrPlatformAdmin,
+} from "@/lib/auth/guards";
 import { loadOrgEmailSettings } from "@/lib/email/email-settings-data";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { updateEmailSettingsSchema } from "@/lib/validation/email-templates";
@@ -57,7 +60,7 @@ export async function PUT(
   context: RouteContext,
 ): Promise<NextResponse> {
   const { orgSlug } = await context.params;
-  const guard = await requireOrgRoleOrPlatformAdmin(request, {
+  const guard = await requireOrgRole(request, {
     orgSlug,
     allowedRoles: ["admin"],
     requireActiveOrg: true,

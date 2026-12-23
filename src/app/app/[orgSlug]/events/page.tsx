@@ -33,12 +33,17 @@ export default async function OrgEventsPage({ params }: OrgEventsPageProps) {
 
   const membership = auth.memberships.find((m) => m.org.id === org.id);
   const hasSupporterLink = auth.personAccounts.some((pa) => pa.org.id === org.id);
-  if (!membership) {
+  if (!membership && !auth.isPlatformAdmin) {
     redirect(hasSupporterLink ? `/app/${org.slug}/me` : "/app");
   }
-  if (membership.role === "admin" && auth.aal !== "aal2") {
+  if (
+    ((membership && membership.role === "admin") ||
+      (!membership && auth.isPlatformAdmin)) &&
+    auth.aal !== "aal2"
+  ) {
     redirect(mfaRedirectPath(auth, `/app/${org.slug}/events`));
   }
+  const isReadOnlyPlatformAdmin = !membership && auth.isPlatformAdmin;
 
   const { data: rows, error: eventsError } = await admin
     .from("events")
@@ -104,6 +109,7 @@ export default async function OrgEventsPage({ params }: OrgEventsPageProps) {
         orgSlug={org.slug}
         orgTimezone={org.timezone}
         isSuspended={org.status !== "active"}
+        isReadOnlyPlatformAdmin={isReadOnlyPlatformAdmin}
         initialEvents={initialEvents}
       />
     </div>
