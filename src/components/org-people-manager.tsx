@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { InlineConfirmButton } from "@/components/inline-confirm-button";
 import type { OrgStaffOwnerOption } from "@/lib/crm/supporter-data";
 
 export interface SupporterSummaryStats {
@@ -898,15 +899,17 @@ export function OrgPeopleManager({
                   />
                   {tag.name}
                   {canWrite ? (
-                    <button
-                      type="button"
-                      disabled={tagBusy}
-                      aria-label={`Delete tag ${tag.name}`}
-                      onClick={() => void handleDeleteTag(tag.id)}
-                      className="ml-1 text-red-700 hover:text-red-900 disabled:opacity-40"
-                    >
-                      ×
-                    </button>
+                    <InlineConfirmButton
+                      label="Delete Tag"
+                      ariaLabel={`Delete tag ${tag.name}`}
+                      confirmLabel={`Delete "${tag.name}" — removes from all supporters`}
+                      abortLabel="Keep Tag"
+                      busyLabel="Deleting..."
+                      size="md"
+                      busy={tagBusy}
+                      onConfirm={() => handleDeleteTag(tag.id)}
+                      className="ml-1"
+                    />
                   ) : null}
                 </span>
               ))
@@ -1022,7 +1025,7 @@ export function OrgPeopleManager({
                   onClick={() => setRenamingSegmentId(null)}
                   className="min-h-[32px] rounded-lg border border-[var(--brand-border)] px-2.5"
                 >
-                  Cancel
+                  Discard Changes
                 </button>
               </>
             ) : (
@@ -1040,14 +1043,14 @@ export function OrgPeopleManager({
                 >
                   Rename
                 </button>
-                <button
-                  type="button"
-                  disabled={segBusy}
-                  onClick={() => void handleDeleteSegment(activeSegment.id)}
-                  className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 font-semibold text-red-800 hover:bg-red-100"
-                >
-                  Delete Segment
-                </button>
+                <InlineConfirmButton
+                  label="Delete Segment"
+                  confirmLabel={`Delete "${activeSegment.name}" — removes saved filter`}
+                  abortLabel="Keep Segment"
+                  busyLabel="Deleting..."
+                  busy={segBusy}
+                  onConfirm={() => handleDeleteSegment(activeSegment.id)}
+                />
               </>
             )}
           </div>
@@ -1429,14 +1432,14 @@ export function OrgPeopleManager({
                           >
                             {busyDeleteId === person.person_id
                               ? "Deleting..."
-                              : "Confirm"}
+                              : "Delete Supporter"}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
                             className="min-h-[36px] rounded-lg border border-[var(--brand-border)] px-3 text-xs font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
                           >
-                            Cancel
+                            Keep Supporter
                           </button>
                         </div>
                       ) : (
@@ -1502,7 +1505,7 @@ export function OrgPeopleManager({
                     >
                       {assignSavingId === person.person_id
                         ? "Saving..."
-                        : "Save"}
+                        : "Save Assignment"}
                     </button>
                   </div>
                 ) : null}

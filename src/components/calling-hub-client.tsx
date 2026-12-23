@@ -711,7 +711,7 @@ export function CallingHubClient({
                     disabled={creatingSession || !newSessionTitle.trim()}
                     className="min-h-[40px] flex-1 rounded-lg bg-[var(--brand-primary)] px-3 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
                   >
-                    {creatingSession ? "Creating..." : "Create"}
+                    {creatingSession ? "Creating..." : "Create Session"}
                   </button>
                 </div>
                 {activeMode === "volunteer_recruitment" ? (
@@ -1022,7 +1022,7 @@ export function CallingHubClient({
                               onClick={() => setEditingScriptId(null)}
                               className="min-h-[36px] rounded-lg border border-[var(--brand-border)] px-3.5 text-xs font-semibold"
                             >
-                              Cancel
+                              Discard Changes
                             </button>
                           </div>
                         </div>

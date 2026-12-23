@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { InlineConfirmButton } from "@/components/inline-confirm-button";
 import type {
   BridgeEventOption,
   BridgeShiftOption,
@@ -413,10 +414,6 @@ export function FieldLogClient({
 
   async function handleDelete(entry: FieldLogEntryItem) {
     if (role !== "admin" || isSuspended) return;
-    const confirmed = window.confirm(
-      `Delete ${ACTIVITY_LABELS[entry.activity_type]} entry from ${entry.activity_date}? This cannot be undone.`,
-    );
-    if (!confirmed) return;
 
     setDeletingId(entry.id);
     setListError(null);
@@ -1045,14 +1042,14 @@ export function FieldLogClient({
                             </button>
                           ) : null}
                           {canDeleteRow ? (
-                            <button
-                              type="button"
-                              disabled={deletingId === entry.id}
-                              onClick={() => void handleDelete(entry)}
-                              className="text-xs font-semibold text-red-700 hover:underline disabled:opacity-50"
-                            >
-                              Delete
-                            </button>
+                            <InlineConfirmButton
+                              label="Delete Entry"
+                              confirmLabel={`Delete ${ACTIVITY_LABELS[entry.activity_type]} entry — cannot be undone`}
+                              abortLabel="Keep Entry"
+                              busyLabel="Deleting..."
+                              busy={deletingId === entry.id}
+                              onConfirm={() => handleDelete(entry)}
+                            />
                           ) : null}
                           {!canEditRow && !canDeleteRow ? (
                             <span className="text-[11px] text-[var(--brand-muted)]">

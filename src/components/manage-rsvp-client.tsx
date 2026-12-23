@@ -103,7 +103,7 @@ export function ManageRsvpClient({
       setFeedback("Shift canceled. A confirmation email is on its way.");
       await refresh();
     } catch {
-      setError("Network error while cancelling shift.");
+      setError("Network error while canceling shift.");
     } finally {
       setBusy(null);
     }
@@ -261,8 +261,8 @@ export function ManageRsvpClient({
                       className="min-h-[40px] rounded-lg bg-red-700 px-3.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50"
                     >
                       {busy === `cancel:${shift.id}`
-                        ? "Cancelling..."
-                        : "Confirm Cancel"}
+                        ? "Canceling..."
+                        : "Cancel Shift — emails confirmation"}
                     </button>
                     <button
                       type="button"

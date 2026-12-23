@@ -2,11 +2,21 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
   EventCheckInRoster,
   type RosterRsvpItem,
 } from "@/components/event-checkin-roster";
+import { InlineConfirmButton } from "@/components/inline-confirm-button";
+import {
+  formatEventStatusLabel,
+  formatEventTypeLabel,
+  formatEventVisibilityLabel,
+  formatLocationTypeLabel,
+  formatShiftStatusLabel,
+  formatTimezoneLabel,
+  pluralize,
+} from "@/lib/ui/format";
 
 export interface EventDetailShift {
   id: string;
@@ -54,7 +64,7 @@ export function EventDetailEditor({
   isSuspended,
   initialEvent,
   initialRsvps = [],
-  initialTab = "edit",
+  initialTab = "checkin",
 }: EventDetailEditorProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"checkin" | "edit">(initialTab);
@@ -72,6 +82,29 @@ export function EventDetailEditor({
   );
   const [hostName, setHostName] = useState(initialEvent.host_name ?? "");
   const [dayOffset, setDayOffset] = useState(7);
+
+  const confirmedVolunteerCount = useMemo(() => {
+    const activeShiftIds = new Set(
+      eventData.shifts.filter((s) => s.status === "active").map((s) => s.id),
+    );
+    const people = new Set<string>();
+    for (const rsvp of initialRsvps) {
+      if (rsvp.status === "confirmed" && activeShiftIds.has(rsvp.shift_id)) {
+        people.add(rsvp.person_id);
+      }
+    }
+    return people.size;
+  }, [eventData.shifts, initialRsvps]);
+
+  const confirmedCountByShift = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const rsvp of initialRsvps) {
+      if (rsvp.status === "confirmed") {
+        counts.set(rsvp.shift_id, (counts.get(rsvp.shift_id) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [initialRsvps]);
 
   const [newShiftStart, setNewShiftStart] = useState(() => {
     const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
@@ -197,7 +230,7 @@ export function EventDetailEditor({
       setFeedback("Event canceled. Upcoming confirmed volunteers will receive a cancelation email.");
       await reloadEvent();
     } catch {
-      setError("Network error while cancelling event.");
+      setError("Network error while canceling event.");
     } finally {
       setBusy(null);
     }
@@ -259,7 +292,7 @@ export function EventDetailEditor({
       setFeedback("Shift canceled.");
       await reloadEvent();
     } catch {
-      setError("Network error while cancelling shift.");
+      setError("Network error while canceling shift.");
     } finally {
       setBusy(null);
     }
@@ -303,7 +336,7 @@ export function EventDetailEditor({
       setEditingShiftId(null);
       setFeedback(
         data.queued_outbox_count
-          ? `Shift updated (${data.queued_outbox_count} notification(s) queued).`
+          ? `Shift updated (${pluralize(data.queued_outbox_count, "notification")} queued).`
           : "Shift updated.",
       );
       await reloadEvent();
@@ -329,7 +362,7 @@ export function EventDetailEditor({
           </h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--brand-muted)]">
             <span
-              className={`inline-flex rounded-full border px-2.5 py-0.5 font-semibold capitalize ${
+              className={`inline-flex rounded-full border px-2.5 py-0.5 font-semibold ${
                 eventData.status === "published"
                   ? "border-emerald-200 bg-emerald-50 text-emerald-900"
                   : eventData.status === "cancelled"
@@ -337,38 +370,37 @@ export function EventDetailEditor({
                     : "border-[var(--brand-border)] bg-[var(--brand-surface)] text-[var(--brand-ink)]"
               }`}
             >
-              {eventData.status}
+              {formatEventStatusLabel(eventData.status)}
             </span>
-            <span>Timezone: {orgTimezone}</span>
+            <span>Time zone: {formatTimezoneLabel(orgTimezone)}</span>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="number"
-            aria-label="Duplicate day offset"
-            value={dayOffset}
-            onChange={(e) => setDayOffset(Number(e.target.value))}
-            className="w-20 rounded-lg border border-[var(--brand-border)] bg-white px-2.5 py-2 text-xs"
-          />
+          <div className="flex items-center gap-1.5">
+            <input
+              id="duplicate-day-offset"
+              type="number"
+              min={1}
+              value={dayOffset}
+              onChange={(e) => setDayOffset(Number(e.target.value))}
+              className="w-16 rounded-lg border border-[var(--brand-border)] bg-white px-2.5 py-2 text-xs"
+            />
+            <label
+              htmlFor="duplicate-day-offset"
+              className="text-xs text-[var(--brand-muted)]"
+            >
+              days later
+            </label>
+          </div>
           <button
             type="button"
             disabled={isSuspended || busy === "duplicate"}
             onClick={handleDuplicate}
-            className="rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--brand-ink)] disabled:opacity-50"
+            className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--brand-ink)] disabled:opacity-50"
           >
-            Duplicate +{dayOffset}d
+            {busy === "duplicate" ? "Duplicating..." : "Duplicate Event"}
           </button>
-          {eventData.status !== "cancelled" ? (
-            <button
-              type="button"
-              disabled={locked || busy === "cancel_event"}
-              onClick={handleCancelEvent}
-              className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-800 disabled:opacity-50"
-            >
-              Cancel Event
-            </button>
-          ) : null}
         </div>
       </div>
 
@@ -412,303 +444,345 @@ export function EventDetailEditor({
           initialRsvps={initialRsvps}
         />
       ) : (
-      <>
-      {error ? (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}
-        </p>
-      ) : null}
-      {feedback ? (
-        <p role="status" className="rounded-lg border border-[var(--brand-accent)]/30 bg-[var(--brand-surface)] px-4 py-3 text-sm text-[var(--brand-ink)]">
-          {feedback}
-        </p>
-      ) : null}
+        <>
+          {error ? (
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              {error}
+            </p>
+          ) : null}
+          {feedback ? (
+            <p role="status" className="rounded-lg border border-[var(--brand-accent)]/30 bg-[var(--brand-surface)] px-4 py-3 text-sm text-[var(--brand-ink)]">
+              {feedback}
+            </p>
+          ) : null}
 
-      <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-[var(--brand-ink)]">Event Details</h2>
-        <form onSubmit={handleSave} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className="block text-sm font-medium">Title</label>
-            <input
-              required
-              disabled={locked}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Event Type</label>
-            <select
-              disabled={locked}
-              value={eventType}
-              onChange={(e) => setEventType(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
-            >
-              <option value="canvass">canvass</option>
-              <option value="phonebank">phonebank</option>
-              <option value="meeting">meeting</option>
-              <option value="training">training</option>
-              <option value="fundraiser">fundraiser</option>
-              <option value="other">other</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Location Type</label>
-            <select
-              disabled={locked}
-              value={locationType}
-              onChange={(e) =>
-                setLocationType(e.target.value as "in_person" | "virtual" | "hybrid")
-              }
-              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
-            >
-              <option value="in_person">in_person</option>
-              <option value="virtual">virtual</option>
-              <option value="hybrid">hybrid</option>
-            </select>
-          </div>
-          <div className="sm:col-span-2 space-y-2">
-            <label className="block text-sm font-medium">Street Address</label>
-            <input
-              disabled={locked}
-              value={addressText}
-              onChange={(e) => setAddressText(e.target.value)}
-              className="w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
-            />
-            <label className="inline-flex items-center gap-2 text-sm text-[var(--brand-muted)]">
-              <input
-                type="checkbox"
-                disabled={locked}
-                checked={addressPublic}
-                onChange={(e) => setAddressPublic(e.target.checked)}
+          <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-semibold text-[var(--brand-ink)]">Event Details</h2>
+            <form onSubmit={handleSave} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="block text-sm font-medium">Title</label>
+                <input
+                  required
+                  disabled={locked}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Event Type</label>
+                <select
+                  disabled={locked}
+                  value={eventType}
+                  onChange={(e) => setEventType(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
+                >
+                  {(["canvass", "phonebank", "meeting", "training", "fundraiser", "other"] as const).map(
+                    (t) => (
+                      <option key={t} value={t}>
+                        {formatEventTypeLabel(t)}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Location Type</label>
+                <select
+                  disabled={locked}
+                  value={locationType}
+                  onChange={(e) =>
+                    setLocationType(e.target.value as "in_person" | "virtual" | "hybrid")
+                  }
+                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
+                >
+                  {(["in_person", "virtual", "hybrid"] as const).map((loc) => (
+                    <option key={loc} value={loc}>
+                      {formatLocationTypeLabel(loc)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-2 space-y-2">
+                <label className="block text-sm font-medium">Street Address</label>
+                <input
+                  disabled={locked}
+                  value={addressText}
+                  onChange={(e) => setAddressText(e.target.value)}
+                  className="w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
+                />
+                <label className="inline-flex items-center gap-2 text-sm text-[var(--brand-muted)]">
+                  <input
+                    type="checkbox"
+                    disabled={locked}
+                    checked={addressPublic}
+                    onChange={(e) => setAddressPublic(e.target.checked)}
+                  />
+                  Show street address publicly (uncheck to hide until RSVP)
+                </label>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-sm font-medium">Join URL (https://)</label>
+                <input
+                  type="url"
+                  disabled={locked}
+                  value={joinUrl}
+                  onChange={(e) => setJoinUrl(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Visibility</label>
+                <select
+                  disabled={locked}
+                  value={visibility}
+                  onChange={(e) => setVisibility(e.target.value as "public" | "unlisted")}
+                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
+                >
+                  {(["public", "unlisted"] as const).map((v) => (
+                    <option key={v} value={v}>
+                      {formatEventVisibilityLabel(v)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Status</label>
+                <select
+                  disabled={locked}
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as "draft" | "published")}
+                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
+                >
+                  {(["draft", "published"] as const).map((s) => (
+                    <option key={s} value={s}>
+                      {formatEventStatusLabel(s)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-sm font-medium">Host Name</label>
+                <input
+                  disabled={locked}
+                  value={hostName}
+                  onChange={(e) => setHostName(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-sm font-medium">Description (Markdown)</label>
+                <textarea
+                  rows={4}
+                  disabled={locked}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <button
+                  type="submit"
+                  disabled={locked || busy === "save"}
+                  className="rounded-lg bg-[var(--brand-primary)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                >
+                  {busy === "save" ? "Saving..." : "Save Event"}
+                </button>
+              </div>
+            </form>
+
+            <div className="mt-6 border-t border-[var(--brand-border)] pt-4">
+              <p className="text-xs font-semibold tracking-wider text-[var(--brand-muted)] uppercase">
+                Description Preview
+              </p>
+              <div
+                className="prose prose-sm mt-2 max-w-none text-[var(--brand-ink)]"
+                dangerouslySetInnerHTML={{ __html: eventData.description_html }}
               />
-              Show street address publicly (uncheck to mask until RSVP)
-            </label>
-          </div>
-          <div className="sm:col-span-2">
-            <label className="block text-sm font-medium">Join URL (https://)</label>
-            <input
-              type="url"
-              disabled={locked}
-              value={joinUrl}
-              onChange={(e) => setJoinUrl(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Visibility</label>
-            <select
-              disabled={locked}
-              value={visibility}
-              onChange={(e) => setVisibility(e.target.value as "public" | "unlisted")}
-              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
-            >
-              <option value="public">public</option>
-              <option value="unlisted">unlisted</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Status</label>
-            <select
-              disabled={locked}
-              value={status}
-              onChange={(e) => setStatus(e.target.value as "draft" | "published")}
-              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
-            >
-              <option value="draft">draft</option>
-              <option value="published">published</option>
-            </select>
-          </div>
-          <div className="sm:col-span-2">
-            <label className="block text-sm font-medium">Host Name</label>
-            <input
-              disabled={locked}
-              value={hostName}
-              onChange={(e) => setHostName(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="block text-sm font-medium">Description (Markdown)</label>
-            <textarea
-              rows={4}
-              disabled={locked}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <button
-              type="submit"
-              disabled={locked || busy === "save"}
-              className="rounded-lg bg-[var(--brand-primary)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
-            >
-              {busy === "save" ? "Saving..." : "Save Event"}
-            </button>
-          </div>
-        </form>
+            </div>
+          </section>
 
-        <div className="mt-6 border-t border-[var(--brand-border)] pt-4">
-          <p className="text-xs font-semibold tracking-wider text-[var(--brand-muted)] uppercase">
-            Sanitized Markdown Preview
-          </p>
-          <div
-            className="prose prose-sm mt-2 max-w-none text-[var(--brand-ink)]"
-            dangerouslySetInnerHTML={{ __html: eventData.description_html }}
-          />
-        </div>
-      </section>
+          <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-semibold text-[var(--brand-ink)]">
+              Shifts ({eventData.shifts.length})
+            </h2>
 
-      <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-[var(--brand-ink)]">
-          Shifts ({eventData.shifts.length})
-        </h2>
+            <form onSubmit={handleAddShift} className="mt-4 flex flex-wrap items-end gap-3 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
+              <div>
+                <label className="block text-xs text-[var(--brand-muted)]">Start</label>
+                <input
+                  type="datetime-local"
+                  required
+                  disabled={locked}
+                  value={newShiftStart}
+                  onChange={(e) => setNewShiftStart(e.target.value)}
+                  className="mt-1 rounded border border-[var(--brand-border)] bg-white px-2.5 py-1.5 text-xs disabled:bg-gray-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[var(--brand-muted)]">End</label>
+                <input
+                  type="datetime-local"
+                  required
+                  disabled={locked}
+                  value={newShiftEnd}
+                  onChange={(e) => setNewShiftEnd(e.target.value)}
+                  className="mt-1 rounded border border-[var(--brand-border)] bg-white px-2.5 py-1.5 text-xs disabled:bg-gray-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[var(--brand-muted)]">Capacity</label>
+                <input
+                  type="number"
+                  min={1}
+                  disabled={locked}
+                  value={newShiftCap}
+                  onChange={(e) => setNewShiftCap(e.target.value)}
+                  placeholder="Unlimited"
+                  className="mt-1 w-24 rounded border border-[var(--brand-border)] bg-white px-2.5 py-1.5 text-xs disabled:bg-gray-100"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={locked || busy === "add_shift"}
+                className="rounded-lg bg-[var(--brand-primary)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                Add Shift
+              </button>
+            </form>
 
-        <form onSubmit={handleAddShift} className="mt-4 flex flex-wrap items-end gap-3 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
-          <div>
-            <label className="block text-xs text-[var(--brand-muted)]">Start</label>
-            <input
-              type="datetime-local"
-              required
-              disabled={locked}
-              value={newShiftStart}
-              onChange={(e) => setNewShiftStart(e.target.value)}
-              className="mt-1 rounded border border-[var(--brand-border)] bg-white px-2.5 py-1.5 text-xs disabled:bg-gray-100"
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-[var(--brand-muted)]">End</label>
-            <input
-              type="datetime-local"
-              required
-              disabled={locked}
-              value={newShiftEnd}
-              onChange={(e) => setNewShiftEnd(e.target.value)}
-              className="mt-1 rounded border border-[var(--brand-border)] bg-white px-2.5 py-1.5 text-xs disabled:bg-gray-100"
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-[var(--brand-muted)]">Capacity</label>
-            <input
-              type="number"
-              min={1}
-              disabled={locked}
-              value={newShiftCap}
-              onChange={(e) => setNewShiftCap(e.target.value)}
-              placeholder="Unlimited"
-              className="mt-1 w-24 rounded border border-[var(--brand-border)] bg-white px-2.5 py-1.5 text-xs disabled:bg-gray-100"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={locked || busy === "add_shift"}
-            className="rounded-lg bg-[var(--brand-primary)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
-          >
-            Add Shift
-          </button>
-        </form>
-
-        <ul className="mt-4 divide-y divide-[var(--brand-border)]">
-          {eventData.shifts.map((shift) => {
-            const isEditing = editingShiftId === shift.id;
-            return (
-              <li key={shift.id} className="space-y-3 py-3 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-medium text-[var(--brand-ink)]">
-                      {new Date(shift.starts_at).toLocaleString()} –{" "}
-                      {new Date(shift.ends_at).toLocaleString()}
-                    </p>
-                    <p className="text-xs text-[var(--brand-muted)]">
-                      Status: {shift.status} · Capacity:{" "}
-                      {shift.capacity ?? "unlimited"} · Sequence:{" "}
-                      {shift.sequence}
-                    </p>
-                  </div>
-                  {shift.status === "active" ? (
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        disabled={locked}
-                        onClick={() =>
-                          isEditing
-                            ? setEditingShiftId(null)
-                            : startEditingShift(shift)
-                        }
-                        className="rounded border border-[var(--brand-border)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--brand-ink)] disabled:opacity-50"
-                      >
-                        {isEditing ? "Close" : "Edit"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={locked || busy === `cancel_shift:${shift.id}`}
-                        onClick={() => handleCancelShift(shift.id)}
-                        className="rounded border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-800 disabled:opacity-50"
-                      >
-                        Cancel Shift
-                      </button>
+            <ul className="mt-4 divide-y divide-[var(--brand-border)]">
+              {eventData.shifts.map((shift) => {
+                const isEditing = editingShiftId === shift.id;
+                const shiftConfirmedCount = confirmedCountByShift.get(shift.id) ?? 0;
+                const cancelShiftConfirmLabel =
+                  shiftConfirmedCount > 0
+                    ? `Cancel shift — emails ${pluralize(shiftConfirmedCount, "volunteer")}`
+                    : "Cancel shift — removes this slot";
+                return (
+                  <li key={shift.id} className="space-y-3 py-3 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="font-medium text-[var(--brand-ink)]">
+                          {new Date(shift.starts_at).toLocaleString()} –{" "}
+                          {new Date(shift.ends_at).toLocaleString()}
+                        </p>
+                        <p className="text-xs text-[var(--brand-muted)]">
+                          Status: {formatShiftStatusLabel(shift.status)} · Capacity:{" "}
+                          {shift.capacity ?? "Unlimited"}
+                        </p>
+                      </div>
+                      {shift.status === "active" ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={locked}
+                            onClick={() =>
+                              isEditing
+                                ? setEditingShiftId(null)
+                                : startEditingShift(shift)
+                            }
+                            className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--brand-ink)] disabled:opacity-50"
+                          >
+                            {isEditing ? "Discard Changes" : "Edit Shift"}
+                          </button>
+                          <InlineConfirmButton
+                            label="Cancel Shift"
+                            confirmLabel={cancelShiftConfirmLabel}
+                            abortLabel="Keep Shift"
+                            busyLabel="Canceling..."
+                            busy={busy === `cancel_shift:${shift.id}`}
+                            disabled={locked}
+                            onConfirm={() => handleCancelShift(shift.id)}
+                          />
+                        </div>
+                      ) : null}
                     </div>
-                  ) : null}
-                </div>
 
-                {isEditing ? (
-                  <div className="flex flex-wrap items-end gap-2 rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-3">
-                    <div>
-                      <label className="block text-xs text-[var(--brand-muted)]">
-                        Start
-                      </label>
-                      <input
-                        type="datetime-local"
-                        disabled={locked}
-                        value={editShiftStart}
-                        onChange={(e) => setEditShiftStart(e.target.value)}
-                        className="mt-1 rounded border border-[var(--brand-border)] bg-white px-2 py-1 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-[var(--brand-muted)]">
-                        End
-                      </label>
-                      <input
-                        type="datetime-local"
-                        disabled={locked}
-                        value={editShiftEnd}
-                        onChange={(e) => setEditShiftEnd(e.target.value)}
-                        className="mt-1 rounded border border-[var(--brand-border)] bg-white px-2 py-1 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-[var(--brand-muted)]">
-                        Capacity
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        disabled={locked}
-                        value={editShiftCap}
-                        onChange={(e) => setEditShiftCap(e.target.value)}
-                        placeholder="Unlimited"
-                        className="mt-1 w-24 rounded border border-[var(--brand-border)] bg-white px-2 py-1 text-xs"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      disabled={locked || busy === `save_shift:${shift.id}`}
-                      onClick={() => handleSaveShift(shift.id)}
-                      className="rounded bg-[var(--brand-primary)] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-                    >
-                      Save Shift
-                    </button>
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-      </>
+                    {isEditing ? (
+                      <div className="flex flex-wrap items-end gap-2 rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-3">
+                        <div>
+                          <label className="block text-xs text-[var(--brand-muted)]">
+                            Start
+                          </label>
+                          <input
+                            type="datetime-local"
+                            disabled={locked}
+                            value={editShiftStart}
+                            onChange={(e) => setEditShiftStart(e.target.value)}
+                            className="mt-1 rounded border border-[var(--brand-border)] bg-white px-2 py-1 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-[var(--brand-muted)]">
+                            End
+                          </label>
+                          <input
+                            type="datetime-local"
+                            disabled={locked}
+                            value={editShiftEnd}
+                            onChange={(e) => setEditShiftEnd(e.target.value)}
+                            className="mt-1 rounded border border-[var(--brand-border)] bg-white px-2 py-1 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-[var(--brand-muted)]">
+                            Capacity
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            disabled={locked}
+                            value={editShiftCap}
+                            onChange={(e) => setEditShiftCap(e.target.value)}
+                            placeholder="Unlimited"
+                            className="mt-1 w-24 rounded border border-[var(--brand-border)] bg-white px-2 py-1 text-xs"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          disabled={locked || busy === `save_shift:${shift.id}`}
+                          onClick={() => handleSaveShift(shift.id)}
+                          className="min-h-[36px] rounded-lg bg-[var(--brand-primary)] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                        >
+                          Save Shift
+                        </button>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          {eventData.status !== "cancelled" ? (
+            <section className="rounded-2xl border border-red-200 bg-red-50/40 p-6 shadow-sm">
+              <h2 className="text-base font-semibold text-red-900">Danger Zone</h2>
+              <p className="mt-1 text-sm text-red-800">
+                Canceling this event closes all shifts to new signups
+                {confirmedVolunteerCount > 0
+                  ? ` and sends a cancelation email to ${pluralize(confirmedVolunteerCount, "confirmed volunteer")}.`
+                  : "."}
+              </p>
+              <div className="mt-4">
+                <InlineConfirmButton
+                  label="Cancel Event"
+                  confirmLabel={
+                    confirmedVolunteerCount > 0
+                      ? `Cancel event — emails ${pluralize(confirmedVolunteerCount, "volunteer")}`
+                      : "Cancel event — stops new signups"
+                  }
+                  abortLabel="Keep Event"
+                  busyLabel="Canceling..."
+                  size="md"
+                  busy={busy === "cancel_event"}
+                  disabled={locked}
+                  onConfirm={handleCancelEvent}
+                />
+              </div>
+            </section>
+          ) : null}
+        </>
       )}
     </div>
   );

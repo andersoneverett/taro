@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { InlineConfirmButton } from "@/components/inline-confirm-button";
 import {
   DEBRIEF_ISSUE_TAGS,
   DEBRIEF_TURNOUT_VIBES,
@@ -510,7 +511,7 @@ export function ShiftDebriefsPanel({
                         onClick={() => setEditingId(null)}
                         className="min-h-[36px] rounded-lg border border-[var(--brand-border)] px-3.5 text-xs font-semibold"
                       >
-                        Cancel
+                        Discard Changes
                       </button>
                     </div>
                   </div>
@@ -557,14 +558,14 @@ export function ShiftDebriefsPanel({
                           </button>
                         ) : null}
                         {canDeleteAny ? (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void handleDelete(d.id)}
-                            className="min-h-[32px] rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-800 hover:bg-red-100 disabled:opacity-50"
-                          >
-                            Delete
-                          </button>
+                          <InlineConfirmButton
+                            label="Delete Debrief"
+                            confirmLabel="Delete debrief — removes this record"
+                            abortLabel="Keep Debrief"
+                            busyLabel="Deleting..."
+                            busy={busy}
+                            onConfirm={() => handleDelete(d.id)}
+                          />
                         ) : null}
                       </div>
                     </div>

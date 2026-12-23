@@ -500,7 +500,7 @@ export function EventCheckInRoster({
                 onClick={() => setConfirmBulkNoShow(false)}
                 className="min-h-[48px] rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm font-medium text-[var(--brand-ink)]"
               >
-                Cancel
+                Keep Confirmed
               </button>
             </div>
           )}

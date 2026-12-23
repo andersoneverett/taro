@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { humanizeApiError, humanizeZodError } from "@/lib/api/errors";
 import { requireOrgRole } from "@/lib/auth/guards";
 import {
   InviteConflictError,
   inviteOrAddOrgMember,
 } from "@/lib/auth/invite";
-import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { listEnrichedOrgMembers } from "@/lib/members";
 import { inviteMemberSchema } from "@/lib/validation/org";
 
 interface RouteContext {
@@ -25,39 +26,19 @@ export async function GET(
     return guard.response;
   }
 
-  const admin = createSupabaseAdminClient();
-  const [{ data: members, error }, { data: capRows, error: capErr }] =
-    await Promise.all([
-      admin.rpc("list_org_members", {
-        p_org_id: guard.org.id,
-      }),
-      admin
-        .from("memberships")
-        .select("id, can_call_time")
-        .eq("org_id", guard.org.id),
-    ]);
-
-  if (error || capErr) {
+  const { members, error } = await listEnrichedOrgMembers(guard.org.id);
+  if (error) {
     return guard.applyCookies(
       NextResponse.json(
-        { error: "Failed to load members" },
+        { error },
         { status: 500, headers: { "Cache-Control": "no-store" } },
       ),
     );
   }
 
-  const capMap = new Map(
-    (capRows ?? []).map((row) => [row.id, Boolean(row.can_call_time)]),
-  );
-
   return guard.applyCookies(
     NextResponse.json(
-      {
-        members: (members ?? []).map((member) => ({
-          ...member,
-          can_call_time: capMap.get(member.membership_id) ?? false,
-        })),
-      },
+      { members },
       { status: 200, headers: { "Cache-Control": "no-store" } },
     ),
   );
@@ -82,7 +63,7 @@ export async function POST(
     body = await request.json();
   } catch {
     return guard.applyCookies(
-      NextResponse.json({ error: "Invalid JSON body" }, { status: 400 }),
+      NextResponse.json({ error: "Invalid request body." }, { status: 400 }),
     );
   }
 
@@ -90,7 +71,7 @@ export async function POST(
   if (!parsed.success) {
     return guard.applyCookies(
       NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? "Invalid invite details" },
+        { error: humanizeZodError(parsed.error, "Please check the invite details.") },
         { status: 400 },
       ),
     );
@@ -110,9 +91,12 @@ export async function POST(
         NextResponse.json({ error: err.message, code: "already_member" }, { status: 409 }),
       );
     }
-    const message = err instanceof Error ? err.message : "Failed to invite member";
+    const mapped = humanizeApiError(err, {
+      route: "POST /api/orgs/[orgSlug]/members",
+      fallbackMessage: "We couldn't send that invitation right now. Please try again.",
+    });
     return guard.applyCookies(
-      NextResponse.json({ error: message }, { status: 500 }),
+      NextResponse.json({ error: mapped.error }, { status: mapped.status }),
     );
   }
 }

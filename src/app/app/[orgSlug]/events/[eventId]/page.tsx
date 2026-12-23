@@ -19,7 +19,7 @@ export default async function EventDetailPage({
   const { orgSlug, eventId } = await params;
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const initialTab: "checkin" | "edit" =
-    resolvedSearchParams?.tab === "checkin" ? "checkin" : "edit";
+    resolvedSearchParams?.tab === "edit" ? "edit" : "checkin";
   const supabase = await createSupabaseServerClient();
   const auth = await resolveAuthState(supabase);
   if (!auth) {

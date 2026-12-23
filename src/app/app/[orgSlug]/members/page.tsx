@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { OrgMembersManager } from "@/components/org-members-manager";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
+import { listEnrichedOrgMembers } from "@/lib/members";
 import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
@@ -41,20 +42,7 @@ export default async function OrgMembersPage({ params }: OrgMembersPageProps) {
     redirect(mfaRedirectPath(auth, `/app/${org.slug}/members`));
   }
 
-  const [{ data: members }, { data: capRows }] = await Promise.all([
-    admin.rpc("list_org_members", {
-      p_org_id: org.id,
-    }),
-    admin.from("memberships").select("id, can_call_time").eq("org_id", org.id),
-  ]);
-
-  const capMap = new Map(
-    (capRows ?? []).map((row) => [row.id, Boolean(row.can_call_time)]),
-  );
-  const initialMembers = (members ?? []).map((member) => ({
-    ...member,
-    can_call_time: capMap.get(member.membership_id) ?? false,
-  }));
+  const { members: initialMembers } = await listEnrichedOrgMembers(org.id);
 
   return (
     <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-8 shadow-sm">
@@ -63,8 +51,9 @@ export default async function OrgMembersPage({ params }: OrgMembersPageProps) {
       </h1>
       <p className="mt-1 text-sm text-[var(--brand-muted)]">
         Invite admins and organizers to <strong>{org.name}</strong>. Enabling
-        Call Time / Donor Access on an organizer requires an authenticator app (2FA) for financial actions. The last remaining admin
-        cannot be removed or demoted.
+        Call Time / Donor Access on an organizer requires an authenticator app
+        (2FA) for financial actions. The last remaining admin cannot be removed
+        or demoted.
       </p>
       <OrgMembersManager
         orgSlug={org.slug}

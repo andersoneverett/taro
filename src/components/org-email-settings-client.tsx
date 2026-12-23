@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { InlineConfirmButton } from "@/components/inline-confirm-button";
 import type {
   MergedOrgEmailTemplate,
   OrgEmailSettingsData,
@@ -586,14 +587,17 @@ export function OrgEmailSettingsClient({
                     >
                       {savingTemplate ? "Saving..." : "Save Template"}
                     </button>
-                    <button
-                      type="button"
-                      disabled={!selected.isCustomized || resettingTemplate}
-                      onClick={() => void handleResetTemplate()}
-                      className="min-h-[44px] rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-canvas)] disabled:opacity-50"
-                    >
-                      {resettingTemplate ? "Resetting..." : "Reset to Default"}
-                    </button>
+                    <InlineConfirmButton
+                      label="Reset Template"
+                      confirmLabel="Reset template — your custom copy is deleted"
+                      abortLabel="Keep Custom Copy"
+                      busyLabel="Resetting..."
+                      variant="warning"
+                      size="md"
+                      busy={resettingTemplate}
+                      disabled={!selected.isCustomized}
+                      onConfirm={() => handleResetTemplate()}
+                    />
                   </>
                 ) : null}
 

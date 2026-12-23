@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
+import { InlineConfirmButton } from "@/components/inline-confirm-button";
 import type {
   OrgStaffOwnerOption,
   StaffPersonProjection,
@@ -1034,14 +1035,14 @@ export function SupporterProfileClient({
                     onClick={handleDeletePerson}
                     className="min-h-[40px] rounded-xl bg-red-700 px-3.5 text-xs font-semibold text-white hover:bg-red-800"
                   >
-                    Confirm Delete
+                    Delete Supporter
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDeletePerson(false)}
                     className="min-h-[40px] rounded-xl border border-[var(--brand-border)] px-3 text-xs font-medium text-[var(--brand-ink)]"
                   >
-                    Cancel
+                    Keep Supporter
                   </button>
                 </div>
               ) : (
@@ -1322,23 +1323,24 @@ export function SupporterProfileClient({
               </button>
               {canClearDnc ? (
                 <>
-                  <button
-                    type="button"
-                    disabled={referralBusy}
-                    onClick={() => void handleRotateReferralLink()}
-                    className="min-h-[38px] rounded-xl border border-[var(--brand-border)] px-3.5 text-xs font-semibold hover:bg-[var(--brand-surface)] disabled:opacity-50"
-                  >
-                    Rotate
-                  </button>
+                  <InlineConfirmButton
+                    label="Rotate Link"
+                    confirmLabel="Rotate link — previously shared links stop working"
+                    abortLabel="Keep Current Link"
+                    busyLabel="Rotating..."
+                    variant="warning"
+                    busy={referralBusy}
+                    onConfirm={() => handleRotateReferralLink()}
+                  />
                   {referralUrl ? (
-                    <button
-                      type="button"
-                      disabled={referralBusy}
-                      onClick={() => void handleRevokeReferralLink()}
-                      className="min-h-[38px] rounded-xl border border-red-200 bg-red-50 px-3.5 text-xs font-semibold text-red-800 hover:bg-red-100 disabled:opacity-50"
-                    >
-                      Revoke
-                    </button>
+                    <InlineConfirmButton
+                      label="Revoke Link"
+                      confirmLabel="Revoke link — previously shared links stop working"
+                      abortLabel="Keep Link"
+                      busyLabel="Revoking..."
+                      busy={referralBusy}
+                      onConfirm={() => handleRevokeReferralLink()}
+                    />
                   ) : null}
                 </>
               ) : null}
@@ -1387,19 +1389,19 @@ export function SupporterProfileClient({
                             !(extDrafts[sys] ?? "").trim()
                           }
                           onClick={() => void handleSaveExternalId(sys)}
-                          className="min-h-[34px] rounded-lg bg-[var(--brand-primary)] px-3 font-semibold text-white disabled:opacity-40"
+                          className="min-h-[36px] rounded-lg bg-[var(--brand-primary)] px-3 font-semibold text-white disabled:opacity-40"
                         >
-                          Save
+                          Save ID
                         </button>
                         {stored ? (
-                          <button
-                            type="button"
-                            disabled={extBusySystem === sys}
-                            onClick={() => void handleDeleteExternalId(sys)}
-                            className="min-h-[34px] rounded-lg border border-red-200 bg-red-50 px-2.5 font-semibold text-red-800 disabled:opacity-40"
-                          >
-                            Remove
-                          </button>
+                          <InlineConfirmButton
+                            label="Remove ID"
+                            confirmLabel={`Remove ${EXTERNAL_SYSTEM_LABELS[sys] ?? sys} ID`}
+                            abortLabel="Keep ID"
+                            busyLabel="Removing..."
+                            busy={extBusySystem === sys}
+                            onConfirm={() => handleDeleteExternalId(sys)}
+                          />
                         ) : null}
                       </>
                     ) : null}
@@ -2000,14 +2002,14 @@ export function SupporterProfileClient({
                           onClick={() => void saveEditedActivity(act)}
                           className="min-h-[36px] rounded-lg bg-[var(--brand-primary)] px-3.5 text-xs font-semibold text-white"
                         >
-                          Save
+                          Save Activity
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingActivityId(null)}
                           className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-white px-3.5 text-xs font-medium"
                         >
-                          Cancel
+                          Discard Changes
                         </button>
                       </div>
                     </div>
@@ -2069,14 +2071,14 @@ export function SupporterProfileClient({
                           >
                             Edit
                           </button>
-                          <button
-                            type="button"
-                            disabled={busyActivity}
-                            onClick={() => void handleDeleteActivity(act.id)}
-                            className="min-h-[32px] rounded-lg border border-red-200 bg-red-50 px-2.5 text-xs font-semibold text-red-800 hover:bg-red-100 disabled:opacity-50"
-                          >
-                            Delete
-                          </button>
+                          <InlineConfirmButton
+                            label="Delete Activity"
+                            confirmLabel="Delete activity — removes from timeline"
+                            abortLabel="Keep Activity"
+                            busyLabel="Deleting..."
+                            busy={busyActivity}
+                            onConfirm={() => handleDeleteActivity(act.id)}
+                          />
                         </div>
                       ) : null}
                     </div>

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { TaroLogo } from "@/components/brand";
+import { InlineConfirmButton } from "@/components/inline-confirm-button";
 import {
   COMMON_TIMEZONES,
   formatOrgStatusLabel,
@@ -397,24 +398,36 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
                   {formatTimezoneLabel(org.timezone)} · Contact: {org.contact_email || "—"}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={busyId === `status:${org.id}`}
-                  onClick={() => handleToggleStatus(org)}
-                  className="rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-border)]/50 disabled:opacity-60"
-                >
-                  {org.status === "active" ? "Suspend" : "Reactivate"}
-                </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {org.status === "active" ? (
+                  <InlineConfirmButton
+                    label="Suspend Org"
+                    confirmLabel="Suspend org — disables edits and public RSVPs"
+                    abortLabel="Keep Active"
+                    busyLabel="Suspending..."
+                    variant="warning"
+                    busy={busyId === `status:${org.id}`}
+                    onConfirm={() => handleToggleStatus(org)}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busyId === `status:${org.id}`}
+                    onClick={() => handleToggleStatus(org)}
+                    className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-border)]/50 disabled:opacity-60"
+                  >
+                    Reactivate Org
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
                     setDeleteTarget(org);
                     setConfirmSlug("");
                   }}
-                  className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-800 hover:bg-red-100"
+                  className="min-h-[36px] rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-800 hover:bg-red-100"
                 >
-                  Delete
+                  Delete Org
                 </button>
               </div>
             </div>
@@ -444,14 +457,15 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
                           {adm.is_deleted ? " · deleted" : ""}
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        disabled={busyId === `mfa:${org.id}:${adm.user_id}`}
-                        onClick={() => handleResetMfa(org, adm.user_id)}
-                        className="rounded border border-[var(--brand-border)] bg-white px-2.5 py-1 text-xs font-medium text-[var(--brand-primary)] hover:bg-[var(--brand-surface)] disabled:opacity-60"
-                      >
-                        Reset 2FA
-                      </button>
+                      <InlineConfirmButton
+                        label="Reset 2FA"
+                        confirmLabel="Reset MFA — removes their authenticator"
+                        abortLabel="Keep 2FA"
+                        busyLabel="Resetting..."
+                        variant="warning"
+                        busy={busyId === `mfa:${org.id}:${adm.user_id}`}
+                        onConfirm={() => handleResetMfa(org, adm.user_id)}
+                      />
                     </li>
                   ))}
                 </ul>

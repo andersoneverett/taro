@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { InlineConfirmButton } from "@/components/inline-confirm-button";
 
 export interface EventListShift {
   id: string;
@@ -550,14 +551,15 @@ export function EventsManager({
                   Duplicate next week
                 </button>
                 {ev.status !== "cancelled" ? (
-                  <button
-                    type="button"
-                    disabled={isSuspended || busyId === `cancel:${ev.id}`}
-                    onClick={() => handleCancel(ev.id)}
-                    className="inline-flex min-h-[38px] items-center rounded-lg border border-red-200 bg-red-50 px-3.5 text-xs font-semibold text-red-800 hover:bg-red-100 disabled:opacity-50"
-                  >
-                    Cancel
-                  </button>
+                  <InlineConfirmButton
+                    label="Cancel Event"
+                    confirmLabel="Cancel event — emails confirmed volunteers"
+                    abortLabel="Keep Event"
+                    busyLabel="Canceling..."
+                    busy={busyId === `cancel:${ev.id}`}
+                    disabled={isSuspended}
+                    onConfirm={() => handleCancel(ev.id)}
+                  />
                 ) : null}
               </div>
             </article>
