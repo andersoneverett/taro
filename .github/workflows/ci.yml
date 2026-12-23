@@ -19,6 +19,7 @@ jobs:
       TOKEN_SECRET_MIN_VERSION: "1"
       RATE_LIMIT_SALT: ci-rate-limit-salt-placeholder-1234
       RESEND_API_KEY: re_ci_placeholder
+      EMAIL_FROM_ADDRESS: "Taro <noreply@taro.test>"
       RESEND_WEBHOOK_SECRET: whsec_ci_placeholder
       TURNSTILE_SECRET_KEY: ci-turnstile-secret-placeholder
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: ci-turnstile-site-placeholder

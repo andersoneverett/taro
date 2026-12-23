@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AdminConsole, type AdminOrgItem } from "@/components/admin-console";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
+import { isEmailSenderConfigured } from "@/lib/email/resend";
 import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
@@ -50,8 +51,23 @@ export default async function AdminPage() {
     }),
   );
 
+  const emailSenderConfigured = isEmailSenderConfigured();
+
   return (
     <main className="mx-auto min-h-screen max-w-5xl px-6 py-10">
+      {!emailSenderConfigured ? (
+        <div
+          role="alert"
+          className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-900 shadow-sm"
+        >
+          <p className="font-bold">Email sender address is not configured</p>
+          <p className="mt-1">
+            Set <code className="font-mono text-xs">EMAIL_FROM_ADDRESS</code> to
+            a verified sender address. Outgoing RSVP confirmations, reminders,
+            and digests will fail until it is configured.
+          </p>
+        </div>
+      ) : null}
       <AdminConsole initialOrgs={initialOrgs} operatorEmail={auth.email} />
     </main>
   );

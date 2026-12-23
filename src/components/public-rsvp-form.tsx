@@ -22,6 +22,17 @@ interface PublicRsvpFormProps {
   shifts: ShiftOption[];
 }
 
+export function isUsableTurnstileSiteKey(siteKey: string): boolean {
+  const trimmed = siteKey.trim();
+  if (!trimmed) {
+    return false;
+  }
+  if (/^(replace[-_]with|local[-_]dev)/i.test(trimmed)) {
+    return false;
+  }
+  return true;
+}
+
 declare global {
   interface Window {
     turnstile?: {
@@ -31,9 +42,12 @@ declare global {
           sitekey: string;
           callback: (token: string) => void;
           "expired-callback"?: () => void;
+          "error-callback"?: () => boolean | void;
+          "unsupported-callback"?: () => void;
         },
       ) => string;
       reset?: (widgetId: string) => void;
+      remove?: (widgetId: string) => void;
     };
   }
 }
@@ -52,6 +66,9 @@ export function PublicRsvpForm({
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileUnavailable, setTurnstileUnavailable] = useState(
+    () => !isUsableTurnstileSiteKey(turnstileSiteKey),
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<{
@@ -63,15 +80,44 @@ export function PublicRsvpForm({
   const widgetIdRef = useRef<string | null>(null);
   const buttonInk = getContrastInk(brandColor);
 
+  function hideBrokenTurnstile() {
+    if (widgetIdRef.current && window.turnstile?.remove) {
+      try {
+        window.turnstile.remove(widgetIdRef.current);
+      } catch {
+        // Ignore widget cleanup failures.
+      }
+      widgetIdRef.current = null;
+    }
+    setTurnstileToken("");
+    setTurnstileUnavailable(true);
+  }
+
   function renderTurnstile() {
-    if (!turnstileRef.current || !window.turnstile || widgetIdRef.current) {
+    if (
+      turnstileUnavailable ||
+      !turnstileRef.current ||
+      !window.turnstile ||
+      widgetIdRef.current
+    ) {
       return;
     }
-    widgetIdRef.current = window.turnstile.render(turnstileRef.current, {
-      sitekey: turnstileSiteKey,
-      callback: (token: string) => setTurnstileToken(token),
-      "expired-callback": () => setTurnstileToken(""),
-    });
+    try {
+      widgetIdRef.current = window.turnstile.render(turnstileRef.current, {
+        sitekey: turnstileSiteKey.trim(),
+        callback: (token: string) => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(""),
+        "error-callback": () => {
+          hideBrokenTurnstile();
+          return true;
+        },
+        "unsupported-callback": () => {
+          hideBrokenTurnstile();
+        },
+      });
+    } catch {
+      hideBrokenTurnstile();
+    }
   }
 
   useEffect(() => {
@@ -234,6 +280,24 @@ export function PublicRsvpForm({
   }
 
   const nowMs = Date.now();
+  const upcomingShifts = shifts.filter((shift) => {
+    const endsAtMs = Date.parse(shift.ends_at);
+    return Number.isFinite(endsAtMs) && endsAtMs > nowMs;
+  });
+
+  if (upcomingShifts.length === 0) {
+    return (
+      <section className="overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-md">
+        <h2 className="text-lg font-bold text-[var(--brand-ink)]">
+          No upcoming shifts available
+        </h2>
+        <p className="mt-1 text-sm text-[var(--brand-muted)]">
+          All scheduled shifts for this event have already ended. Check back
+          soon for new dates.
+        </p>
+      </section>
+    );
+  }
 
   return (
     <form
@@ -241,11 +305,14 @@ export function PublicRsvpForm({
       className="overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-md"
     >
       {/* Turnstile script loads ONLY on the public RSVP page (never on /m/ or /unsubscribe/) */}
-      <Script
-        src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-        strategy="afterInteractive"
-        onLoad={renderTurnstile}
-      />
+      {!turnstileUnavailable ? (
+        <Script
+          src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+          strategy="afterInteractive"
+          onLoad={renderTurnstile}
+          onError={hideBrokenTurnstile}
+        />
+      ) : null}
 
       <div className="border-b border-[var(--brand-border)] bg-[var(--brand-surface)] px-6 py-4">
         <h2 className="text-lg font-bold text-[var(--brand-ink)]">
@@ -263,12 +330,11 @@ export function PublicRsvpForm({
             Select your shift(s)
           </p>
           <div className="space-y-2.5">
-            {shifts.map((shift) => {
-              const ended = Date.parse(shift.ends_at) <= nowMs;
+            {upcomingShifts.map((shift) => {
               const cancelled = shift.status !== "active";
               const isFull =
                 shift.capacity !== null && shift.taken_spots >= shift.capacity;
-              const disabled = ended || cancelled || isFull;
+              const disabled = cancelled || isFull;
               const checked = selectedShiftIds.includes(shift.id);
               const remaining =
                 shift.capacity !== null
@@ -321,11 +387,7 @@ export function PublicRsvpForm({
                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
                       {cancelled ? (
                         <span className="inline-flex rounded-full bg-neutral-200 px-2 py-0.5 text-[11px] font-semibold text-neutral-700">
-                          Cancelled
-                        </span>
-                      ) : ended ? (
-                        <span className="inline-flex rounded-full bg-neutral-200 px-2 py-0.5 text-[11px] font-semibold text-neutral-700">
-                          Ended
+                          Canceled
                         </span>
                       ) : isFull ? (
                         <span className="inline-flex rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-800">
@@ -417,7 +479,7 @@ export function PublicRsvpForm({
           </div>
         </div>
 
-        <div ref={turnstileRef} />
+        {!turnstileUnavailable ? <div ref={turnstileRef} /> : null}
 
         {error ? (
           <p

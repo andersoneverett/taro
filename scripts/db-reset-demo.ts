@@ -66,8 +66,90 @@ function parseDemoTokenConfig(): {
   return { supabaseUrl, serviceRoleKey, secrets, currentVersion };
 }
 
-function addHours(base: Date, hours: number): string {
-  return new Date(base.getTime() + hours * 60 * 60 * 1000).toISOString();
+const DEMO_TIMEZONE = "America/New_York";
+
+function isMajorUsHoliday(year: number, month: number, day: number): boolean {
+  // New Year's Day, Independence Day, Christmas Eve/Day
+  if ((month === 1 && day === 1) || (month === 7 && day === 4)) {
+    return true;
+  }
+  if (month === 12 && (day === 24 || day === 25)) {
+    return true;
+  }
+  // Thanksgiving (4th Thursday of November)
+  if (month === 11) {
+    const firstOfNovWeekday = new Date(Date.UTC(year, 10, 1)).getUTCDay();
+    const firstThu = 1 + ((4 - firstOfNovWeekday + 7) % 7);
+    const fourthThu = firstThu + 21;
+    if (day === fourthThu) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Converts a wall-clock date/time in America/New_York to an ISO UTC timestamp.
+ */
+function easternWallTimeToIso(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+): string {
+  // Start with a UTC guess (EST = UTC-5) and adjust using Intl offset so DST is exact.
+  const guessMs = Date.UTC(year, month - 1, day, hour + 5, minute, 0);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: DEMO_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date(guessMs));
+  const get = (type: string) =>
+    Number(parts.find((p) => p.type === type)?.value ?? "0");
+  const actualHour = get("hour") === 24 ? 0 : get("hour");
+  const actualAsUtcMs = Date.UTC(
+    get("year"),
+    get("month") - 1,
+    get("day"),
+    actualHour,
+    get("minute"),
+    0,
+  );
+  const targetAsUtcMs = Date.UTC(year, month - 1, day, hour, minute, 0);
+  const diffMs = targetAsUtcMs - actualAsUtcMs;
+  return new Date(guessMs + diffMs).toISOString();
+}
+
+function findWeekdayCalendarDate(
+  base: Date,
+  targetWeekday: number,
+  direction: "past" | "future",
+  minDaysOffset: number,
+): { year: number; month: number; day: number } {
+  const step = direction === "future" ? 1 : -1;
+  const cursor = new Date(
+    Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate()),
+  );
+  cursor.setUTCDate(cursor.getUTCDate() + step * minDaysOffset);
+  for (let i = 0; i < 30; i += 1) {
+    const year = cursor.getUTCFullYear();
+    const month = cursor.getUTCMonth() + 1;
+    const day = cursor.getUTCDate();
+    if (cursor.getUTCDay() === targetWeekday && !isMajorUsHoliday(year, month, day)) {
+      return { year, month, day };
+    }
+    cursor.setUTCDate(cursor.getUTCDate() + step);
+  }
+  return {
+    year: cursor.getUTCFullYear(),
+    month: cursor.getUTCMonth() + 1,
+    day: cursor.getUTCDate(),
+  };
 }
 
 async function main(): Promise<void> {
@@ -86,15 +168,15 @@ async function main(): Promise<void> {
     },
   });
 
-  // 1. Create demo organization (is_demo = true)
+  // 1. Create demo organization (is_demo = true; no placeholder Donate URL)
   const { data: org, error: orgError } = await supabase
     .from("orgs")
     .insert({
       name: "Maple Valley Neighbors",
       slug: "maple-valley-neighbors",
       brand_color: "#5B3E8C",
-      timezone: "America/New_York",
-      external_donate_url: "https://example.com/donate",
+      timezone: DEMO_TIMEZONE,
+      external_donate_url: null,
       status: "active",
       is_demo: true,
     })
@@ -214,40 +296,94 @@ async function main(): Promise<void> {
     );
   }
 
-  // 4. Create shifts (past + upcoming)
+  // 4. Create realistic daytime/early-evening shifts in America/New_York
+  //    with weekday names matching their titles and avoiding major US holidays.
   const now = new Date();
+  const pastSaturday = findWeekdayCalendarDate(now, 6, "past", 1);
+  const upcomingSaturday = findWeekdayCalendarDate(now, 6, "future", 1);
+  const upcomingTuesday = findWeekdayCalendarDate(now, 2, "future", 1);
+  const upcomingThursday = findWeekdayCalendarDate(now, 4, "future", 1);
+
   const { data: shifts, error: shiftsError } = await supabase
     .from("shifts")
     .insert([
       {
         org_id: org.id,
         event_id: canvassEvent.id,
-        starts_at: addHours(now, -24),
-        ends_at: addHours(now, -21),
+        starts_at: easternWallTimeToIso(
+          pastSaturday.year,
+          pastSaturday.month,
+          pastSaturday.day,
+          10,
+          0,
+        ),
+        ends_at: easternWallTimeToIso(
+          pastSaturday.year,
+          pastSaturday.month,
+          pastSaturday.day,
+          13,
+          0,
+        ),
         capacity: 15,
         status: "active",
       },
       {
         org_id: org.id,
         event_id: canvassEvent.id,
-        starts_at: addHours(now, 48),
-        ends_at: addHours(now, 51),
+        starts_at: easternWallTimeToIso(
+          upcomingSaturday.year,
+          upcomingSaturday.month,
+          upcomingSaturday.day,
+          10,
+          0,
+        ),
+        ends_at: easternWallTimeToIso(
+          upcomingSaturday.year,
+          upcomingSaturday.month,
+          upcomingSaturday.day,
+          13,
+          0,
+        ),
         capacity: 12,
         status: "active",
       },
       {
         org_id: org.id,
         event_id: meetingEvent.id,
-        starts_at: addHours(now, 72),
-        ends_at: addHours(now, 74),
+        starts_at: easternWallTimeToIso(
+          upcomingTuesday.year,
+          upcomingTuesday.month,
+          upcomingTuesday.day,
+          18,
+          0,
+        ),
+        ends_at: easternWallTimeToIso(
+          upcomingTuesday.year,
+          upcomingTuesday.month,
+          upcomingTuesday.day,
+          20,
+          0,
+        ),
         capacity: 20,
         status: "active",
       },
       {
         org_id: org.id,
         event_id: phonebankEvent.id,
-        starts_at: addHours(now, 96),
-        ends_at: addHours(now, 98),
+        starts_at: easternWallTimeToIso(
+          upcomingThursday.year,
+          upcomingThursday.month,
+          upcomingThursday.day,
+          17,
+          30,
+        ),
+        ends_at: easternWallTimeToIso(
+          upcomingThursday.year,
+          upcomingThursday.month,
+          upcomingThursday.day,
+          19,
+          30,
+        ),
         capacity: null,
         status: "active",
       },

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { getServerEnv } from "@/lib/env";
-import { scrubPiiString } from "@/lib/logger";
+import { logger, scrubPiiString } from "@/lib/logger";
 import type { IcsAttachment } from "@/lib/email/ics";
 
 const RESEND_BASE_URL = "https://api.resend.com";
@@ -61,22 +61,70 @@ export function parseRetryAfterSeconds(
   return undefined;
 }
 
-export function getFromAddress(appBaseUrl: string): string {
-  try {
-    const hostname = new URL(appBaseUrl).hostname.toLowerCase();
-    if (
-      !hostname ||
-      hostname === "localhost" ||
-      hostname === "127.0.0.1" ||
-      hostname === "::1" ||
-      /^\d+\.\d+\.\d+\.\d+$/.test(hostname)
-    ) {
-      return "Taro <noreply@example.com>";
-    }
-    return `Taro <noreply@${hostname}>`;
-  } catch {
-    return "Taro <noreply@example.com>";
+export class MissingEmailFromAddressError extends Error {
+  constructor(
+    message = "Email sending is not configured: EMAIL_FROM_ADDRESS must be set to a verified sender address.",
+  ) {
+    super(message);
+    this.name = "MissingEmailFromAddressError";
   }
+}
+
+function normalizeConfiguredFromAddress(raw: string | undefined): string | null {
+  if (typeof raw !== "string") {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed || /[\r\n]/.test(trimmed)) {
+    return null;
+  }
+  const angleMatch = trimmed.match(/<([^<>]+)>$/);
+  const emailPart = (angleMatch?.[1] ?? trimmed).trim().toLowerCase();
+  const atIdx = emailPart.lastIndexOf("@");
+  if (atIdx <= 0 || atIdx === emailPart.length - 1) {
+    return null;
+  }
+  const domain = emailPart.slice(atIdx + 1);
+  if (
+    !domain ||
+    !domain.includes(".") ||
+    domain === "example.com" ||
+    domain.endsWith(".example.com") ||
+    domain === "localhost"
+  ) {
+    return null;
+  }
+  return trimmed;
+}
+
+export function isEmailSenderConfigured(
+  explicitFrom?: string | undefined,
+): boolean {
+  return (
+    normalizeConfiguredFromAddress(
+      explicitFrom ?? process.env.EMAIL_FROM_ADDRESS,
+    ) !== null
+  );
+}
+
+/**
+ * Resolves the verified outgoing From address strictly from EMAIL_FROM_ADDRESS
+ * (or an explicit override in tests). Never falls back to noreply@example.com.
+ */
+export function getFromAddress(
+  _appBaseUrl?: string,
+  explicitFrom?: string | undefined,
+): string {
+  const configured = normalizeConfiguredFromAddress(
+    explicitFrom ?? process.env.EMAIL_FROM_ADDRESS,
+  );
+  if (!configured) {
+    logger.error("Email sender address is not configured", {
+      variable: "EMAIL_FROM_ADDRESS",
+    });
+    throw new MissingEmailFromAddressError();
+  }
+  return configured;
 }
 
 export function buildReminderBatchIdempotencyKey(

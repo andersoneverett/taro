@@ -40,6 +40,29 @@ export interface PublicOrgPageData {
   events: PublicOrgEventCard[];
 }
 
+export function filterUpcomingPublicShifts<T extends { ends_at: string }>(
+  shifts: T[],
+  nowMs: number = Date.now(),
+): T[] {
+  return shifts.filter((shift) => {
+    const endsAtMs = Date.parse(shift.ends_at);
+    return Number.isFinite(endsAtMs) && endsAtMs > nowMs;
+  });
+}
+
+export function filterUpcomingPublicEvents<
+  T extends { shifts: Array<{ ends_at: string; status: string }> },
+>(events: T[], nowMs: number = Date.now()): T[] {
+  return events
+    .map((event) => ({
+      ...event,
+      shifts: filterUpcomingPublicShifts(event.shifts, nowMs),
+    }))
+    .filter((event) =>
+      event.shifts.some((shift) => shift.status === "active"),
+    );
+}
+
 /**
  * Strictly reads ONLY from public_orgs, public_events, and public_shifts using the anon client.
  * Returns null when org is missing, reserved, or suspended.
@@ -114,6 +137,22 @@ export async function loadPublicOrgPageData(
     shiftsByEvent.set(s.event_id, list);
   }
 
+  const nowMs = Date.now();
+  const mappedEvents: PublicOrgEventCard[] = events
+    .filter((e): e is typeof e & { id: string; title: string } =>
+      Boolean(e.id && e.title),
+    )
+    .map((e) => ({
+      id: e.id,
+      title: e.title,
+      event_type: e.event_type ?? "other",
+      location_type: e.location_type ?? "in_person",
+      address_text: e.address_public ? e.address_text : null,
+      address_public: Boolean(e.address_public),
+      host_name: e.host_name,
+      shifts: shiftsByEvent.get(e.id) ?? [],
+    }));
+
   return {
     org: {
       id: orgRow.id,
@@ -124,20 +163,7 @@ export async function loadPublicOrgPageData(
       timezone: orgRow.timezone ?? "UTC",
       external_donate_url: orgRow.external_donate_url,
     },
-    events: events
-      .filter((e): e is typeof e & { id: string; title: string } =>
-        Boolean(e.id && e.title),
-      )
-      .map((e) => ({
-        id: e.id,
-        title: e.title,
-        event_type: e.event_type ?? "other",
-        location_type: e.location_type ?? "in_person",
-        address_text: e.address_public ? e.address_text : null,
-        address_public: Boolean(e.address_public),
-        host_name: e.host_name,
-        shifts: shiftsByEvent.get(e.id) ?? [],
-      })),
+    events: filterUpcomingPublicEvents(mappedEvents, nowMs),
   };
 }
 
@@ -222,6 +248,11 @@ export async function loadPublicEventPageData(
 
   const descriptionHtml = await renderSanitizedMarkdown(event.description);
 
+  const mappedShifts: PublicShiftView[] = (shifts ?? []).map((s) => ({
+    ...s,
+    taken_spots: takenByShift.get(s.id) ?? 0,
+  }));
+
   return {
     org: {
       id: org.id,
@@ -244,9 +275,6 @@ export async function loadPublicEventPageData(
       status: event.status as "published" | "cancelled",
       host_name: event.host_name,
     },
-    shifts: (shifts ?? []).map((s) => ({
-      ...s,
-      taken_spots: takenByShift.get(s.id) ?? 0,
-    })),
+    shifts: filterUpcomingPublicShifts(mappedShifts),
   };
 }
