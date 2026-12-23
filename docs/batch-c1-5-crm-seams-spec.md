@@ -1,7 +1,7 @@
 # Batch C1.5 Build Spec: Supporter CRM Seams (Attribution, Segments, Fields, Ownership, Contactability, External IDs, Pledge Fulfillment & Reliability)
 
 **Version:** 1.1 (Council-Audited & Hardened — Ready for Final Sign-Off / Freeze)  
-**Target Repo:** `AllPolitics` (`/Users/everettanderson/development/AllPolitics/`)  
+**Target Repo:** `Taro` (`/Users/everettanderson/development/Taro/`)  
 **Depends On:** V0.1 Core (Stages 1–7), Batch A (Win Plan & Field Log), Batch D (Email Templates, Follow-Ups & Weekly Digest), Batch C1 (Supporter CRM & Progressive Supporter Access — `9eedbe3`)  
 **Design Philosophy:** Close the 8 remaining Supporter CRM structural seams right after Batch C1—before Relationship Calling (Batch C2), Import/Broadcast (Batch C3a), Events Power Pack (Batch C3b), and Voter Outreach (Batch B) build on top of `people`. Every column, table, and RPC is multi-tenant safe, zero-leakage for financial/supporter boundaries, and immediately AI- & experiment-ready.
 

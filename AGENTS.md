@@ -1,4 +1,4 @@
-# AllPolitics — Agent Build Guardrails
+# Taro — Agent Build Guardrails
 
 Governing specification: `docs/v0-build-spec.md` (V0.1).
 

@@ -1,8 +1,8 @@
-# AllPolitics Batch D Build Specification — Lean Editable Email Templates, Post-Shift Follow-Ups & Weekly Coordinator Digest
+# Taro Batch D Build Specification — Lean Editable Email Templates, Post-Shift Follow-Ups & Weekly Coordinator Digest
 
 **Version:** 1.2 (Frozen Implementation Spec — Final Council Amendments Incorporated)  
 **Status:** Frozen & Ready for Stage D1 Implementation  
-**Scope:** Strictly additive migration on top of **AllPolitics V0.1 + Batch A** (`main` at `217bb04`: `win_plan_settings`, `field_log`, `get_win_plan_aggregates`, `computeWinPlanSummary`)  
+**Scope:** Strictly additive migration on top of **Taro V0.1 + Batch A** (`main` at `217bb04`: `win_plan_settings`, `field_log`, `get_win_plan_aggregates`, `computeWinPlanSummary`)  
 **Legacy Reference:** Retires Taro Master Sheet `Templates` tab, `sendPostShiftFollowups_`, and `sendWeeklyDigest` (`apps-script/Code.gs`) into Postgres as the single system of record, while establishing the baseline template store for Batch C volunteer email experiments.
 
 ---
@@ -21,7 +21,7 @@
 ## 1. Goals & Non-Goals
 
 ### Goals
-1. **Editable Per-Org Engagement Templates (`org_email_templates`):** Sparse overrides over AllPolitics' built-in defaults for the **5 volunteer engagement kinds** (`confirm`, `reminder_24h`, `reminder_2h`, `post_shift_thanks`, `missed_shift_reengage`), ready for Batch C email variant experiments.
+1. **Editable Per-Org Engagement Templates (`org_email_templates`):** Sparse overrides over Taro's built-in defaults for the **5 volunteer engagement kinds** (`confirm`, `reminder_24h`, `reminder_2h`, `post_shift_thanks`, `missed_shift_reengage`), ready for Batch C email variant experiments.
 2. **Strict Rendering Safety (`src/lib/email/template-renderer.ts`):** Per-kind `{{token}}` allowlists validated on save (`422` on unknown/malformed tokens), 100% HTML-escaped plain-text paragraphs (zero raw HTML/XSS, single-line header-safe subjects), and non-removable system blocks (`.ics` invites, shift details, `Manage RSVP` button, RFC 8058 `List-Unsubscribe` headers + footers).
 3. **Automated Post-Shift Follow-Ups (`followup_sends` + `claim_due_followups`):** Opt-in per org (default `false`); emails volunteers `1h`–`72h` after shift end (with a `30m` `rsvps.updated_at` check-in typo buffer), deduplicated at most once per `(org_id, person_id, event_id, shift_local_date)` with `attended` winning on mixed days, sent individually with atomically frozen verbatim Resend payloads and `followup-${row.id}` idempotency keys.
 4. **Automated Weekly Coordinator Digest (`weekly_digest_sends` + `claim_due_weekly_digests` + `get_weekly_digest_stats`):** Opt-in per org (default `false`); sends once per ISO week after Monday 8:00 AM (`orgs.timezone`) to `org_private_settings.contact_email` with Batch A Win Plan pacing (via `get_win_plan_aggregates(p_org_id, NULL)`), last-7-days Field Log totals, upcoming 7-day shifts/RSVPs, underfilled shifts, captain candidate count (zero volunteer PII), scanner-safe RFC 8058 one-click digest unsubscribe, and automatic post-election cutoff (`election_date + 7 days`).

@@ -1,7 +1,7 @@
 # Batch C1 Build Spec: Supporter CRM, Unified Profile & Progressive Supporter Access
 
 **Version:** 1.1 (Council-Audited & Hardened — Ready for Final Sign-Off / Freeze)  
-**Target Repo:** `AllPolitics` (`/Users/everettanderson/development/AllPolitics/`)  
+**Target Repo:** `Taro` (`/Users/everettanderson/development/Taro/`)  
 **Depends On:** V0.1 Core (Stages 1–7), Batch A (Win Plan & Field Log), Batch D (Email Templates, Follow-Ups & Weekly Digest)  
 **Design Philosophy:** Lean, additive, multi-tenant Postgres foundation that turns `people` into the campaign's unified capacity pool (time + money) with 3 simple access levels, zero friction on public RSVPs, zero PostgREST column leakage, and clean seams for Batch C2 (Relationship Calling: Volunteer Calls & Call Time), Voter Contact, and Field Experiments.
 

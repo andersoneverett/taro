@@ -1,7 +1,7 @@
 # Batch C2 Build Spec: Relationship Calling Engine & Shift Debrief
 
 **Version:** 1.1 (Council-Audited & Hardened — Ready for Freeze After Batch C1.5 Closes)  
-**Target Repo:** `AllPolitics` (`/Users/everettanderson/development/AllPolitics/`)  
+**Target Repo:** `Taro` (`/Users/everettanderson/development/Taro/`)  
 **Depends On:** V0.1 Core, Batch A, Batch D, Batch C1 (`9eedbe3`), **Batch C1.5 (CRM Seams: Tags, Saved Segments, Full Contactability & Attribution)**  
 **Design Philosophy:** Ship a lean, concurrency-safe Postgres calling engine (`call_scripts` + archive-only `call_script_versions`, `call_sessions`, atomic org-wide-safe `call_queue_items` leases populated from C1.5 Saved Segments, idempotent `call_results` with click-to-call `tel:` deep links) for **Volunteer Recruitment** and **Candidate Call Time**, paired with structured organizer **Shift Debriefs** feeding provably zero-PII controlled issue tags into the Weekly Coordinator Digest.
 

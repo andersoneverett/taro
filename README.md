@@ -1,4 +1,4 @@
-# AllPolitics
+# Taro
 
 Multi-tenant volunteer event & shift operations platform built for local and down-ballot campaigns.
 

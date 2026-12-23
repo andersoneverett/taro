@@ -10,7 +10,7 @@ import {
 describe("RFC 5545 .ics builder", () => {
   const shiftId = "11111111-1111-4111-8111-111111111111";
   const cancelledShiftId = "22222222-2222-4222-8222-222222222222";
-  const appBaseUrl = "https://events.allpolitics.example";
+  const appBaseUrl = "https://events.taro.example";
 
   it("formats UTC timestamps and escapes RFC 5545 text", () => {
     expect(formatIcsUtc("2027-03-14T15:30:45.000Z")).toBe("20270314T153045Z");
@@ -77,7 +77,7 @@ describe("RFC 5545 .ics builder", () => {
       },
     });
 
-    const uidLine = `UID:${shiftId}@events.allpolitics.example`;
+    const uidLine = `UID:${shiftId}@events.taro.example`;
     expect(req0).toContain("PRODID:-//Taro//Volunteer Events//EN\r\n");
     expect(req0).toContain(uidLine);
     expect(req1).toContain(uidLine);
@@ -126,12 +126,12 @@ describe("RFC 5545 .ics builder", () => {
 
     const activeText = Buffer.from(attachments[0]!.content, "base64").toString("utf8");
     expect(activeText).toContain("METHOD:REQUEST\r\n");
-    expect(activeText).toContain(`UID:${shiftId}@events.allpolitics.example`);
+    expect(activeText).toContain(`UID:${shiftId}@events.taro.example`);
     expect(activeText).toContain("STATUS:CONFIRMED\r\n");
 
     const cancelText = Buffer.from(attachments[1]!.content, "base64").toString("utf8");
     expect(cancelText).toContain("METHOD:CANCEL\r\n");
-    expect(cancelText).toContain(`UID:${cancelledShiftId}@events.allpolitics.example`);
+    expect(cancelText).toContain(`UID:${cancelledShiftId}@events.taro.example`);
     expect(cancelText).toContain("SEQUENCE:1\r\n");
     expect(cancelText).toContain("STATUS:CANCELLED\r\n");
   });

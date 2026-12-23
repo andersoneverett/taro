@@ -1,4 +1,4 @@
-# AllPolitics Changelog
+# Taro Changelog
 
 All notable milestones shipped on `main` in chronological order (newest first).
 

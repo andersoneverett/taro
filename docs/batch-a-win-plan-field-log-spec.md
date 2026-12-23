@@ -1,8 +1,8 @@
-# AllPolitics Batch A Build Specification — Win Plan, Field Log & Dashboard Pacing
+# Taro Batch A Build Specification — Win Plan, Field Log & Dashboard Pacing
 
 **Version:** 1.4 (Frozen Implementation Spec — Final Council Amendments Incorporated)  
 **Status:** Frozen & Ready for Stage A1 Implementation  
-**Scope:** Strictly additive migration on top of **AllPolitics V0.1** (`main` at `f6e7fe5` + `vercel.json` `crons` fix + public RSVP `managePath` leak fix verified 6/6)  
+**Scope:** Strictly additive migration on top of **Taro V0.1** (`main` at `f6e7fe5` + `vercel.json` `crons` fix + public RSVP `managePath` leak fix verified 6/6)  
 **Legacy Reference:** Retires Taro Master Sheet `Dashboard`, `Win Plan`, and `Field Log` (plus Extension `Launch` & `Field Log` tabs) into Postgres as the single system of record.
 
 ---
@@ -43,7 +43,7 @@
 - **Batch D (Required — next after A):** Editable per-org email templates (`Templates` tab), `post_shift_thanks` (`attended`), `missed_shift_reengage` (`no_show`), and weekly coordinator digest.
 - **Batch B:** Outbound calling (`scripts`, `call_sessions`, `call_results`, multi-caller queue leases, mobile Call Page). Native `call_results` will `UNION ALL` with `field_log` inside `get_win_plan_aggregates` so callers never double-enter activity.
 - **Batch C:** Field experiments (`experiments`, `assignments`, hash-based cluster assignment, single-blind routing across both Batch D email templates and Batch B call scripts, pseudonymized research CSV snapshots for local R + Ollama).
-- **`stale_new_leads` alert:** Legacy Taro checked `Volunteers.Status = 'New'` older than 48h. AllPolitics V0.1 `people` has no lead-status column; deferred.
+- **`stale_new_leads` alert:** Legacy Taro checked `Volunteers.Status = 'New'` older than 48h. Taro V0.1 `people` has no lead-status column; deferred.
 - **CSV Import UI:** One-time migration from the archived Taro Sheet can run via a small CLI seed script later; Batch A ships manual entry + CSV export.
 - **Chrome Extension changes:** No extension API contract work in Batch A.
 
@@ -51,7 +51,7 @@
 
 ## 2. Existing V0.1 Baseline (Verified)
 
-- **Repo:** `/Users/everettanderson/development/AllPolitics/` (`main` at `f6e7fe5` + verified `vercel.json` `crons` fix & public RSVP `managePath` leak fix)
+- **Repo:** `/Users/everettanderson/development/Taro/` (`main` at `f6e7fe5` + verified `vercel.json` `crons` fix & public RSVP `managePath` leak fix)
 - **Existing `public` tables (16):** `orgs`, `org_private_settings`, `platform_admins`, `memberships`, `events`, `event_private_details`, `shifts`, `people`, `email_suppressions`, `rsvps`, `event_manage_tokens`, `email_outbox`, `reminder_sends`, `notification_log`, `rate_limits`, `audit_log`
 - **Existing `public` views (3):** `public_orgs`, `public_events`, `public_shifts`
 - **Existing composite unique keys reused:** `events(id, org_id)`, `shifts(id, event_id, org_id)`

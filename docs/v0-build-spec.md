@@ -1,4 +1,4 @@
-# AllPolitics V0.1 — Implementation-Ready Build Specification
+# Taro V0.1 — Implementation-Ready Build Specification
 
 **Status:** V0.1 Frozen Spec of Record (Implementation-Ready — Next Step: Stage 1 Build)  
 **Target Users:** Down-ballot political campaigns and local organizations (school board, municipal, county, state legislative, neighborhood efforts) that lack VAN access or cannot justify enterprise tool pricing.  

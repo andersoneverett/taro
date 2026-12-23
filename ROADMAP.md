@@ -1,6 +1,6 @@
-# AllPolitics Roadmap
+# Taro Roadmap
 
-> **North Star:** A campaign has two true objectives—**(1) get votes**, and **(2) raise money to build capacity for getting votes**. AllPolitics turns campaign spreadsheets into tracked field operations, a unified supporter capacity pool, and honest operational & causal insights—without bloating into payment processing or FEC/state compliance filing.
+> **North Star:** A campaign has two true objectives—**(1) get votes**, and **(2) raise money to build capacity for getting votes**. Taro turns campaign spreadsheets into tracked field operations, a unified supporter capacity pool, and honest operational & causal insights—without bloating into payment processing or FEC/state compliance filing.
 
 ---
 
