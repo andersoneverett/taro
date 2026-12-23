@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   SupporterProfileClient,
   type ProfileActivityItem,
+  type ProfileCallHistoryItem,
   type ProfileContactability,
   type ProfileExternalIdItem,
   type ProfileRsvpItem,
@@ -137,6 +138,20 @@ export default async function SupporterProfilePage({
     ]);
   }
 
+  let callHistoryQuery = admin
+    .from("call_results")
+    .select(
+      "id, session_id, session_type, disposition, notes, callback_at, pledge_amount_cents, rsvp_shift_id, created_at, call_sessions!inner(title)",
+    )
+    .eq("org_id", org.id)
+    .eq("person_id", personId)
+    .order("created_at", { ascending: false })
+    .limit(25);
+
+  if (!canAccessFinancials) {
+    callHistoryQuery = callHistoryQuery.neq("session_type", "call_time");
+  }
+
   const [
     portalRes,
     personTagsRes,
@@ -149,6 +164,7 @@ export default async function SupporterProfilePage({
     allActivitiesEngRes,
     rsvpsPageRes,
     activitiesPageRes,
+    callHistoryRes,
   ] = await Promise.all([
     admin
       .from("person_accounts")
@@ -208,6 +224,7 @@ export default async function SupporterProfilePage({
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(0, PAGE_LIMIT - 1),
+    callHistoryQuery,
   ]);
 
   const normalizedRsvps = (allRsvpsEngRes.data ?? []).map((row) => {
@@ -315,6 +332,26 @@ export default async function SupporterProfilePage({
     activitiesPageRes.data ?? []
   ).map((act) => ({ ...act }));
 
+  const initialCallHistory: ProfileCallHistoryItem[] = (
+    callHistoryRes.data ?? []
+  ).map((row) => {
+    const sess = Array.isArray(row.call_sessions)
+      ? row.call_sessions[0]
+      : row.call_sessions;
+    return {
+      id: row.id,
+      session_id: row.session_id,
+      session_title: sess?.title ?? "Call session",
+      session_type: row.session_type,
+      disposition: row.disposition,
+      notes: row.notes,
+      callback_at: row.callback_at,
+      pledge_amount_cents: canAccessFinancials ? row.pledge_amount_cents : null,
+      rsvp_shift_id: row.rsvp_shift_id,
+      created_at: row.created_at,
+    };
+  });
+
   const rsvpsTotal = rsvpsPageRes.count ?? 0;
   const activitiesTotal = activitiesPageRes.count ?? 0;
 
@@ -359,6 +396,7 @@ export default async function SupporterProfilePage({
         total_count: activitiesTotal,
         has_more: PAGE_LIMIT < activitiesTotal,
       }}
+      initialCallHistory={initialCallHistory}
     />
   );
 }

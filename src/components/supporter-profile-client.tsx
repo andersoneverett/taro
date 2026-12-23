@@ -87,6 +87,19 @@ interface OffsetPagination {
   has_more: boolean;
 }
 
+export interface ProfileCallHistoryItem {
+  id: string;
+  session_id: string;
+  session_title: string;
+  session_type: string;
+  disposition: string;
+  notes: string;
+  callback_at: string | null;
+  pledge_amount_cents: number | null;
+  rsvp_shift_id: string | null;
+  created_at: string;
+}
+
 interface SupporterProfileClientProps {
   orgSlug: string;
   orgTimezone: string;
@@ -113,6 +126,7 @@ interface SupporterProfileClientProps {
   initialRsvpsPagination: OffsetPagination;
   initialActivities: ProfileActivityItem[];
   initialActivitiesPagination: OffsetPagination;
+  initialCallHistory?: ProfileCallHistoryItem[];
 }
 
 const ACTIVITY_LABELS: Record<string, string> = {
@@ -191,6 +205,7 @@ export function SupporterProfileClient({
   initialRsvpsPagination,
   initialActivities,
   initialActivitiesPagination,
+  initialCallHistory = [],
 }: SupporterProfileClientProps) {
   const router = useRouter();
   const [person, setPerson] = useState(initialPerson);
@@ -2096,6 +2111,80 @@ export function SupporterProfileClient({
             ) : null}
           </div>
         ) : null}
+      </section>
+
+      {/* Call History */}
+      <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-[var(--brand-ink)]">
+              Call History
+            </h2>
+            <p className="text-xs text-[var(--brand-muted)]">
+              Recent relationship calling outcomes for this supporter.
+            </p>
+          </div>
+          {needsFinancialMfaStepUp ? (
+            <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-950">
+              Verify 2FA to view Call Time history
+            </span>
+          ) : null}
+        </div>
+        {initialCallHistory.length === 0 ? (
+          <p className="mt-3 text-sm text-[var(--brand-muted)]">
+            No call results recorded yet.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {initialCallHistory.map((call) => (
+              <li
+                key={call.id}
+                className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 py-3 text-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-[var(--brand-ink)]">
+                      {call.disposition.replaceAll("_", " ")}
+                    </span>
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        call.session_type === "call_time"
+                          ? "border-amber-300 bg-amber-50 text-amber-950"
+                          : "border-[var(--brand-border)] bg-[var(--brand-surface)] text-[var(--brand-primary)]"
+                      }`}
+                    >
+                      {call.session_type === "call_time"
+                        ? "Call Time"
+                        : "Volunteer Recruitment"}
+                    </span>
+                    <span className="text-xs text-[var(--brand-muted)]">
+                      {call.session_title}
+                    </span>
+                  </div>
+                  <span className="text-xs text-[var(--brand-muted)]">
+                    {new Date(call.created_at).toLocaleString()}
+                  </span>
+                </div>
+                {canAccessFinancials && call.pledge_amount_cents !== null ? (
+                  <p className="mt-1 text-xs font-semibold text-[var(--brand-accent)]">
+                    Pledge snapshot: {formatCurrency(call.pledge_amount_cents)}
+                  </p>
+                ) : null}
+                {call.callback_at ? (
+                  <p className="mt-1 text-xs text-[var(--brand-muted)]">
+                    Callback requested:{" "}
+                    {new Date(call.callback_at).toLocaleString()}
+                  </p>
+                ) : null}
+                {call.notes ? (
+                  <p className="mt-1 whitespace-pre-wrap text-xs text-[var(--brand-ink)]">
+                    {call.notes}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

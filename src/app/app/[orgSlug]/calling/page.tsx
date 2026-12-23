@@ -1,0 +1,247 @@
+import { notFound, redirect } from "next/navigation";
+import {
+  CallingHubClient,
+  type HubEventOption,
+  type HubQueueCounts,
+  type HubScriptItem,
+  type HubSegmentOption,
+  type HubSessionItem,
+} from "@/components/calling-hub-client";
+import {
+  canAccessOrgFinancials,
+  mfaRedirectPath,
+  resolveAuthState,
+} from "@/lib/auth/guards";
+import {
+  createSupabaseAdminClient,
+  createSupabaseServerClient,
+} from "@/lib/supabase/server";
+import type { CallMode, CallScriptStatus, CallSessionStatus } from "@/lib/validation/calling";
+
+interface CallingHubPageProps {
+  params: Promise<{ orgSlug: string }>;
+}
+
+function emptyQueueCounts(): HubQueueCounts {
+  return {
+    pending: 0,
+    leased: 0,
+    completed: 0,
+    skipped: 0,
+    dnc_suppressed: 0,
+    total: 0,
+  };
+}
+
+export default async function CallingHubPage({ params }: CallingHubPageProps) {
+  const { orgSlug } = await params;
+  const supabase = await createSupabaseServerClient();
+  const auth = await resolveAuthState(supabase);
+  if (!auth) {
+    redirect(`/login?next=${encodeURIComponent(`/app/${orgSlug}/calling`)}`);
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: org } = await admin
+    .from("orgs")
+    .select("id, slug, timezone, status")
+    .eq("slug", orgSlug.toLowerCase())
+    .maybeSingle();
+
+  if (!org) {
+    notFound();
+  }
+
+  const membership = auth.memberships.find((m) => m.org.id === org.id);
+  const hasSupporterLink = auth.personAccounts.some(
+    (pa) => pa.org.id === org.id,
+  );
+  if (!membership && !auth.isPlatformAdmin) {
+    redirect(hasSupporterLink ? `/app/${org.slug}/me` : "/app");
+  }
+  if (
+    ((membership && membership.role === "admin") ||
+      (!membership && auth.isPlatformAdmin)) &&
+    auth.aal !== "aal2"
+  ) {
+    redirect(mfaRedirectPath(auth, `/app/${org.slug}/calling`));
+  }
+
+  const effectiveRole: "admin" | "organizer" | "platform_admin" = membership
+    ? membership.role
+    : "platform_admin";
+  const canWrite =
+    (effectiveRole === "admin" || effectiveRole === "organizer") &&
+    org.status === "active";
+  const canArchiveScript = effectiveRole === "admin" && org.status === "active";
+  const canAccessFinancials = canAccessOrgFinancials(auth, org.id);
+  const needsFinancialMfaStepUp = Boolean(
+    membership?.role === "organizer" &&
+      membership.canCallTime &&
+      auth.aal !== "aal2",
+  );
+  const canSeeCallTimeTab = canAccessFinancials || needsFinancialMfaStepUp;
+  const mfaStepUpHref = mfaRedirectPath(auth, `/app/${org.slug}/calling`);
+
+  let scriptsQuery = admin
+    .from("call_scripts")
+    .select(
+      "id, script_type, title, status, current_version_number, updated_at",
+    )
+    .eq("org_id", org.id)
+    .order("updated_at", { ascending: false })
+    .order("id", { ascending: false });
+  if (!canAccessFinancials) {
+    scriptsQuery = scriptsQuery.neq("script_type", "call_time");
+  }
+
+  let sessionsQuery = admin
+    .from("call_sessions")
+    .select(
+      "id, session_type, title, script_id, source_segment_id, target_event_id, status, max_attempts, created_by, created_at, closed_at",
+    )
+    .eq("org_id", org.id)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
+  if (!canAccessFinancials) {
+    sessionsQuery = sessionsQuery.neq("session_type", "call_time");
+  }
+
+  let segmentsQuery = admin
+    .from("saved_segments")
+    .select("id, name, requires_financial_access")
+    .eq("org_id", org.id)
+    .order("name", { ascending: true });
+  if (!canAccessFinancials) {
+    segmentsQuery = segmentsQuery.eq("requires_financial_access", false);
+  }
+
+  const [scriptsRes, sessionsRes, segmentsRes, eventsRes] = await Promise.all([
+    scriptsQuery,
+    sessionsQuery,
+    segmentsQuery,
+    admin
+      .from("events")
+      .select("id, title")
+      .eq("org_id", org.id)
+      .eq("status", "published")
+      .order("created_at", { ascending: false })
+      .limit(50),
+  ]);
+
+  const rawScripts = scriptsRes.data ?? [];
+  const rawSessions = sessionsRes.data ?? [];
+
+  const [versionsRes, queueRes] = await Promise.all([
+    rawScripts.length > 0
+      ? admin
+          .from("call_script_versions")
+          .select("id, script_id, version_number, body, created_at")
+          .eq("org_id", org.id)
+          .in(
+            "script_id",
+            rawScripts.map((s) => s.id),
+          )
+      : Promise.resolve({ data: [], error: null }),
+    rawSessions.length > 0
+      ? admin
+          .from("call_queue_items")
+          .select("session_id, status")
+          .eq("org_id", org.id)
+          .in(
+            "session_id",
+            rawSessions.map((s) => s.id),
+          )
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
+  const targetVerByScript = new Map(
+    rawScripts.map((s) => [s.id, s.current_version_number]),
+  );
+  const currentBodyByScript = new Map<string, string>();
+  for (const v of versionsRes.data ?? []) {
+    if (v.version_number === targetVerByScript.get(v.script_id)) {
+      currentBodyByScript.set(v.script_id, v.body);
+    }
+  }
+
+  const countsBySession = new Map<string, HubQueueCounts>();
+  for (const row of queueRes.data ?? []) {
+    const bucket = countsBySession.get(row.session_id) ?? emptyQueueCounts();
+    bucket.total += 1;
+    switch (row.status) {
+      case "pending":
+        bucket.pending += 1;
+        break;
+      case "leased":
+        bucket.leased += 1;
+        break;
+      case "completed":
+        bucket.completed += 1;
+        break;
+      case "skipped":
+        bucket.skipped += 1;
+        break;
+      case "dnc_suppressed":
+        bucket.dnc_suppressed += 1;
+        break;
+    }
+    countsBySession.set(row.session_id, bucket);
+  }
+
+  const initialScripts: HubScriptItem[] = rawScripts.map((s) => ({
+    id: s.id,
+    script_type: s.script_type as CallMode,
+    title: s.title,
+    status: s.status as CallScriptStatus,
+    current_version_number: s.current_version_number,
+    current_body: currentBodyByScript.get(s.id) ?? "",
+    updated_at: s.updated_at,
+  }));
+
+  const initialSessions: HubSessionItem[] = rawSessions.map((s) => ({
+    id: s.id,
+    session_type: s.session_type as CallMode,
+    title: s.title,
+    script_id: s.script_id,
+    source_segment_id: s.source_segment_id,
+    target_event_id: s.target_event_id,
+    status: s.status as CallSessionStatus,
+    max_attempts: s.max_attempts,
+    created_by: s.created_by,
+    created_at: s.created_at,
+    closed_at: s.closed_at,
+    queue: countsBySession.get(s.id) ?? emptyQueueCounts(),
+  }));
+
+  const segments: HubSegmentOption[] = (segmentsRes.data ?? []).map((seg) => ({
+    id: seg.id,
+    name: seg.name,
+    requires_financial_access: seg.requires_financial_access,
+  }));
+
+  const events: HubEventOption[] = (eventsRes.data ?? []).map((ev) => ({
+    id: ev.id,
+    title: ev.title,
+  }));
+
+  return (
+    <CallingHubClient
+      orgSlug={org.slug}
+      isSuspended={org.status !== "active"}
+      isReadOnlyPlatformAdmin={effectiveRole === "platform_admin"}
+      isAdmin={effectiveRole === "admin"}
+      currentUserId={auth.userId}
+      canWrite={canWrite}
+      canArchiveScript={canArchiveScript}
+      canAccessFinancials={canAccessFinancials}
+      canSeeCallTimeTab={canSeeCallTimeTab}
+      needsFinancialMfaStepUp={needsFinancialMfaStepUp}
+      mfaStepUpHref={mfaStepUpHref}
+      initialScripts={initialScripts}
+      initialSessions={initialSessions}
+      segments={segments}
+      events={events}
+    />
+  );
+}

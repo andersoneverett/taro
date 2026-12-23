@@ -41,6 +41,7 @@ export function OrgShellNav({
         ...(role === "admin" || role === "organizer"
           ? [{ href: `/app/${orgSlug}/events`, label: "Events" }]
           : []),
+        { href: `/app/${orgSlug}/calling`, label: "Calling" },
         { href: `/app/${orgSlug}/people`, label: "People" },
         ...(role === "admin"
           ? [
