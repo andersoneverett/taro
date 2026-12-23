@@ -4,18 +4,20 @@ import {
   CaptainCandidatesCard,
   type CaptainCandidateRow,
 } from "@/components/captain-candidates-card";
+import { QueryErrorState } from "@/components/query-error-state";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import {
   loadOrgStaffOwners,
   type OrgStaffOwnerOption,
 } from "@/lib/crm/supporter-data";
+import { logger } from "@/lib/logger";
 import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
 } from "@/lib/supabase/server";
 import { formatOrgStatusLabel, formatShiftTimeRange, formatTimezoneLabel } from "@/lib/ui/format";
 import type { LiveRateWarning, PaceHealthStatus } from "@/lib/win-plan";
-import { loadWinPlanDashboardData } from "@/lib/win-plan-data";
+import { loadWinPlanDashboardData, type WinPlanDashboardData } from "@/lib/win-plan-data";
 
 interface OrgOverviewPageProps {
   params: Promise<{ orgSlug: string }>;
@@ -79,12 +81,8 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
   const canSeeCaptainNames = canConfigureWinPlan;
 
   const nowIso = new Date().toISOString();
-  const [
-    { count: publishedEventCount },
-    { count: upcomingShiftCount },
-    { count: activeRsvpCount },
-    winPlan,
-  ] = await Promise.all([
+  let winPlanError: unknown = null;
+  const [publishedRes, shiftsRes, rsvpsRes, winPlanResult] = await Promise.all([
     admin
       .from("events")
       .select("id", { count: "exact", head: true })
@@ -101,8 +99,27 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
       .select("id", { count: "exact", head: true })
       .eq("org_id", org.id)
       .in("status", ["confirmed", "attended"]),
-    loadWinPlanDashboardData(org.id, auth.userId),
+    loadWinPlanDashboardData(org.id, auth.userId).catch((err): WinPlanDashboardData | null => {
+      winPlanError = err;
+      return null;
+    }),
   ]);
+
+  if (publishedRes.error || shiftsRes.error || rsvpsRes.error || !winPlanResult) {
+    logger.error("org_overview_load_failed", {
+      orgId: org.id,
+      publishedError: publishedRes.error?.message,
+      shiftsError: shiftsRes.error?.message,
+      rsvpsError: rsvpsRes.error?.message,
+      winPlanError: winPlanError instanceof Error ? winPlanError.message : winPlanError,
+    });
+    return <QueryErrorState title="Couldn't load workspace overview" />;
+  }
+
+  const publishedEventCount = publishedRes.count;
+  const upcomingShiftCount = shiftsRes.count;
+  const activeRsvpCount = rsvpsRes.count;
+  const winPlan = winPlanResult;
 
   let captainCandidateRows: CaptainCandidateRow[] = [];
   let staffOwners: OrgStaffOwnerOption[] = [];
@@ -266,8 +283,13 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
               <p className="mt-1 text-sm text-[var(--brand-muted)]">
                 {canConfigureWinPlan
                   ? "Configure your election date, voter universe, and turnout goal to unlock live pacing and weekly volunteer attendance targets."
-                  : "An organization admin has not saved a Win Plan yet. Once configured, pacing metrics will appear here."}
+                  : "A workspace admin has not saved a Win Plan yet. Once configured, pacing metrics will appear here."}
               </p>
+              {winPlan.totals.attempts > 0 || winPlan.totals.contacts > 0 ? (
+                <p className="mt-2 text-xs font-semibold text-[var(--brand-primary)]">
+                  Field activity logged so far: {winPlan.totals.contacts.toLocaleString()} contacts across {winPlan.totals.attempts.toLocaleString()} attempts.
+                </p>
+              ) : null}
             </div>
             {canConfigureWinPlan ? (
               <Link
@@ -465,7 +487,7 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
 
               {winPlan.captainCandidateCount === 0 ? (
                 <p className="mt-3 text-xs text-[var(--brand-muted)]">
-                  No volunteers have attended 2+ distinct shifts yet.
+                  Volunteers who check in to 2 or more shifts appear here as potential shift captains.
                 </p>
               ) : canSeeCaptainNames ? (
                 <CaptainCandidatesCard

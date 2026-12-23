@@ -7,11 +7,13 @@ import {
   type HubSegmentOption,
   type HubSessionItem,
 } from "@/components/calling-hub-client";
+import { QueryErrorState } from "@/components/query-error-state";
 import {
   canAccessOrgFinancials,
   mfaRedirectPath,
   resolveAuthState,
 } from "@/lib/auth/guards";
+import { logger } from "@/lib/logger";
 import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
@@ -128,6 +130,23 @@ export default async function CallingHubPage({ params }: CallingHubPageProps) {
       .order("created_at", { ascending: false })
       .limit(50),
   ]);
+
+  const hubErr =
+    scriptsRes.error ?? sessionsRes.error ?? segmentsRes.error ?? eventsRes.error;
+  if (hubErr) {
+    logger.error("Failed to load calling hub", {
+      route: "/app/[orgSlug]/calling",
+      org_id: org.id,
+      pg_code: hubErr.code ?? "unknown",
+      message: hubErr.message,
+    });
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold text-[var(--brand-ink)]">Calling</h1>
+        <QueryErrorState title="Couldn't load calling sessions and scripts" />
+      </div>
+    );
+  }
 
   const rawScripts = scriptsRes.data ?? [];
   const rawSessions = sessionsRes.data ?? [];

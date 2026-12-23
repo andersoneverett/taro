@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { EventDetailEditor } from "@/components/event-detail-editor";
+import { QueryErrorState } from "@/components/query-error-state";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
+import { logger } from "@/lib/logger";
 import { renderSanitizedMarkdown } from "@/lib/markdown";
 import {
   createSupabaseAdminClient,
@@ -46,7 +48,10 @@ export default async function EventDetailPage({
     redirect(mfaRedirectPath(auth, `/app/${org.slug}/events/${eventId}`));
   }
 
-  const [{ data: event }, { data: rsvpRows }] = await Promise.all([
+  const [
+    { data: event, error: eventError },
+    { data: rsvpRows, error: rsvpsError },
+  ] = await Promise.all([
     admin
       .from("events")
       .select(
@@ -64,6 +69,17 @@ export default async function EventDetailPage({
       .eq("org_id", org.id)
       .order("created_at", { ascending: true }),
   ]);
+
+  if (eventError || rsvpsError) {
+    const err = eventError ?? rsvpsError;
+    logger.error("Failed to load event detail", {
+      route: "/app/[orgSlug]/events/[eventId]",
+      org_id: org.id,
+      pg_code: err?.code ?? "unknown",
+      message: err?.message ?? "unknown",
+    });
+    return <QueryErrorState title="Couldn't load event details" />;
+  }
 
   if (!event) {
     notFound();

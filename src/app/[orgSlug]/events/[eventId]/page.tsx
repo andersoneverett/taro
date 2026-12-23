@@ -3,11 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PoweredByTaro } from "@/components/brand";
 import { PublicRsvpForm } from "@/components/public-rsvp-form";
+import { QueryErrorState } from "@/components/query-error-state";
 import { getServerEnv } from "@/lib/env";
 import { loadPublicEventPageData } from "@/lib/public-pages";
 import {
   formatEventTypeLabel,
   formatLocationTypeLabel,
+  formatTimezoneLabel,
   getContrastInk,
 } from "@/lib/ui/format";
 
@@ -46,7 +48,7 @@ export default async function PublicEventPage({
     notFound();
   }
 
-  const { org, event, shifts } = data;
+  const { org, event, shifts, queryError } = data;
   const turnstileSiteKey = getServerEnv().NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   const headerInk = getContrastInk(org.brand_color);
   const subInkClass =
@@ -145,7 +147,7 @@ export default async function PublicEventPage({
                 </p>
               ) : null}
               <p className="mt-2 text-xs text-[var(--brand-muted)]">
-                Times shown in {org.timezone}
+                Times shown in {formatTimezoneLabel(org.timezone)}
               </p>
             </section>
 
@@ -165,14 +167,21 @@ export default async function PublicEventPage({
           {event.status === "published" ? (
             <div className="lg:col-span-5">
               <div className="lg:sticky lg:top-6">
-                <PublicRsvpForm
-                  orgSlug={org.slug}
-                  eventId={event.id}
-                  brandColor={org.brand_color}
-                  orgTimezone={org.timezone}
-                  turnstileSiteKey={turnstileSiteKey}
-                  shifts={shifts}
-                />
+                {queryError ? (
+                  <QueryErrorState
+                    title="Couldn't load available shifts"
+                    description={queryError}
+                  />
+                ) : (
+                  <PublicRsvpForm
+                    orgSlug={org.slug}
+                    eventId={event.id}
+                    brandColor={org.brand_color}
+                    orgTimezone={org.timezone}
+                    turnstileSiteKey={turnstileSiteKey}
+                    shifts={shifts}
+                  />
+                )}
               </div>
             </div>
           ) : null}

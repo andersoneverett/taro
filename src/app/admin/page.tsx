@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { AdminConsole, type AdminOrgItem } from "@/components/admin-console";
+import { QueryErrorState } from "@/components/query-error-state";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import { isEmailSenderConfigured } from "@/lib/email/resend";
+import { logger } from "@/lib/logger";
 import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
@@ -22,12 +24,28 @@ export default async function AdminPage() {
   }
 
   const admin = createSupabaseAdminClient();
-  const { data: orgRows } = await admin
+  const { data: orgRows, error: orgsError } = await admin
     .from("orgs")
     .select(
       "id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, suspended_at, is_demo, created_at, org_private_settings(contact_email)",
     )
     .order("created_at", { ascending: false });
+
+  if (orgsError) {
+    logger.error("Failed to load organizations in admin console", {
+      route: "/admin",
+      pg_code: orgsError.code ?? "unknown",
+      message: orgsError.message,
+    });
+    return (
+      <main className="mx-auto min-h-screen max-w-5xl space-y-6 px-6 py-10">
+        <h1 className="text-2xl font-bold text-[var(--brand-ink)]">
+          Platform Operator Console
+        </h1>
+        <QueryErrorState title="Couldn't load organizations" />
+      </main>
+    );
+  }
 
   const initialOrgs: AdminOrgItem[] = await Promise.all(
     (orgRows ?? []).map(async (org) => {

@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PoweredByTaro } from "@/components/brand";
+import { QueryErrorState } from "@/components/query-error-state";
 import { loadPublicOrgPageData } from "@/lib/public-pages";
 import {
   formatEventTypeLabel,
   formatLocationTypeLabel,
   formatShiftDateChip,
   formatShiftTimeRange,
+  formatTimezoneLabel,
   getContrastInk,
 } from "@/lib/ui/format";
 
@@ -70,7 +72,7 @@ export default async function PublicOrgPage({
     notFound();
   }
 
-  const { org, events } = data;
+  const { org, events, queryError } = data;
   const headerInk = getContrastInk(org.brand_color);
   const mutedInkClass =
     headerInk === "#FFFFFF" ? "text-white/85" : "text-[#1B1426]/80";
@@ -118,7 +120,7 @@ export default async function PublicOrgPage({
                 <span
                   className={`inline-flex items-center rounded-full border px-2.5 py-0.5 ${pillClass}`}
                 >
-                  {org.timezone}
+                  {formatTimezoneLabel(org.timezone)}
                 </span>
               </div>
             </div>
@@ -138,7 +140,14 @@ export default async function PublicOrgPage({
       </header>
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-10">
-        {events.length > 0 ? (
+        {queryError ? (
+          <QueryErrorState
+            title="Couldn't load upcoming events"
+            description={queryError}
+          />
+        ) : null}
+
+        {!queryError && events.length > 0 ? (
           <div className="mb-5 flex items-center justify-between">
             <h2 className="text-sm font-bold tracking-wider text-[var(--brand-muted)] uppercase">
               {events.length} Upcoming Event{events.length === 1 ? "" : "s"}
@@ -146,7 +155,7 @@ export default async function PublicOrgPage({
           </div>
         ) : null}
 
-        {events.length === 0 ? (
+        {queryError ? null : events.length === 0 ? (
           <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-12 text-center shadow-sm">
             <div
               className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--brand-surface)] text-xl text-[var(--brand-primary)]"

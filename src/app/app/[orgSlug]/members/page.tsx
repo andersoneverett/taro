@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { OrgMembersManager } from "@/components/org-members-manager";
+import { QueryErrorState } from "@/components/query-error-state";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import { listEnrichedOrgMembers } from "@/lib/members";
 import {
@@ -42,7 +43,7 @@ export default async function OrgMembersPage({ params }: OrgMembersPageProps) {
     redirect(mfaRedirectPath(auth, `/app/${org.slug}/members`));
   }
 
-  const { members: initialMembers } = await listEnrichedOrgMembers(org.id);
+  const { members: initialMembers, error: membersError } = await listEnrichedOrgMembers(org.id);
 
   return (
     <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-8 shadow-sm">
@@ -55,11 +56,20 @@ export default async function OrgMembersPage({ params }: OrgMembersPageProps) {
         (2FA) for financial actions. The last remaining admin cannot be removed
         or demoted.
       </p>
-      <OrgMembersManager
-        orgSlug={org.slug}
-        isSuspended={org.status !== "active"}
-        initialMembers={initialMembers}
-      />
+      {membersError ? (
+        <div className="mt-6">
+          <QueryErrorState
+            title="Couldn't load team members"
+            description={membersError}
+          />
+        </div>
+      ) : (
+        <OrgMembersManager
+          orgSlug={org.slug}
+          isSuspended={org.status !== "active"}
+          initialMembers={initialMembers}
+        />
+      )}
     </section>
   );
 }

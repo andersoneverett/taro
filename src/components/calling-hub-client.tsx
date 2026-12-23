@@ -735,9 +735,26 @@ export function CallingHubClient({
             ) : null}
 
             {visibleSessions.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-[var(--brand-border)] p-6 text-center text-sm text-[var(--brand-muted)]">
-                No {activeMode === "volunteer_recruitment" ? "volunteer recruitment" : "call time"} sessions yet.
-              </p>
+              <div className="rounded-xl border border-dashed border-[var(--brand-border)] p-6 text-center text-sm text-[var(--brand-muted)]">
+                <p>
+                  No {activeMode === "volunteer_recruitment" ? "volunteer recruitment" : "call time"} sessions yet.
+                </p>
+                {canWrite ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const input = document.querySelector<HTMLInputElement>(
+                        'input[placeholder*="Session title"]',
+                      );
+                      input?.focus();
+                      input?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }}
+                    className="mt-3 inline-flex min-h-[40px] items-center rounded-lg bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+                  >
+                    Create a calling session
+                  </button>
+                ) : null}
+              </div>
             ) : (
               <ul className="space-y-3">
                 {visibleSessions.map((session) => {
@@ -975,9 +992,26 @@ export function CallingHubClient({
             ) : null}
 
             {visibleScripts.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-[var(--brand-border)] p-6 text-center text-sm text-[var(--brand-muted)]">
-                No {showArchivedScripts ? "" : "active "}scripts for this mode.
-              </p>
+              <div className="rounded-xl border border-dashed border-[var(--brand-border)] p-6 text-center text-sm text-[var(--brand-muted)]">
+                <p>
+                  No {showArchivedScripts ? "" : "active "}scripts for this mode yet.
+                </p>
+                {canWrite ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const input = document.querySelector<HTMLInputElement>(
+                        'input[placeholder*="Script title"]',
+                      );
+                      input?.focus();
+                      input?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }}
+                    className="mt-3 inline-flex min-h-[40px] items-center rounded-lg bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+                  >
+                    Create a call script
+                  </button>
+                ) : null}
+              </div>
             ) : (
               <ul className="space-y-3">
                 {visibleScripts.map((script) => {

@@ -6,12 +6,14 @@ import {
   type SupporterSummaryStats,
   type SupporterTagItem,
 } from "@/components/org-people-manager";
+import { QueryErrorState } from "@/components/query-error-state";
 import {
   canAccessOrgFinancials,
   mfaRedirectPath,
   resolveAuthState,
 } from "@/lib/auth/guards";
 import { loadOrgStaffOwners } from "@/lib/crm/supporter-data";
+import { logger } from "@/lib/logger";
 import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
@@ -104,6 +106,23 @@ export default async function OrgPeoplePage({ params }: OrgPeoplePageProps) {
         .order("name", { ascending: true }),
       loadOrgStaffOwners(org.id),
     ]);
+
+  const queryErr =
+    summaryRes.error ?? listRes.error ?? segmentsRes.error ?? tagsRes.error;
+  if (queryErr) {
+    logger.error("Failed to load supporters directory", {
+      route: "/app/[orgSlug]/people",
+      org_id: org.id,
+      pg_code: queryErr.code ?? "unknown",
+      message: queryErr.message,
+    });
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold text-[var(--brand-ink)]">People</h1>
+        <QueryErrorState title="Couldn't load supporters" />
+      </div>
+    );
+  }
 
   const initialSummary: SupporterSummaryStats = summaryRes.data?.[0] ?? {
     total_supporters: 0,

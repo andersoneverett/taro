@@ -7,8 +7,10 @@ import {
   ShiftDebriefsPanel,
   type ShiftDebriefItem,
 } from "@/components/shift-debriefs-panel";
+import { QueryErrorState } from "@/components/query-error-state";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import { loadFieldLogBridgeData } from "@/lib/field-log-bridge";
+import { logger } from "@/lib/logger";
 import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
@@ -74,7 +76,11 @@ export default async function FieldLogPage({
     : "platform_admin";
   const todayDate = todayInTimeZone(org.timezone);
 
-  const [bridge, { data: rows, count }, { data: debriefRows }] = await Promise.all([
+  const [
+    bridge,
+    { data: rows, count, error: rowsError },
+    { data: debriefRows, error: debriefsError },
+  ] = await Promise.all([
     loadFieldLogBridgeData({
       orgId: org.id,
       orgTimezone: org.timezone,
@@ -106,6 +112,17 @@ export default async function FieldLogPage({
       .order("id", { ascending: false })
       .limit(50),
   ]);
+
+  if (rowsError || debriefsError) {
+    const err = rowsError ?? debriefsError;
+    logger.error("Failed to load field log", {
+      route: "/app/[orgSlug]/field-log",
+      org_id: org.id,
+      pg_code: err?.code ?? "unknown",
+      message: err?.message ?? "unknown",
+    });
+    return <QueryErrorState title="Couldn't load field log" />;
+  }
 
   const eventTitleMap = new Map(bridge.orgEvents.map((e) => [e.id, e.title]));
   const shiftStartMap = new Map(

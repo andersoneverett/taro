@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PoweredByTaro } from "@/components/brand";
+import { QueryErrorState } from "@/components/query-error-state";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
+import { logger } from "@/lib/logger";
 import { formatOrgLocalDate } from "@/lib/crm/supporter-data";
 import {
   createSupabaseAdminClient,
@@ -161,6 +163,23 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
       .order("id", { ascending: false })
       .limit(50),
   ]);
+
+  const meErr =
+    profileRes.error ??
+    attendedCountRes.error ??
+    confirmedForUpcomingRes.error ??
+    visibleActivitiesCountRes.error ??
+    rsvpsSliceRes.error ??
+    activitiesSliceRes.error;
+  if (meErr) {
+    logger.error("Failed to load supporter portal", {
+      route: "/app/[orgSlug]/me",
+      org_id: org.id,
+      pg_code: meErr.code ?? "unknown",
+      message: meErr.message,
+    });
+    return <QueryErrorState title="Couldn't load your volunteer profile" />;
+  }
 
   const profile = profileRes.data;
   if (!profile) {

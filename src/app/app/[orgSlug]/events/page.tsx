@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { EventsManager } from "@/components/events-manager";
+import { QueryErrorState } from "@/components/query-error-state";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
+import { logger } from "@/lib/logger";
 import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
@@ -38,13 +40,32 @@ export default async function OrgEventsPage({ params }: OrgEventsPageProps) {
     redirect(mfaRedirectPath(auth, `/app/${org.slug}/events`));
   }
 
-  const { data: rows } = await admin
+  const { data: rows, error: eventsError } = await admin
     .from("events")
     .select(
       "id, title, event_type, location_type, address_text, address_public, visibility, status, host_name, event_private_details(join_url), shifts(id, starts_at, ends_at, capacity, status, sequence)",
     )
     .eq("org_id", org.id)
     .order("created_at", { ascending: false });
+
+  if (eventsError) {
+    logger.error("Failed to load org events", {
+      route: "/app/[orgSlug]/events",
+      org_id: org.id,
+      pg_code: eventsError.code ?? "unknown",
+      message: eventsError.message,
+    });
+    return (
+      <div className="space-y-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--brand-ink)]">
+            Events &amp; Shifts
+          </h1>
+        </div>
+        <QueryErrorState title="Couldn't load events" />
+      </div>
+    );
+  }
 
   const initialEvents = (rows ?? []).map((event) => {
     const priv = Array.isArray(event.event_private_details)
