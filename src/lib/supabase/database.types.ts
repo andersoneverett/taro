@@ -49,6 +49,214 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"call_queue_items": {
+                  Row: {
+                    "attempt_count": number,"created_at": string,"id": string,"last_disposition": string | null,"lease_expires_at": string | null,"leased_by": string | null,"not_before": string | null,"org_id": string,"person_id": string,"session_id": string,"session_type": string,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_count"?: number,"created_at"?: string,"id"?: string,"last_disposition"?: string | null,"lease_expires_at"?: string | null,"leased_by"?: string | null,"not_before"?: string | null,"org_id": string,"person_id": string,"session_id": string,"session_type": string,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "attempt_count"?: number,"created_at"?: string,"id"?: string,"last_disposition"?: string | null,"lease_expires_at"?: string | null,"leased_by"?: string | null,"not_before"?: string | null,"org_id"?: string,"person_id"?: string,"session_id"?: string,"session_type"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "call_queue_items_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "call_queue_items_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "call_queue_items_person_id_org_id_fkey"
+      columns: ["person_id","org_id"]
+isOneToOne: false
+      referencedRelation: "people"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "call_queue_items_session_id_org_id_session_type_fkey"
+      columns: ["session_id","org_id","session_type"]
+isOneToOne: false
+      referencedRelation: "call_sessions"
+      referencedColumns: ["id","org_id","session_type"]
+    }
+                  ]
+                },"call_results": {
+                  Row: {
+                    "callback_at": string | null,"caller_person_id": string | null,"caller_user_id": string | null,"created_at": string,"disposition": string,"id": string,"idempotency_key": string,"notes": string,"org_id": string,"person_id": string,"pledge_amount_cents": number | null,"queue_item_id": string,"rsvp_shift_id": string | null,"script_version_id": string | null,"session_id": string,"session_type": string,"supporter_activity_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "callback_at"?: string | null,"caller_person_id"?: string | null,"caller_user_id"?: string | null,"created_at"?: string,"disposition": string,"id"?: string,"idempotency_key": string,"notes"?: string,"org_id": string,"person_id": string,"pledge_amount_cents"?: number | null,"queue_item_id": string,"rsvp_shift_id"?: string | null,"script_version_id"?: string | null,"session_id": string,"session_type": string,"supporter_activity_id"?: string | null
+                  }
+                  Update: {
+                    "callback_at"?: string | null,"caller_person_id"?: string | null,"caller_user_id"?: string | null,"created_at"?: string,"disposition"?: string,"id"?: string,"idempotency_key"?: string,"notes"?: string,"org_id"?: string,"person_id"?: string,"pledge_amount_cents"?: number | null,"queue_item_id"?: string,"rsvp_shift_id"?: string | null,"script_version_id"?: string | null,"session_id"?: string,"session_type"?: string,"supporter_activity_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "call_results_caller_person_id_org_id_fkey"
+      columns: ["caller_person_id","org_id"]
+isOneToOne: false
+      referencedRelation: "people"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "call_results_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "call_results_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "call_results_queue_item_id_session_id_person_id_org_id_ses_fkey"
+      columns: ["queue_item_id","session_id","person_id","org_id","session_type"]
+isOneToOne: false
+      referencedRelation: "call_queue_items"
+      referencedColumns: ["id","session_id","person_id","org_id","session_type"]
+    },{
+      foreignKeyName: "call_results_rsvp_shift_id_org_id_fkey"
+      columns: ["rsvp_shift_id","org_id"]
+isOneToOne: false
+      referencedRelation: "public_shifts"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "call_results_rsvp_shift_id_org_id_fkey"
+      columns: ["rsvp_shift_id","org_id"]
+isOneToOne: false
+      referencedRelation: "shifts"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "call_results_script_version_id_org_id_session_type_fkey"
+      columns: ["script_version_id","org_id","session_type"]
+isOneToOne: false
+      referencedRelation: "call_script_versions"
+      referencedColumns: ["id","org_id","script_type"]
+    },{
+      foreignKeyName: "call_results_supporter_activity_id_org_id_fkey"
+      columns: ["supporter_activity_id","org_id"]
+isOneToOne: false
+      referencedRelation: "supporter_activities"
+      referencedColumns: ["id","org_id"]
+    }
+                  ]
+                },"call_script_versions": {
+                  Row: {
+                    "body": string,"created_at": string,"created_by": string | null,"id": string,"org_id": string,"script_id": string,"script_type": string,"version_number": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"org_id": string,"script_id": string,"script_type": string,"version_number": number
+                  }
+                  Update: {
+                    "body"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"org_id"?: string,"script_id"?: string,"script_type"?: string,"version_number"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "call_script_versions_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "call_script_versions_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "call_script_versions_script_id_org_id_script_type_fkey"
+      columns: ["script_id","org_id","script_type"]
+isOneToOne: false
+      referencedRelation: "call_scripts"
+      referencedColumns: ["id","org_id","script_type"]
+    }
+                  ]
+                },"call_scripts": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"current_version_number": number,"id": string,"org_id": string,"script_type": string,"status": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"current_version_number"?: number,"id"?: string,"org_id": string,"script_type": string,"status"?: string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"current_version_number"?: number,"id"?: string,"org_id"?: string,"script_type"?: string,"status"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "call_scripts_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "call_scripts_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"call_sessions": {
+                  Row: {
+                    "closed_at": string | null,"created_at": string,"created_by": string | null,"id": string,"max_attempts": number,"org_id": string,"script_id": string | null,"session_type": string,"source_segment_id": string | null,"status": string,"target_event_id": string | null,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "closed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"max_attempts"?: number,"org_id": string,"script_id"?: string | null,"session_type": string,"source_segment_id"?: string | null,"status"?: string,"target_event_id"?: string | null,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "closed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"max_attempts"?: number,"org_id"?: string,"script_id"?: string | null,"session_type"?: string,"source_segment_id"?: string | null,"status"?: string,"target_event_id"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "call_sessions_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "call_sessions_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "call_sessions_script_id_org_id_session_type_fkey"
+      columns: ["script_id","org_id","session_type"]
+isOneToOne: false
+      referencedRelation: "call_scripts"
+      referencedColumns: ["id","org_id","script_type"]
+    },{
+      foreignKeyName: "call_sessions_source_segment_id_org_id_fkey"
+      columns: ["source_segment_id","org_id"]
+isOneToOne: false
+      referencedRelation: "saved_segments"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "call_sessions_target_event_id_org_id_fkey"
+      columns: ["target_event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "call_sessions_target_event_id_org_id_fkey"
+      columns: ["target_event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "public_events"
+      referencedColumns: ["id","org_id"]
+    }
+                  ]
                 },"email_outbox": {
                   Row: {
                     "attempt_count": number,"claim_expires_at": string | null,"created_at": string,"event_id": string,"id": string,"kind": string,"last_error": string | null,"org_id": string,"payload": NonNullable<Json>,"payload_frozen_at": string | null,"person_id": string,"provider_message_id": string | null,"rendered_payload": Json | null,"sent_at": string | null,"status": string
@@ -655,6 +863,62 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"shift_debriefs": {
+                  Row: {
+                    "author_user_id": string | null,"created_at": string,"debrief_date": string,"event_id": string | null,"field_log_id": string | null,"general_notes": string,"id": string,"issue_notes": string,"issue_tags": (string)[],"org_id": string,"shift_id": string | null,"standout_volunteers": string,"turf_blockers": string,"turnout_vibe": string,"updated_at": string,"ward_precinct": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_user_id"?: string | null,"created_at"?: string,"debrief_date": string,"event_id"?: string | null,"field_log_id"?: string | null,"general_notes"?: string,"id"?: string,"issue_notes"?: string,"issue_tags"?: (string)[],"org_id": string,"shift_id"?: string | null,"standout_volunteers"?: string,"turf_blockers"?: string,"turnout_vibe": string,"updated_at"?: string,"ward_precinct"?: string | null
+                  }
+                  Update: {
+                    "author_user_id"?: string | null,"created_at"?: string,"debrief_date"?: string,"event_id"?: string | null,"field_log_id"?: string | null,"general_notes"?: string,"id"?: string,"issue_notes"?: string,"issue_tags"?: (string)[],"org_id"?: string,"shift_id"?: string | null,"standout_volunteers"?: string,"turf_blockers"?: string,"turnout_vibe"?: string,"updated_at"?: string,"ward_precinct"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "shift_debriefs_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "shift_debriefs_event_id_org_id_fkey"
+      columns: ["event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "public_events"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "shift_debriefs_field_log_id_org_id_fkey"
+      columns: ["field_log_id","org_id"]
+isOneToOne: false
+      referencedRelation: "field_log"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "shift_debriefs_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shift_debriefs_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "public_orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shift_debriefs_shift_id_event_id_org_id_fkey"
+      columns: ["shift_id","event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "public_shifts"
+      referencedColumns: ["id","event_id","org_id"]
+    },{
+      foreignKeyName: "shift_debriefs_shift_id_event_id_org_id_fkey"
+      columns: ["shift_id","event_id","org_id"]
+isOneToOne: false
+      referencedRelation: "shifts"
+      referencedColumns: ["id","event_id","org_id"]
+    }
+                  ]
                 },"shifts": {
                   Row: {
                     "capacity": number | null,"created_at": string,"ends_at": string,"event_id": string,"id": string,"org_id": string,"sequence": number,"starts_at": string,"status": string
@@ -938,6 +1202,9 @@ isOneToOne: false
               "attempt_count": number,"claim_expires_at": string,"id": string,"iso_week": string,"org_id": string,"payload_frozen_at": string,"rendered_payload": Json
             }[]
                            },
+"claim_next_call_queue_item":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_org_id": string,"p_session_id": string }; Returns: Json
+                           },
 "claim_outbox_batch":
 { Args: { "p_batch_size"?: number }; Returns: {
               "attempt_count": number,"claim_expires_at": string,"created_at": string,"event_id": string,"id": string,"kind": string,"org_id": string,"payload": Json,"person_id": string
@@ -948,6 +1215,31 @@ isOneToOne: false
               "attempt_count": number,"claim_expires_at": string,"created_at": string,"event_id": string,"id": string,"kind": string,"org_id": string,"payload": Json,"person_id": string
             }[]
                            },
+"create_call_script":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_body": string,"p_org_id": string,"p_script_type": string,"p_title": string }; Returns: Json
+                           },
+"create_call_session":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_max_attempts"?: number,"p_org_id": string,"p_script_id"?: string,"p_session_type": string,"p_source_segment_id"?: string,"p_target_event_id"?: string,"p_title": string }; Returns: {
+              "closed_at": string | null,
+"created_at": string,
+"created_by": string | null,
+"id": string,
+"max_attempts": number,
+"org_id": string,
+"script_id": string | null,
+"session_type": string,
+"source_segment_id": string | null,
+"status": string,
+"target_event_id": string | null,
+"title": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "call_sessions"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "create_field_log_entry":
 { Args: { "p_activity_date": string,"p_activity_type": string,"p_actor_user_id": string,"p_attempts": number,"p_contacts": number,"p_event_id": string,"p_idempotency_key": string,"p_notes": string,"p_org_id": string,"p_shift_id": string,"p_support_ids": number,"p_volunteers_attended": number }; Returns: Json
                            },
@@ -971,6 +1263,31 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "saved_segments"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"create_shift_debrief":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_debrief_date": string,"p_event_id"?: string,"p_field_log_id"?: string,"p_general_notes"?: string,"p_issue_notes"?: string,"p_issue_tags"?: (string)[],"p_org_id": string,"p_shift_id"?: string,"p_standout_volunteers"?: string,"p_turf_blockers"?: string,"p_turnout_vibe": string,"p_ward_precinct"?: string }; Returns: {
+              "author_user_id": string | null,
+"created_at": string,
+"debrief_date": string,
+"event_id": string | null,
+"field_log_id": string | null,
+"general_notes": string,
+"id": string,
+"issue_notes": string,
+"issue_tags": (string)[],
+"org_id": string,
+"shift_id": string | null,
+"standout_volunteers": string,
+"turf_blockers": string,
+"turnout_vibe": string,
+"updated_at": string,
+"ward_precinct": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "shift_debriefs"
         isOneToOne: true
         isSetofReturn: false
       } },
@@ -1066,6 +1383,9 @@ isOneToOne: false
 "delete_saved_segment":
 { Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_org_id": string,"p_segment_id": string }; Returns: string
                            },
+"delete_shift_debrief":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_debrief_id": string,"p_org_id": string }; Returns: undefined
+                           },
 "delete_supporter_activity":
 { Args: { "p_activity_id": string,"p_actor_aal": string,"p_actor_user_id": string,"p_org_id": string,"p_person_id": string }; Returns: string
                            },
@@ -1084,6 +1404,9 @@ isOneToOne: false
 "find_auth_user_id_by_email":
 { Args: { "p_email": string }; Returns: string
                            },
+"get_call_session_summary":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_org_id": string,"p_session_id": string }; Returns: Json
+                           },
 "get_org_supporter_summary":
 { Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_lapsed_days"?: number,"p_org_id": string }; Returns: {
               "attended_volunteers": number,"endorsements": number,"fulfilled_donors": number,"fulfilled_total_cents": number,"house_party_hosts": number,"lapsed_count": number,"lapsed_days": number,"pledged_donors": number,"pledged_total_cents": number,"portal_activated": number,"total_supporters": number,"volunteers": number,"yard_sign_hosts": number
@@ -1095,6 +1418,28 @@ isOneToOne: false
 "get_win_plan_aggregates":
 { Args: { "p_actor_user_id": string,"p_org_id": string }; Returns: Json
                            },
+"heartbeat_call_queue_lease":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_org_id": string,"p_queue_item_id": string }; Returns: {
+              "attempt_count": number,
+"created_at": string,
+"id": string,
+"last_disposition": string | null,
+"lease_expires_at": string | null,
+"leased_by": string | null,
+"not_before": string | null,
+"org_id": string,
+"person_id": string,
+"session_id": string,
+"session_type": string,
+"status": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "call_queue_items"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "link_verified_person_accounts":
 { Args: { "p_user_id": string,"p_verified_email": string }; Returns: {
               "org_id": string,"person_id": string,"status": string
@@ -1120,17 +1465,45 @@ isOneToOne: false
               "created_at": string,"created_by": string,"description": string,"filter_spec": Json,"id": string,"match_count": number,"name": string,"org_id": string,"requires_financial_access": boolean,"updated_at": string
             }[]
                            },
+"populate_call_session_queue":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_limit"?: number,"p_org_id": string,"p_person_ids"?: (string)[],"p_segment_id"?: string,"p_session_id": string }; Returns: Json
+                           },
 "prune_expired_email_payloads":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "prune_expired_rate_limits":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"record_call_result":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_callback_at"?: string,"p_disposition": string,"p_idempotency_key": string,"p_manage_hash"?: string,"p_manage_key_ver"?: number,"p_manage_token_id"?: string,"p_notes"?: string,"p_org_id": string,"p_pledge_amount_cents"?: number,"p_queue_item_id": string,"p_rsvp_shift_id"?: string }; Returns: Json
+                           },
 "record_walk_in":
 { Args: { "p_event_id": string,"p_org_id": string,"p_person_id": string,"p_person_input": Json,"p_shift_id": string,"p_unsub_hash": string,"p_unsub_key_ver": number }; Returns: {
               "person_id": string,"rsvp_id": string,"status": string,"was_existing_rsvp": boolean
             }[]
                            },
+"release_call_queue_lease":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_org_id": string,"p_queue_item_id": string }; Returns: {
+              "attempt_count": number,
+"created_at": string,
+"id": string,
+"last_disposition": string | null,
+"lease_expires_at": string | null,
+"leased_by": string | null,
+"not_before": string | null,
+"org_id": string,
+"person_id": string,
+"session_id": string,
+"session_type": string,
+"status": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "call_queue_items"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "reset_org_email_template":
 { Args: { "p_actor_user_id": string,"p_org_id": string,"p_template_key": string }; Returns: Json
                            },
@@ -1140,6 +1513,31 @@ isOneToOne: false
 "set_person_tags":
 { Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_org_id": string,"p_person_id": string,"p_tag_ids": (string)[] }; Returns: (string)[]
                            },
+"update_call_script":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_body"?: string,"p_org_id": string,"p_script_id": string,"p_status"?: string,"p_title"?: string }; Returns: Json
+                           },
+"update_call_session":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_max_attempts"?: number,"p_org_id": string,"p_script_id"?: string,"p_session_id": string,"p_status"?: string,"p_title"?: string }; Returns: {
+              "closed_at": string | null,
+"created_at": string,
+"created_by": string | null,
+"id": string,
+"max_attempts": number,
+"org_id": string,
+"script_id": string | null,
+"session_type": string,
+"source_segment_id": string | null,
+"status": string,
+"target_event_id": string | null,
+"title": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "call_sessions"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "update_field_log_entry":
 { Args: { "p_activity_date": string,"p_activity_type": string,"p_actor_user_id": string,"p_attempts": number,"p_contacts": number,"p_event_id": string,"p_id": string,"p_notes": string,"p_org_id": string,"p_shift_id": string,"p_support_ids": number,"p_volunteers_attended": number }; Returns: {
               "activity_date": string,
@@ -1209,6 +1607,31 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "saved_segments"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"update_shift_debrief":
+{ Args: { "p_actor_aal": string,"p_actor_user_id": string,"p_debrief_date": string,"p_debrief_id": string,"p_event_id"?: string,"p_field_log_id"?: string,"p_general_notes"?: string,"p_issue_notes"?: string,"p_issue_tags"?: (string)[],"p_org_id": string,"p_shift_id"?: string,"p_standout_volunteers"?: string,"p_turf_blockers"?: string,"p_turnout_vibe": string,"p_ward_precinct"?: string }; Returns: {
+              "author_user_id": string | null,
+"created_at": string,
+"debrief_date": string,
+"event_id": string | null,
+"field_log_id": string | null,
+"general_notes": string,
+"id": string,
+"issue_notes": string,
+"issue_tags": (string)[],
+"org_id": string,
+"shift_id": string | null,
+"standout_volunteers": string,
+"turf_blockers": string,
+"turnout_vibe": string,
+"updated_at": string,
+"ward_precinct": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "shift_debriefs"
         isOneToOne: true
         isSetofReturn: false
       } },
