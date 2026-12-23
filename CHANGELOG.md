@@ -4,6 +4,25 @@ All notable milestones shipped on `main` in chronological order (newest first).
 
 ---
 
+## Batch C2 — Relationship Calling Engine & Shift Debrief (2026-12-22)
+**Spec:** [`docs/batch-c2-relationship-calling-and-debrief-spec.md`](docs/batch-c2-relationship-calling-and-debrief-spec.md) (v1.1, Frozen — `b02afc5`)  
+**Verification:** `58/58` test files, `185/185` tests passed · `13` migrations · `33` public tables · `63` `SECURITY DEFINER` RPCs · zero type drift, zero lint errors/warnings, clean production build.
+
+- **Stage C2-1 (`5280869`) — Schema, Direct RLS, 13 New `service_role` RPCs & Upgraded Digest Stats:**
+  - Added 6 tables (`call_scripts`, archive-only `call_script_versions`, `call_sessions`, `call_queue_items`, `call_results`, `shift_debriefs`) with denormalized `script_type`/`session_type` composite FKs, org-wide single-lease guard, `BEFORE UPDATE OF leased_by` user-deletion lease release trigger, `events` delete debrief-ref cleanup trigger, `idempotency_key` uniqueness, and 11-tag controlled `issue_tags[]` enum.
+  - Added direct, non-join RLS policies and 13 `service_role`-only `SECURITY DEFINER` RPCs (including rejecting `requires_financial_access` segments on `volunteer_recruitment` even for `admin`, `heartbeat_call_queue_lease`, `outreach_touch` strictly on `answered_*` in `volunteer_recruitment`, atomic inline shift RSVP preserving caller lease on `shift_full`, and upgraded zero-PII `get_weekly_digest_stats`); updated Stage 7 audit (`33` tables, `63` RPCs) and added `batch-c2-schema-rls.test.ts`.
+- **Stage C2-2 (`a85a173`) — Phone Sanitization, Calling Validation & Scripts/Sessions/Queue APIs:**
+  - Added `src/lib/phone.ts` (`sanitizePhoneForTelHref` with raw-input control/injection guards, extension stripping, and `+1` US normalization), `src/lib/validation/calling.ts`, and 5 org API routes (`calling/scripts`, `calling/scripts/[scriptId]`, `calling/sessions`, `calling/sessions/[sessionId]`, `calling/sessions/[sessionId]/populate`) + unit & integration tests.
+- **Stage C2-3 (`808850c`) — Live Calling APIs, Shift Debrief APIs & Upgraded Zero-PII Weekly Digest:**
+  - Added live calling routes (`claim`, `heartbeat`, `release`, `result` with Node-side HMAC manage token generation and best-effort `email_outbox` drain on fresh inline RSVPs) and shift debrief CRUD routes (`debriefs`, `debriefs/[debriefId]`).
+  - Upgraded `src/lib/email/weekly-digest.ts` with static `ISSUE_TAG_LABELS`, zero-PII `last_7d_debriefs`, and `volunteer_recruitment`-only `last_7d_volunteer_calls`.
+- **Stage C2-4 (`7954648`) — Calling Hub, Live Call Page, Profile Call History & Shift Debriefs UI:**
+  - Added staff-only **Calling** nav link, `/app/[orgSlug]/calling` hub, mobile-first `/app/[orgSlug]/calling/[sessionId]` live caller UI (5-minute heartbeat, `tel:` link, client `idempotency_key`, inline shift RSVP, pledge logging & `external_donate_url` copy, `lease_lost`/`dnc_suppressed` recovery banners), financial-gated **Call History** on `/app/[orgSlug]/people/[personId]`, and **Shift Debriefs** panel on `/app/[orgSlug]/field-log`.
+- **Stage C2-5 — Final Acceptance & Full Regression Gate:**
+  - Added `tests/integration/batch-c2/stage-c2-5-acceptance.test.ts` (5 end-to-end journeys covering Volunteer Recruitment + Win Plan exclusion, `shift_full` lease preservation + idempotency, Call Time financial isolation + mid-call revocation, cross-session single-lease + DNC cascade + `auth.users` deletion, and Shift Debrief RBAC + zero-PII Weekly Digest) and passed the full `58/58` (`185/185`) regression suite on the first run.
+
+---
+
 ## Batch C1.5 — Supporter CRM Seams (2026-12-22)
 **Spec:** [`docs/batch-c1-5-crm-seams-spec.md`](docs/batch-c1-5-crm-seams-spec.md) (v1.1, Frozen — `ddbabc4`)  
 **Verification:** `53/53` test files, `159/159` tests passed · `12` migrations · `27` public tables · `50` `SECURITY DEFINER` RPCs · zero type drift, zero lint errors/warnings, clean production build.

@@ -4,7 +4,7 @@
 
 ---
 
-## Shipped on `main` (53/53 Test Files · 159/159 Tests · 12 Migrations)
+## Shipped on `main` (58/58 Test Files · 185/185 Tests · 13 Migrations)
 
 ### V0.1 — Multi-Tenant Foundation (Complete)
 - Multi-tenant Next.js + Supabase Postgres architecture with strict RLS, zero client-side DB writes (`service_role`-only `SECURITY DEFINER` RPCs), and immutable `audit_log`.
@@ -36,6 +36,12 @@
 - **Finance-Isolated External IDs, Pledge Fulfillment & Reliability:** Dedicated `person_external_ids` table (`van`, `actblue`, `action_network`, `ngp`; `actblue`/`ngp` gated at `aal2` financial access), bidirectional `fulfilled_on` pledge lifecycle with pledged vs. fulfilled summary totals, live distinct-shift reliability signals (`attended_count`, `no_show_count`, `show_rate` with `3+` shift guard), and expanded formula-safe `admin` CSV export.
 - Governing spec: [`docs/batch-c1-5-crm-seams-spec.md`](docs/batch-c1-5-crm-seams-spec.md)
 
+### Batch C2 — Relationship Calling Engine & Shift Debrief (Complete)
+- **Shared Calling Engine (Versioned Seam for Batch B):** `call_scripts` + archive-only `call_script_versions`, `call_sessions` (`session_type`), atomic `call_queue_items` leases (populated via C1.5 `private.segment_matching_people`, blocking `requires_financial_access` segments from `volunteer_recruitment` even for admins, with 5-minute `heartbeat` extension, org-wide single-lease guard, `not_before` callbacks, 24h no-answer cooldown, and user-deletion lease release), and idempotent `call_results` (`idempotency_key`, `script_version_id`, sanitized `tel:` deep links).
+- **Two Relationship Calling Modes (Excluded from Win Plan Voter Totals):** Volunteer Recruitment (`organizer` / `admin`, atomic inline shift RSVP preserving lease on `shift_full` + automatic `staff_only` `outreach_touch` on `answered_*` only) and Candidate Call Time (`admin` or `organizer + can_call_time` at `aal2`, direct RLS isolation via denormalized `session_type`/`script_type` + composite FKs, pledge logging, and one-click `orgs.external_donate_url` copy).
+- **Structured Organizer Shift Debriefs & Zero-PII Digest:** `shift_debriefs` (`turnout_vibe`, controlled 11-tag `issue_tags[]` enum, `turf_blockers`, `standout_volunteers`, `general_notes`) feeding aggregate vibe counts, controlled issue-tag counts, and `volunteer_recruitment`-only call metrics into the Weekly Coordinator Digest.
+- Governing spec: [`docs/batch-c2-relationship-calling-and-debrief-spec.md`](docs/batch-c2-relationship-calling-and-debrief-spec.md)
+
 ---
 
 ## Cross-Cutting Design Principle: AI & Experiment Readiness
@@ -50,15 +56,7 @@ Every batch from C1.5 onward enforces five schema-level habits so historical dat
 
 ## Upcoming Batches (Target: 4–5 Stages Each)
 
-### Batch C2 — Relationship Calling Engine & Shift Debrief (Next — Spec v1.1 Council-Audited)
-- **Shared Calling Engine (Versioned Seam for Batch B):** `call_scripts` + archive-only `call_script_versions`, `call_sessions` (`session_type`), atomic `call_queue_items` leases (populated via C1.5 `private.segment_matching_people`, blocking `requires_financial_access` segments from `volunteer_recruitment` even for admins, with `heartbeat` extension, org-wide single-lease guard, `not_before` callbacks, 24h no-answer cooldown, and user-deletion lease release), and idempotent `call_results` (`idempotency_key`, `script_version_id`, click-to-call `tel:` deep links).
-- **Two Relationship Calling Modes (Excluded from Win Plan Voter Totals):**
-  - **Volunteer Recruitment Calls** (`organizer` / `admin`): atomic inline shift RSVP preserving lease on `shift_full` + automatic `staff_only` `outreach_touch` logging on `answered_*` outcomes only.
-  - **Candidate Call Time** (`admin` or `organizer + can_call_time` at `aal2`): financial-isolated scripts/queues/results via denormalized `session_type`/`script_type` + composite FKs, pledge logging, and one-click `orgs.external_donate_url` copy.
-- **Structured Organizer Shift Debriefs:** `shift_debriefs` (`turnout_vibe`, controlled `issue_tags[]` enum, `turf_blockers`, `standout_volunteers`, `general_notes`) feeding aggregate highlights and provably zero-PII issue chips into the Weekly Coordinator Digest.
-- Governing spec: [`docs/batch-c2-relationship-calling-and-debrief-spec.md`](docs/batch-c2-relationship-calling-and-debrief-spec.md)
-
-### Batch C3a — Data Hygiene, Broadcast & Self-Service (Chargeable-Client Threshold, Part 1)
+### Batch C3a — Data Hygiene, Broadcast & Self-Service (Chargeable-Client Threshold, Part 1 — Next After Taro Brand Refresh)
 - **CSV People Import:** Column-mapping UI, duplicate detection on email/phone/external ID, merge-or-skip resolution per row, source code applied to import, and import summary report.
 - **Admin Dedupe / Merge Tool:** Merge two `people` rows, atomically repointing `rsvps`, `supporter_activities`, `person_accounts`, `person_tags`, and `call_results` with full `audit_log`.
 - **Broadcast Email:** Send to a C1.5 Saved Segment or event attendee list via Batch D's template/outbox engine, respecting opt-outs and `email_suppressions`, with test-send and per-send delivery/bounce counts.
