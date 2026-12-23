@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -23,6 +27,9 @@ jobs:
       APP_BASE_URL: http://localhost:3000
 
     steps:
+      - name: Reserve Supabase local ports from Linux ephemeral range
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports="54320-54329"
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -41,7 +48,16 @@ jobs:
           version: latest
 
       - name: Start local Supabase
-        run: npx supabase start
+        run: |
+          for attempt in 1 2; do
+            if npx supabase start; then
+              exit 0
+            fi
+            echo "supabase start failed on attempt ${attempt}; cleaning up and retrying..."
+            npx supabase stop --no-backup || true
+            sleep 3
+          done
+          exit 1
 
       - name: Export local Supabase credentials
         run: |
