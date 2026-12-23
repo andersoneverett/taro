@@ -351,3 +351,67 @@ export function formatShiftTimeRange(
     return `${start.toISOString()} – ${end.toISOString()}`;
   }
 }
+
+/**
+ * Formats E.164 / US 10-digit phone numbers for readable display.
+ */
+export function formatPhoneDisplay(phone: string | null | undefined): string {
+  if (!phone) return "";
+  const trimmed = phone.trim();
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("1")) {
+    return `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
+  }
+  if (digits.length === 10) {
+    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+  return trimmed;
+}
+
+/**
+ * Formats an ISO timestamp or YYYY-MM-DD date string as "Dec 23, 2026".
+ */
+export function formatShortDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const [y, m, d] = trimmed.split("-").map(Number);
+    const date = new Date(Date.UTC(y!, m! - 1, d!, 12, 0, 0));
+    return new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(date);
+  }
+  const date = new Date(trimmed);
+  if (Number.isNaN(date.getTime())) return trimmed;
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(date);
+}
+
+/**
+ * Returns a sensible daytime default shift (tomorrow 10:00 AM - 12:00 PM local time)
+ * formatted for <input type="datetime-local">.
+ */
+export function nextSensibleDaytimeShift(now: Date = new Date()): {
+  starts_at: string;
+  ends_at: string;
+} {
+  const start = new Date(now.getTime());
+  start.setDate(start.getDate() + 1);
+  start.setHours(10, 0, 0, 0);
+  const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const fmt = (d: Date) =>
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+  return {
+    starts_at: fmt(start),
+    ends_at: fmt(end),
+  };
+}

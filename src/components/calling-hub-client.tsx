@@ -115,6 +115,12 @@ export function CallingHubClient({
   const [scripts, setScripts] = useState<HubScriptItem[]>(initialScripts);
   const [sessions, setSessions] = useState<HubSessionItem[]>(initialSessions);
   const [showArchivedScripts, setShowArchivedScripts] = useState(false);
+  const [showCreateSessionForm, setShowCreateSessionForm] = useState(false);
+  const [showCreateScriptForm, setShowCreateScriptForm] = useState(false);
+  const [sessionSearch, setSessionSearch] = useState("");
+  const [scriptSearch, setScriptSearch] = useState("");
+  const [visibleSessionsCount, setVisibleSessionsCount] = useState(15);
+  const [visibleScriptsCount, setVisibleScriptsCount] = useState(15);
 
   const [banner, setBanner] = useState<{
     kind: "error" | "success";
@@ -157,15 +163,26 @@ export function CallingHubClient({
     Record<string, PopulateBreakdown>
   >({});
 
+  const scriptQuery = scriptSearch.trim().toLowerCase();
   const visibleScripts = scripts.filter(
     (s) =>
       s.script_type === activeMode &&
-      (showArchivedScripts || s.status === "active"),
+      (showArchivedScripts || s.status === "active") &&
+      (!scriptQuery ||
+        s.title.toLowerCase().includes(scriptQuery) ||
+        s.current_body.toLowerCase().includes(scriptQuery)),
   );
+  const displayedScripts = visibleScripts.slice(0, visibleScriptsCount);
   const activeScriptsForMode = scripts.filter(
     (s) => s.script_type === activeMode && s.status === "active",
   );
-  const visibleSessions = sessions.filter((s) => s.session_type === activeMode);
+  const sessionQuery = sessionSearch.trim().toLowerCase();
+  const visibleSessions = sessions.filter(
+    (s) =>
+      s.session_type === activeMode &&
+      (!sessionQuery || s.title.toLowerCase().includes(sessionQuery)),
+  );
+  const displayedSessions = visibleSessions.slice(0, visibleSessionsCount);
 
   // Spec v1.1 §4: NEVER allow financial segments in volunteer_recruitment sessions (even for admin)
   const modeSafeSegments =
@@ -229,6 +246,7 @@ export function CallingHubClient({
       ]);
       setNewScriptTitle("");
       setNewScriptBody("");
+      setShowCreateScriptForm(false);
       setBanner({ kind: "success", text: "Script created (v1)." });
     } catch {
       setBanner({ kind: "error", text: "Network error creating script." });
@@ -426,6 +444,7 @@ export function CallingHubClient({
       setNewSessionSegmentId("");
       setNewSessionEventId("");
       setNewSessionMaxAttempts(3);
+      setShowCreateSessionForm(false);
       setBanner({ kind: "success", text: "Call session created." });
     } catch {
       setBanner({ kind: "error", text: "Network error creating session." });
@@ -638,12 +657,13 @@ export function CallingHubClient({
         <div className="space-y-8">
           {/* Call Sessions */}
           <section className="space-y-4 rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-[var(--brand-ink)]">
                   {activeMode === "volunteer_recruitment"
                     ? "Volunteer Recruitment Sessions"
-                    : "Candidate Call Time Sessions"}
+                    : "Candidate Call Time Sessions"}{" "}
+                  ({visibleSessions.length})
                 </h2>
                 <p className="text-xs text-[var(--brand-muted)]">
                   {activeMode === "volunteer_recruitment"
@@ -651,50 +671,107 @@ export function CallingHubClient({
                     : "Donor pledges are saved as planned staff-only activities."}
                 </p>
               </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor="calling-session-search" className="sr-only">
+                  Search calling sessions
+                </label>
+                <input
+                  id="calling-session-search"
+                  type="search"
+                  value={sessionSearch}
+                  onChange={(e) => {
+                    setSessionSearch(e.target.value);
+                    setVisibleSessionsCount(15);
+                  }}
+                  placeholder="Search sessions..."
+                  className="min-h-[44px] w-48 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none"
+                />
+                {canWrite ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateSessionForm((prev) => !prev)}
+                    className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+                  >
+                    {showCreateSessionForm ? "Close Form" : "+ New Session"}
+                  </button>
+                ) : null}
+              </div>
             </div>
 
-            {canWrite ? (
+            {canWrite && showCreateSessionForm ? (
               <form
                 onSubmit={handleCreateSession}
-                className="grid grid-cols-1 gap-3 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 sm:grid-cols-2 lg:grid-cols-5"
+                className="grid grid-cols-1 gap-3 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 sm:grid-cols-2 lg:grid-cols-4"
               >
-                <input
-                  required
-                  value={newSessionTitle}
-                  onChange={(e) => setNewSessionTitle(e.target.value)}
-                  placeholder="New session title"
-                  maxLength={140}
-                  className="min-h-[40px] rounded-lg border border-[var(--brand-border)] bg-white px-3 text-sm sm:col-span-2 lg:col-span-2"
-                />
-                <select
-                  value={newSessionScriptId}
-                  onChange={(e) => setNewSessionScriptId(e.target.value)}
-                  aria-label="Attach call script"
-                  className="min-h-[40px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-sm"
-                >
-                  <option value="">No script attached</option>
-                  {activeScriptsForMode.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.title} (v{s.current_version_number})
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={newSessionSegmentId}
-                  onChange={(e) => setNewSessionSegmentId(e.target.value)}
-                  aria-label="Source segment"
-                  className="min-h-[40px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-sm"
-                >
-                  <option value="">No default segment</option>
-                  {modeSafeSegments.map((seg) => (
-                    <option key={seg.id} value={seg.id}>
-                      {seg.name}
-                      {seg.requires_financial_access ? " (Financial)" : ""}
-                    </option>
-                  ))}
-                </select>
-                <div className="flex items-center gap-2">
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="new-session-title"
+                    className="block text-xs font-semibold text-[var(--brand-ink)]"
+                  >
+                    Session Title *
+                  </label>
                   <input
+                    id="new-session-title"
+                    required
+                    value={newSessionTitle}
+                    onChange={(e) => setNewSessionTitle(e.target.value)}
+                    placeholder="e.g. Saturday Canvass Recruitment"
+                    maxLength={140}
+                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="new-session-script"
+                    className="block text-xs font-semibold text-[var(--brand-ink)]"
+                  >
+                    Call Script
+                  </label>
+                  <select
+                    id="new-session-script"
+                    value={newSessionScriptId}
+                    onChange={(e) => setNewSessionScriptId(e.target.value)}
+                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-sm"
+                  >
+                    <option value="">No script attached</option>
+                    {activeScriptsForMode.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.title} (v{s.current_version_number})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="new-session-segment"
+                    className="block text-xs font-semibold text-[var(--brand-ink)]"
+                  >
+                    Source Segment
+                  </label>
+                  <select
+                    id="new-session-segment"
+                    value={newSessionSegmentId}
+                    onChange={(e) => setNewSessionSegmentId(e.target.value)}
+                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-sm"
+                  >
+                    <option value="">No default segment</option>
+                    {modeSafeSegments.map((seg) => (
+                      <option key={seg.id} value={seg.id}>
+                        {seg.name}
+                        {seg.requires_financial_access ? " (Financial)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="new-session-max-attempts"
+                    className="block text-xs font-semibold text-[var(--brand-ink)]"
+                  >
+                    Max Attempts
+                  </label>
+                  <input
+                    id="new-session-max-attempts"
                     type="number"
                     min={1}
                     max={10}
@@ -702,62 +779,65 @@ export function CallingHubClient({
                     onChange={(e) =>
                       setNewSessionMaxAttempts(Number(e.target.value))
                     }
-                    aria-label="Max attempts"
-                    title="Max attempts"
-                    className="min-h-[40px] w-16 rounded-lg border border-[var(--brand-border)] bg-white px-2 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 text-sm"
                   />
+                </div>
+                {activeMode === "volunteer_recruitment" ? (
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="new-session-event"
+                      className="block text-xs font-semibold text-[var(--brand-ink)]"
+                    >
+                      Target Event (optional, for one-click RSVP)
+                    </label>
+                    <select
+                      id="new-session-event"
+                      value={newSessionEventId}
+                      onChange={(e) => setNewSessionEventId(e.target.value)}
+                      className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-sm"
+                    >
+                      <option value="">None</option>
+                      {events.map((ev) => (
+                        <option key={ev.id} value={ev.id}>
+                          {ev.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+                <div className="flex items-end gap-2">
                   <button
                     type="submit"
                     disabled={creatingSession || !newSessionTitle.trim()}
-                    className="min-h-[40px] flex-1 rounded-lg bg-[var(--brand-primary)] px-3 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+                    className="min-h-[44px] flex-1 rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
                   >
                     {creatingSession ? "Creating..." : "Create Session"}
                   </button>
                 </div>
-                {activeMode === "volunteer_recruitment" ? (
-                  <select
-                    value={newSessionEventId}
-                    onChange={(e) => setNewSessionEventId(e.target.value)}
-                    aria-label="Target event for inline RSVP"
-                    className="min-h-[38px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs sm:col-span-2 lg:col-span-3"
-                  >
-                    <option value="">
-                      Optional: link a published event for one-click shift RSVP
-                    </option>
-                    {events.map((ev) => (
-                      <option key={ev.id} value={ev.id}>
-                        {ev.title}
-                      </option>
-                    ))}
-                  </select>
-                ) : null}
               </form>
             ) : null}
 
-            {visibleSessions.length === 0 ? (
+            {displayedSessions.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[var(--brand-border)] p-6 text-center text-sm text-[var(--brand-muted)]">
                 <p>
-                  No {activeMode === "volunteer_recruitment" ? "volunteer recruitment" : "call time"} sessions yet.
+                  {sessionQuery
+                    ? "No calling sessions match your search."
+                    : `No ${activeMode === "volunteer_recruitment" ? "volunteer recruitment" : "call time"} sessions yet.`}
                 </p>
-                {canWrite ? (
+                {canWrite && !sessionQuery ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      const input = document.querySelector<HTMLInputElement>(
-                        'input[placeholder*="Session title"]',
-                      );
-                      input?.focus();
-                      input?.scrollIntoView({ behavior: "smooth", block: "center" });
-                    }}
-                    className="mt-3 inline-flex min-h-[40px] items-center rounded-lg bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+                    onClick={() => setShowCreateSessionForm(true)}
+                    className="mt-3 inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
                   >
                     Create a calling session
                   </button>
                 ) : null}
               </div>
             ) : (
+              <>
               <ul className="space-y-3">
-                {visibleSessions.map((session) => {
+                {displayedSessions.map((session) => {
                   const canCloseOrReopen =
                     canWrite &&
                     (isAdmin || session.created_by === currentUserId);
@@ -931,90 +1011,151 @@ export function CallingHubClient({
                   );
                 })}
               </ul>
+              {visibleSessions.length > visibleSessionsCount ? (
+                <div className="pt-2 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleSessionsCount((prev) => prev + 15)}
+                    className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-4 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                  >
+                    Show more sessions ({visibleSessions.length - visibleSessionsCount} remaining)
+                  </button>
+                </div>
+              ) : null}
+              </>
             )}
           </section>
 
           {/* Archive-only Call Scripts */}
           <section className="space-y-4 rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-[var(--brand-ink)]">
-                  Call Scripts (Archive-Only &amp; Versioned)
+                  Call Scripts ({visibleScripts.length})
                 </h2>
                 <p className="text-xs text-[var(--brand-muted)]">
                   Saving edits creates a new version of this script so past call records stay accurate.
                 </p>
               </div>
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--brand-muted)]">
+              <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor="calling-script-search" className="sr-only">
+                  Search call scripts
+                </label>
                 <input
-                  type="checkbox"
-                  checked={showArchivedScripts}
-                  onChange={(e) => setShowArchivedScripts(e.target.checked)}
+                  id="calling-script-search"
+                  type="search"
+                  value={scriptSearch}
+                  onChange={(e) => {
+                    setScriptSearch(e.target.value);
+                    setVisibleScriptsCount(15);
+                  }}
+                  placeholder="Search scripts..."
+                  className="min-h-[44px] w-48 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none"
                 />
-                Show archived
-              </label>
-            </div>
-
-            {canWrite ? (
-              <form
-                onSubmit={handleCreateScript}
-                className="space-y-2.5 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4"
-              >
-                <input
-                  required
-                  value={newScriptTitle}
-                  onChange={(e) => setNewScriptTitle(e.target.value)}
-                  placeholder="New script title"
-                  maxLength={120}
-                  className="min-h-[40px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 text-sm"
-                />
-                <textarea
-                  required
-                  rows={3}
-                  value={newScriptBody}
-                  onChange={(e) => setNewScriptBody(e.target.value)}
-                  placeholder="Opening, ask, and key talking points…"
-                  maxLength={8000}
-                  className="w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm"
-                />
-                <button
-                  type="submit"
-                  disabled={
-                    creatingScript ||
-                    !newScriptTitle.trim() ||
-                    !newScriptBody.trim()
-                  }
-                  className="min-h-[38px] rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
-                >
-                  {creatingScript ? "Saving..." : "Create Script"}
-                </button>
-              </form>
-            ) : null}
-
-            {visibleScripts.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[var(--brand-border)] p-6 text-center text-sm text-[var(--brand-muted)]">
-                <p>
-                  No {showArchivedScripts ? "" : "active "}scripts for this mode yet.
-                </p>
+                <label className="inline-flex min-h-[44px] items-center gap-2 text-xs font-medium text-[var(--brand-muted)]">
+                  <input
+                    type="checkbox"
+                    checked={showArchivedScripts}
+                    onChange={(e) => setShowArchivedScripts(e.target.checked)}
+                  />
+                  Show archived
+                </label>
                 {canWrite ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      const input = document.querySelector<HTMLInputElement>(
-                        'input[placeholder*="Script title"]',
-                      );
-                      input?.focus();
-                      input?.scrollIntoView({ behavior: "smooth", block: "center" });
-                    }}
-                    className="mt-3 inline-flex min-h-[40px] items-center rounded-lg bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+                    onClick={() => setShowCreateScriptForm((prev) => !prev)}
+                    className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+                  >
+                    {showCreateScriptForm ? "Close Form" : "+ New Script"}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            {canWrite && showCreateScriptForm ? (
+              <form
+                onSubmit={handleCreateScript}
+                className="space-y-3 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4"
+              >
+                <div>
+                  <label
+                    htmlFor="new-script-title"
+                    className="block text-xs font-semibold text-[var(--brand-ink)]"
+                  >
+                    Script Title *
+                  </label>
+                  <input
+                    id="new-script-title"
+                    required
+                    value={newScriptTitle}
+                    onChange={(e) => setNewScriptTitle(e.target.value)}
+                    placeholder="e.g. Weekend Canvass Recruitment"
+                    maxLength={120}
+                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="new-script-body"
+                    className="block text-xs font-semibold text-[var(--brand-ink)]"
+                  >
+                    Script Body *
+                  </label>
+                  <textarea
+                    id="new-script-body"
+                    required
+                    rows={3}
+                    value={newScriptBody}
+                    onChange={(e) => setNewScriptBody(e.target.value)}
+                    placeholder="Opening, ask, and key talking points…"
+                    maxLength={8000}
+                    className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="submit"
+                    disabled={
+                      creatingScript ||
+                      !newScriptTitle.trim() ||
+                      !newScriptBody.trim()
+                    }
+                    className="min-h-[44px] rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+                  >
+                    {creatingScript ? "Saving..." : "Create Script"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateScriptForm(false)}
+                    className="min-h-[44px] rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm font-medium text-[var(--brand-ink)]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
+            {displayedScripts.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-[var(--brand-border)] p-6 text-center text-sm text-[var(--brand-muted)]">
+                <p>
+                  {scriptQuery
+                    ? "No call scripts match your search."
+                    : `No ${showArchivedScripts ? "" : "active "}scripts for this mode yet.`}
+                </p>
+                {canWrite && !scriptQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateScriptForm(true)}
+                    className="mt-3 inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
                   >
                     Create a call script
                   </button>
                 ) : null}
               </div>
             ) : (
+              <>
               <ul className="space-y-3">
-                {visibleScripts.map((script) => {
+                {displayedScripts.map((script) => {
                   const isEditing = editingScriptId === script.id;
                   const isVersionsOpen = expandedVersionsId === script.id;
                   const versions = versionsCache[script.id];
@@ -1025,19 +1166,37 @@ export function CallingHubClient({
                     >
                       {isEditing ? (
                         <div className="space-y-2.5">
-                          <input
-                            value={editScriptTitle}
-                            onChange={(e) => setEditScriptTitle(e.target.value)}
-                            maxLength={120}
-                            className="min-h-[38px] w-full rounded-lg border border-[var(--brand-border)] px-3 text-sm"
-                          />
-                          <textarea
-                            rows={4}
-                            value={editScriptBody}
-                            onChange={(e) => setEditScriptBody(e.target.value)}
-                            maxLength={8000}
-                            className="w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm"
-                          />
+                          <div>
+                            <label
+                              htmlFor={`edit-script-title-${script.id}`}
+                              className="block text-xs font-semibold text-[var(--brand-ink)]"
+                            >
+                              Script Title
+                            </label>
+                            <input
+                              id={`edit-script-title-${script.id}`}
+                              value={editScriptTitle}
+                              onChange={(e) => setEditScriptTitle(e.target.value)}
+                              maxLength={120}
+                              className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] px-3 text-sm"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor={`edit-script-body-${script.id}`}
+                              className="block text-xs font-semibold text-[var(--brand-ink)]"
+                            >
+                              Script Body
+                            </label>
+                            <textarea
+                              id={`edit-script-body-${script.id}`}
+                              rows={4}
+                              value={editScriptBody}
+                              onChange={(e) => setEditScriptBody(e.target.value)}
+                              maxLength={8000}
+                              className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm"
+                            />
+                          </div>
                           <div className="flex flex-wrap gap-2">
                             <button
                               type="button"
@@ -1154,6 +1313,18 @@ export function CallingHubClient({
                   );
                 })}
               </ul>
+              {visibleScripts.length > visibleScriptsCount ? (
+                <div className="pt-2 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleScriptsCount((prev) => prev + 15)}
+                    className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-4 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                  >
+                    Show more scripts ({visibleScripts.length - visibleScriptsCount} remaining)
+                  </button>
+                </div>
+              ) : null}
+              </>
             )}
           </section>
         </div>

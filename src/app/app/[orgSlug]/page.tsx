@@ -4,6 +4,7 @@ import {
   CaptainCandidatesCard,
   type CaptainCandidateRow,
 } from "@/components/captain-candidates-card";
+import { CopyPublicUrlButton } from "@/components/copy-public-url-button";
 import { QueryErrorState } from "@/components/query-error-state";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import {
@@ -158,16 +159,19 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
       label: "Published Events",
       value: publishedEventCount ?? 0,
       hint: "Live on your public page",
+      href: `/app/${org.slug}/events`,
     },
     {
       label: "Upcoming Active Shifts",
       value: upcomingShiftCount ?? 0,
       hint: `In ${formatTimezoneLabel(org.timezone)}`,
+      href: `/app/${org.slug}/events`,
     },
     {
       label: "Active RSVPs",
       value: activeRsvpCount ?? 0,
       hint: "Confirmed & attended",
+      href: effectiveRole === "admin" ? `/app/${org.slug}/people` : `/app/${org.slug}/events`,
     },
   ];
 
@@ -191,14 +195,8 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
               {org.name}
             </h1>
             <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-[var(--brand-muted)]">
-              <code className="rounded bg-[var(--brand-surface)] px-2 py-0.5 font-mono text-[var(--brand-primary)]">
-                /{org.slug}
-              </code>
-              <span>·</span>
-              <span>{formatTimezoneLabel(org.timezone)}</span>
-              <span>·</span>
               <span
-                className={`inline-flex rounded-full border px-2 py-0.5 font-semibold capitalize ${
+                className={`inline-flex rounded-full border px-2.5 py-0.5 font-semibold ${
                   org.status === "active"
                     ? "border-emerald-200 bg-emerald-50 text-emerald-900"
                     : "border-amber-300 bg-amber-100 text-amber-950"
@@ -206,17 +204,22 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
               >
                 {formatOrgStatusLabel(org.status)}
               </span>
+              <span aria-hidden="true">·</span>
+              <span>Public page: /{org.slug}</span>
             </div>
           </div>
 
           {org.status === "active" ? (
-            <Link
-              href={`/${org.slug}`}
-              target="_blank"
-              className="inline-flex min-h-[42px] items-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
-            >
-              View Public Page ↗
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <CopyPublicUrlButton orgSlug={org.slug} />
+              <Link
+                href={`/${org.slug}`}
+                target="_blank"
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+              >
+                View Public Page ↗
+              </Link>
+            </div>
           ) : null}
         </div>
       </section>
@@ -226,18 +229,19 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
         aria-label="Workspace metrics"
       >
         {kpis.map((kpi) => (
-          <div
+          <Link
             key={kpi.label}
-            className="rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm"
+            href={kpi.href}
+            className="group rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm transition-colors hover:border-[var(--brand-primary)] hover:bg-[var(--brand-surface)]/40"
           >
             <p className="text-xs font-semibold tracking-wide text-[var(--brand-muted)] uppercase">
               {kpi.label}
             </p>
-            <p className="mt-2 text-3xl font-bold tracking-tight text-[var(--brand-ink)]">
+            <p className="mt-2 text-3xl font-bold tracking-tight text-[var(--brand-ink)] group-hover:text-[var(--brand-primary)]">
               {kpi.value}
             </p>
-            <p className="mt-1 text-xs text-[var(--brand-muted)]">{kpi.hint}</p>
-          </div>
+            <p className="mt-1 text-xs text-[var(--brand-muted)]">{kpi.hint} →</p>
+          </Link>
         ))}
       </section>
 
@@ -517,14 +521,14 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
         </h2>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Link
-            href={`/app/${org.slug}/win-plan`}
+            href={`/app/${org.slug}/calling`}
             className="rounded-xl border border-[var(--brand-primary)]/30 bg-[var(--brand-surface)] p-4 transition-colors hover:border-[var(--brand-primary)]"
           >
             <p className="text-sm font-bold text-[var(--brand-primary)]">
-              Win Plan &amp; Pacing →
+              Start Relationship Calling →
             </p>
             <p className="mt-1 text-xs text-[var(--brand-muted)]">
-              Track win number, calibrated rates, and weekly targets.
+              Launch volunteer recruitment queues and manage call scripts.
             </p>
           </Link>
 
@@ -533,63 +537,37 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
             className="rounded-xl border border-[var(--brand-accent)]/30 bg-emerald-50/70 p-4 transition-colors hover:border-[var(--brand-accent)]"
           >
             <p className="text-sm font-bold text-emerald-950">
-              Field Activity Log →
+              Log Field Activity →
             </p>
             <p className="mt-1 text-xs text-[var(--brand-muted)]">
               Record canvass, phonebank, and textbank shift results.
             </p>
           </Link>
 
-          {membership ? (
+          <Link
+            href={`/app/${org.slug}/field-log?tab=debriefs`}
+            className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 transition-colors hover:bg-[var(--brand-surface)]"
+          >
+            <p className="text-sm font-bold text-[var(--brand-ink)]">
+              Log Shift Debrief →
+            </p>
+            <p className="mt-1 text-xs text-[var(--brand-muted)]">
+              Capture turnout vibe, voter issue themes, and turf notes.
+            </p>
+          </Link>
+
+          {effectiveRole === "admin" ? (
             <Link
-              href={`/app/${org.slug}/events`}
+              href={`/app/${org.slug}/emails`}
               className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 transition-colors hover:bg-[var(--brand-surface)]"
             >
               <p className="text-sm font-bold text-[var(--brand-ink)]">
-                Manage Events &amp; Shifts →
+                Email Templates &amp; Broadcasts →
               </p>
               <p className="mt-1 text-xs text-[var(--brand-muted)]">
-                Create, duplicate, edit shifts, and run check-in.
+                Customize reminders and message supporter segments.
               </p>
             </Link>
-          ) : null}
-
-          {effectiveRole === "admin" ? (
-            <>
-              <Link
-                href={`/app/${org.slug}/people`}
-                className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 transition-colors hover:bg-[var(--brand-surface)]"
-              >
-                <p className="text-sm font-bold text-[var(--brand-ink)]">
-                  People &amp; CSV Export →
-                </p>
-                <p className="mt-1 text-xs text-[var(--brand-muted)]">
-                  Search volunteer records and export full org CSV.
-                </p>
-              </Link>
-              <Link
-                href={`/app/${org.slug}/members`}
-                className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 transition-colors hover:bg-[var(--brand-surface)]"
-              >
-                <p className="text-sm font-bold text-[var(--brand-ink)]">
-                  Manage Team →
-                </p>
-                <p className="mt-1 text-xs text-[var(--brand-muted)]">
-                  Invite organizers and manage admin roles.
-                </p>
-              </Link>
-              <Link
-                href={`/app/${org.slug}/settings`}
-                className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 transition-colors hover:bg-[var(--brand-surface)]"
-              >
-                <p className="text-sm font-bold text-[var(--brand-ink)]">
-                  Workspace Settings →
-                </p>
-                <p className="mt-1 text-xs text-[var(--brand-muted)]">
-                  Update brand color, timezone, logo, and donate link.
-                </p>
-              </Link>
-            </>
           ) : null}
         </div>
       </section>

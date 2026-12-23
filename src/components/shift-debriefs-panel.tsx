@@ -47,6 +47,7 @@ interface ShiftDebriefsPanelProps {
   events: EventOption[];
   shifts: ShiftOption[];
   initialDebriefs: ShiftDebriefItem[];
+  initialTotal?: number;
 }
 
 const ISSUE_TAG_LABELS: Record<DebriefIssueTag, string> = {
@@ -106,8 +107,13 @@ export function ShiftDebriefsPanel({
   events,
   shifts,
   initialDebriefs,
+  initialTotal,
 }: ShiftDebriefsPanelProps) {
   const [debriefs, setDebriefs] = useState<ShiftDebriefItem[]>(initialDebriefs);
+  const [totalCount, setTotalCount] = useState<number>(
+    initialTotal ?? initialDebriefs.length,
+  );
+  const [showCreateForm, setShowCreateForm] = useState(false);
   const [createDraft, setCreateDraft] = useState<DebriefDraft>(() =>
     emptyDraft(todayDate),
   );
@@ -183,7 +189,9 @@ export function ShiftDebriefsPanel({
         return;
       }
       setDebriefs((prev) => [data.debrief!, ...prev]);
+      setTotalCount((prev) => prev + 1);
       setCreateDraft(emptyDraft(todayDate));
+      setShowCreateForm(false);
       setBanner({ kind: "success", text: "Shift debrief saved." });
     } catch {
       setBanner({ kind: "error", text: "Network error saving debrief." });
@@ -436,13 +444,29 @@ export function ShiftDebriefsPanel({
 
   return (
     <section className="space-y-4 rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
-      <div>
-        <h2 className="text-xl font-bold text-[var(--brand-ink)]">
-          Shift Debriefs
-        </h2>
-        <p className="mt-0.5 text-sm text-[var(--brand-muted)]">
-          Capture turnout vibe, controlled issue themes (aggregated in the Weekly Digest), and internal team field notes.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-[var(--brand-ink)]">
+            Shift Debriefs
+          </h2>
+          <p className="mt-0.5 text-sm text-[var(--brand-muted)]">
+            Capture turnout vibe, controlled issue themes (aggregated in the Weekly Digest), and internal team field notes.
+          </p>
+          {totalCount > debriefs.length ? (
+            <p className="mt-1 text-xs font-medium text-[var(--brand-muted)]">
+              Showing latest {debriefs.length} of {totalCount.toLocaleString()} debriefs
+            </p>
+          ) : null}
+        </div>
+        {canCreate ? (
+          <button
+            type="button"
+            onClick={() => setShowCreateForm((prev) => !prev)}
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)]"
+          >
+            {showCreateForm ? "Close Form" : "+ Log Shift Debrief"}
+          </button>
+        ) : null}
       </div>
 
       {banner ? (
@@ -458,7 +482,7 @@ export function ShiftDebriefsPanel({
         </div>
       ) : null}
 
-      {canCreate ? (
+      {canCreate && showCreateForm ? (
         <form
           onSubmit={handleCreate}
           className="space-y-3 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4"
@@ -467,13 +491,22 @@ export function ShiftDebriefsPanel({
             Log Shift Debrief
           </h3>
           {renderFormFields(createDraft, setCreateDraft)}
-          <button
-            type="submit"
-            disabled={busy}
-            className="min-h-[40px] rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
-          >
-            {busy ? "Saving..." : "Save Debrief"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="submit"
+              disabled={busy}
+              className="min-h-[44px] rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+            >
+              {busy ? "Saving..." : "Save Debrief"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCreateForm(false)}
+              className="min-h-[44px] rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm font-medium text-[var(--brand-ink)]"
+            >
+              Cancel
+            </button>
+          </div>
         </form>
       ) : null}
 

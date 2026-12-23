@@ -50,6 +50,8 @@ export function OrgMembersManager({
   initialMembers,
 }: OrgMembersManagerProps) {
   const [members, setMembers] = useState<OrgMemberItem[]>(initialMembers);
+  const [memberSearch, setMemberSearch] = useState("");
+  const [visibleMembersCount, setVisibleMembersCount] = useState(20);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"admin" | "organizer">("organizer");
   const [pendingRoles, setPendingRoles] = useState<
@@ -288,13 +290,52 @@ export function OrgMembersManager({
         </p>
       ) : null}
 
-      {members.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--brand-border)] bg-white p-10 text-center text-sm text-[var(--brand-muted)]">
-          No team members yet.
+      {members.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold tracking-wider text-[var(--brand-muted)] uppercase">
+            Team Members ({members.length})
+          </p>
+          <div className="w-full sm:w-64">
+            <label htmlFor="team-member-search" className="sr-only">
+              Search team members
+            </label>
+            <input
+              id="team-member-search"
+              type="search"
+              value={memberSearch}
+              onChange={(e) => {
+                setMemberSearch(e.target.value);
+                setVisibleMembersCount(20);
+              }}
+              placeholder="Search team by name or email..."
+              className="min-h-[44px] w-full rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-sm focus:border-[var(--brand-primary)] focus:outline-none"
+            />
+          </div>
         </div>
-      ) : (
+      ) : null}
+
+      {(() => {
+        const q = memberSearch.trim().toLowerCase();
+        const filteredMembers = q
+          ? members.filter(
+              (m) =>
+                m.email.toLowerCase().includes(q) ||
+                (m.display_name ?? "").toLowerCase().includes(q) ||
+                formatMemberRoleLabel(m.role).toLowerCase().includes(q),
+            )
+          : members;
+        const displayedMembers = filteredMembers.slice(0, visibleMembersCount);
+        if (displayedMembers.length === 0) {
+          return (
+            <div className="rounded-2xl border border-dashed border-[var(--brand-border)] bg-white p-10 text-center text-sm text-[var(--brand-muted)]">
+              {q ? "No team members match your search." : "No team members yet."}
+            </div>
+          );
+        }
+        return (
+        <>
         <ul className="divide-y divide-[var(--brand-border)] overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
-          {members.map((member) => {
+          {displayedMembers.map((member) => {
             const isSoleAdmin = member.role === "admin" && adminCount <= 1;
             const selectedRole =
               pendingRoles[member.membership_id] ??
@@ -461,7 +502,20 @@ export function OrgMembersManager({
             );
           })}
         </ul>
-      )}
+        {filteredMembers.length > visibleMembersCount ? (
+          <div className="pt-2 text-center">
+            <button
+              type="button"
+              onClick={() => setVisibleMembersCount((prev) => prev + 20)}
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-5 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+            >
+              Show more members ({filteredMembers.length - visibleMembersCount} remaining)
+            </button>
+          </div>
+        ) : null}
+        </>
+        );
+      })()}
     </div>
   );
 }

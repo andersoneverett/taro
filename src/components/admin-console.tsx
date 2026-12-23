@@ -39,6 +39,9 @@ interface AdminConsoleProps {
 export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) {
   const router = useRouter();
   const [orgs, setOrgs] = useState<AdminOrgItem[]>(initialOrgs);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [orgSearch, setOrgSearch] = useState("");
+  const [visibleOrgsCount, setVisibleOrgsCount] = useState(20);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -89,6 +92,7 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
       setSlug("");
       setContactEmail("");
       setFirstAdminEmail("");
+      setShowCreateForm(false);
       setFeedback("Organization created and first admin invited.");
       await refreshOrgs();
     } catch {
@@ -246,6 +250,33 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
         </p>
       ) : null}
 
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--brand-border)] bg-white p-4 shadow-sm">
+        <div className="min-w-[220px] flex-1 sm:max-w-sm">
+          <label htmlFor="admin-org-search" className="sr-only">
+            Search organizations
+          </label>
+          <input
+            id="admin-org-search"
+            type="search"
+            value={orgSearch}
+            onChange={(e) => {
+              setOrgSearch(e.target.value);
+              setVisibleOrgsCount(20);
+            }}
+            placeholder="Search organizations by name, slug, or email..."
+            className="min-h-[44px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowCreateForm((prev) => !prev)}
+          className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+        >
+          {showCreateForm ? "Close Form" : "+ New Organization"}
+        </button>
+      </div>
+
+      {showCreateForm ? (
       <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
         <h2 className="text-xl font-semibold text-[var(--brand-ink)]">
           Create Organization
@@ -357,17 +388,32 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
           </div>
         </form>
       </section>
+      ) : null}
 
+      {(() => {
+        const q = orgSearch.trim().toLowerCase();
+        const filteredOrgs = q
+          ? orgs.filter(
+              (o) =>
+                o.name.toLowerCase().includes(q) ||
+                o.slug.toLowerCase().includes(q) ||
+                o.contact_email.toLowerCase().includes(q),
+            )
+          : orgs;
+        const displayedOrgs = filteredOrgs.slice(0, visibleOrgsCount);
+        return (
       <section className="space-y-4">
         <h2 className="text-xl font-semibold text-[var(--brand-ink)]">
-          All Organizations ({orgs.length})
+          All Organizations ({filteredOrgs.length})
         </h2>
-        {orgs.length === 0 ? (
+        {displayedOrgs.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[var(--brand-border)] bg-white p-10 text-center text-sm text-[var(--brand-muted)]">
-            No organizations provisioned yet. Create your first organization above.
+            {q
+              ? "No organizations match your search."
+              : "No organizations provisioned yet. Click “+ New Organization” to create one."}
           </div>
         ) : null}
-        {orgs.map((org) => (
+        {displayedOrgs.map((org) => (
           <article
             key={org.id}
             className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm"
@@ -473,7 +519,20 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
             </div>
           </article>
         ))}
+        {filteredOrgs.length > visibleOrgsCount ? (
+          <div className="pt-2 text-center">
+            <button
+              type="button"
+              onClick={() => setVisibleOrgsCount((prev) => prev + 20)}
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-5 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+            >
+              Show more organizations ({filteredOrgs.length - visibleOrgsCount} remaining)
+            </button>
+          </div>
+        ) : null}
       </section>
+        );
+      })()}
 
       {deleteTarget ? (
         <div

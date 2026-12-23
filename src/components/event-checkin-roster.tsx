@@ -2,6 +2,11 @@
 
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
+import {
+  formatPhoneDisplay,
+  formatTimezoneLabel,
+  pluralize,
+} from "@/lib/ui/format";
 import { todayInTimeZone } from "@/lib/win-plan";
 
 export interface RosterShiftItem {
@@ -83,6 +88,7 @@ export function EventCheckInRoster({
     () => shifts.find((s) => s.status === "active")?.id ?? shifts[0]?.id ?? "",
   );
   const [searchQuery, setSearchQuery] = useState("");
+  const [showWalkInForm, setShowWalkInForm] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -223,8 +229,9 @@ export function EventCheckInRoster({
       }
       setConfirmBulkNoShow(false);
       await reloadRoster();
+      const updated = data.updated_count ?? 0;
       setFeedback(
-        `Marked ${data.updated_count ?? 0} remaining confirmed RSVP(s) as no-show.`,
+        `Marked ${updated} remaining confirmed ${pluralize(updated, "RSVP")} as no-show.`,
       );
     } catch {
       setError("Network error during bulk no-show.");
@@ -267,6 +274,7 @@ export function EventCheckInRoster({
       setWalkInLast("");
       setWalkInEmail("");
       setWalkInPhone("");
+      setShowWalkInForm(false);
       await reloadRoster();
       setFeedback(
         data.rsvp?.was_existing_rsvp
@@ -303,7 +311,8 @@ export function EventCheckInRoster({
               Check-In &amp; Shift Roster
             </h2>
             <p className="text-xs text-[var(--brand-muted)]">
-              Timezone: {orgTimezone} · Tap a shift to check volunteers in.
+              {formatTimezoneLabel(orgTimezone)} · Tap a shift to check
+              volunteers in.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -311,13 +320,13 @@ export function EventCheckInRoster({
               <>
                 <Link
                   href={`/app/${orgSlug}/field-log?eventId=${encodeURIComponent(eventId)}&shiftId=${encodeURIComponent(activeShift.id)}&date=${encodeURIComponent(todayInTimeZone(orgTimezone, new Date(activeShift.starts_at)))}&volunteers=${counts.attended}`}
-                  className="inline-flex min-h-[42px] items-center rounded-xl border border-[var(--brand-accent)]/40 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-100"
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-accent)]/40 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-100"
                 >
                   Log field results for this shift
                 </Link>
                 <a
                   href={`/api/orgs/${orgSlug}/events/${eventId}/export.csv?shiftId=${encodeURIComponent(activeShift.id)}`}
-                  className="inline-flex min-h-[42px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-xs font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
                 >
                   Export Shift CSV
                 </a>
@@ -325,7 +334,7 @@ export function EventCheckInRoster({
             ) : null}
             <a
               href={`/api/orgs/${orgSlug}/events/${eventId}/export.csv`}
-              className="inline-flex min-h-[42px] items-center rounded-xl bg-[var(--brand-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-xs font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
             >
               Export Event CSV
             </a>
@@ -363,7 +372,7 @@ export function EventCheckInRoster({
                     selected ? "text-white/85" : "text-[var(--brand-muted)]"
                   }`}
                 >
-                  {shift.status === "cancelled" ? "Cancelled" : "Active"}
+                  {shift.status === "cancelled" ? "Canceled" : "Active"}
                   {shift.capacity !== null
                     ? ` · Cap ${shift.capacity}`
                     : " · Unlimited"}
@@ -453,12 +462,15 @@ export function EventCheckInRoster({
 
         <div className="sticky top-[68px] z-10 mt-5 flex flex-col gap-3 border-y border-[var(--brand-border)] bg-white/95 py-3 backdrop-blur sm:flex-row sm:items-center">
           <div className="relative flex-1">
+            <label htmlFor="roster-search" className="sr-only">
+              Search roster
+            </label>
             <input
+              id="roster-search"
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search name, email, or phone..."
-              aria-label="Search roster"
               className="min-h-[48px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] pr-10 pl-4 text-base text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none"
             />
             {searchQuery ? (
@@ -466,12 +478,22 @@ export function EventCheckInRoster({
                 type="button"
                 aria-label="Clear search"
                 onClick={() => setSearchQuery("")}
-                className="absolute top-1/2 right-2.5 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-sm font-bold text-[var(--brand-muted)] hover:bg-[var(--brand-surface)] hover:text-[var(--brand-ink)]"
+                className="absolute top-1/2 right-2.5 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-sm font-bold text-[var(--brand-muted)] hover:bg-[var(--brand-surface)] hover:text-[var(--brand-ink)]"
               >
                 ×
               </button>
             ) : null}
           </div>
+
+          <button
+            type="button"
+            disabled={mutationsDisabled}
+            onClick={() => setShowWalkInForm((prev) => !prev)}
+            className="min-h-[48px] shrink-0 rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+          >
+            {showWalkInForm ? "Close Walk-In" : "+ Add Walk-In"}
+          </button>
+
           {!confirmBulkNoShow ? (
             <button
               type="button"
@@ -506,11 +528,121 @@ export function EventCheckInRoster({
           )}
         </div>
 
+        {/* Inline Walk-In Form right above the roster */}
+        {showWalkInForm ? (
+          <div className="mt-4 overflow-hidden rounded-2xl border border-[var(--brand-primary)]/30 bg-[var(--brand-canvas)]">
+            <div className="border-b border-[var(--brand-border)] bg-[var(--brand-surface)] px-5 py-3.5">
+              <h3 className="text-sm font-bold text-[var(--brand-ink)]">
+                Add Walk-In Volunteer
+              </h3>
+              <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
+                Walk-ins bypass shift capacity and are immediately marked
+                attended.
+              </p>
+            </div>
+
+            <form
+              onSubmit={handleWalkIn}
+              className="grid grid-cols-1 gap-3.5 p-5 sm:grid-cols-2"
+            >
+              <div>
+                <label
+                  htmlFor="walkin-first-name"
+                  className="block text-xs font-semibold text-[var(--brand-ink)]"
+                >
+                  First Name *
+                </label>
+                <input
+                  id="walkin-first-name"
+                  type="text"
+                  required
+                  disabled={mutationsDisabled}
+                  value={walkInFirst}
+                  onChange={(e) => setWalkInFirst(e.target.value)}
+                  className="mt-1 min-h-[48px] w-full rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-base focus:border-[var(--brand-primary)] focus:outline-none disabled:opacity-50"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="walkin-last-name"
+                  className="block text-xs font-semibold text-[var(--brand-ink)]"
+                >
+                  Last Name *
+                </label>
+                <input
+                  id="walkin-last-name"
+                  type="text"
+                  required
+                  disabled={mutationsDisabled}
+                  value={walkInLast}
+                  onChange={(e) => setWalkInLast(e.target.value)}
+                  className="mt-1 min-h-[48px] w-full rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-base focus:border-[var(--brand-primary)] focus:outline-none disabled:opacity-50"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="walkin-email"
+                  className="block text-xs font-semibold text-[var(--brand-ink)]"
+                >
+                  Email *
+                </label>
+                <input
+                  id="walkin-email"
+                  type="email"
+                  required
+                  disabled={mutationsDisabled}
+                  value={walkInEmail}
+                  onChange={(e) => setWalkInEmail(e.target.value)}
+                  className="mt-1 min-h-[48px] w-full rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-base focus:border-[var(--brand-primary)] focus:outline-none disabled:opacity-50"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="walkin-phone"
+                  className="block text-xs font-semibold text-[var(--brand-ink)]"
+                >
+                  Phone{" "}
+                  <span className="font-normal text-[var(--brand-muted)]">
+                    (optional, e.g. +12025550123)
+                  </span>
+                </label>
+                <input
+                  id="walkin-phone"
+                  type="tel"
+                  disabled={mutationsDisabled}
+                  value={walkInPhone}
+                  onChange={(e) => setWalkInPhone(e.target.value)}
+                  placeholder="+12025550123"
+                  className="mt-1 min-h-[48px] w-full rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-base focus:border-[var(--brand-primary)] focus:outline-none disabled:opacity-50"
+                />
+              </div>
+              <div className="flex flex-wrap gap-2 sm:col-span-2">
+                <button
+                  type="submit"
+                  disabled={mutationsDisabled || busyKey === "walk_in"}
+                  className="min-h-[48px] rounded-xl bg-[var(--brand-accent)] px-6 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-92 disabled:opacity-50"
+                >
+                  {busyKey === "walk_in"
+                    ? "Checking In..."
+                    : "Record Walk-In & Mark Attended"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowWalkInForm(false)}
+                  className="min-h-[48px] rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        ) : null}
+
         <ul className="mt-4 space-y-3">
           {filteredRsvps.length === 0 ? (
             <li className="rounded-xl border border-dashed border-[var(--brand-border)] bg-[var(--brand-canvas)] p-8 text-center text-sm text-[var(--brand-muted)]">
               {shiftRsvps.length === 0
-                ? "No RSVPs on this shift yet. Record a walk-in below."
+                ? "No RSVPs on this shift yet. Tap “+ Add Walk-In” above to check in a walk-in volunteer."
                 : "No volunteers match your search."}
             </li>
           ) : (
@@ -535,7 +667,9 @@ export function EventCheckInRoster({
                     </div>
                     <p className="mt-1 truncate text-sm text-[var(--brand-muted)]">
                       {rsvp.person.email}
-                      {rsvp.person.phone ? ` · ${rsvp.person.phone}` : ""}
+                      {rsvp.person.phone
+                        ? ` · ${formatPhoneDisplay(rsvp.person.phone)}`
+                        : ""}
                     </p>
                   </div>
 
@@ -600,91 +734,6 @@ export function EventCheckInRoster({
             })
           )}
         </ul>
-      </section>
-
-      <section className="overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
-        <div className="border-b border-[var(--brand-border)] bg-[var(--brand-surface)] px-5 py-4 sm:px-6">
-          <h3 className="text-base font-bold text-[var(--brand-ink)]">
-            Add Walk-In
-          </h3>
-          <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
-            Walk-ins bypass shift capacity and are immediately marked attended.
-            Existing active RSVPs for the same email are updated without
-            duplicating.
-          </p>
-        </div>
-
-        <form
-          onSubmit={handleWalkIn}
-          className="grid grid-cols-1 gap-3.5 p-5 sm:grid-cols-2 sm:p-6"
-        >
-          <div>
-            <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-              First Name *
-            </label>
-            <input
-              type="text"
-              required
-              disabled={mutationsDisabled}
-              value={walkInFirst}
-              onChange={(e) => setWalkInFirst(e.target.value)}
-              className="mt-1 min-h-[48px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-base focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:opacity-50"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-              Last Name *
-            </label>
-            <input
-              type="text"
-              required
-              disabled={mutationsDisabled}
-              value={walkInLast}
-              onChange={(e) => setWalkInLast(e.target.value)}
-              className="mt-1 min-h-[48px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-base focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:opacity-50"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-              Email *
-            </label>
-            <input
-              type="email"
-              required
-              disabled={mutationsDisabled}
-              value={walkInEmail}
-              onChange={(e) => setWalkInEmail(e.target.value)}
-              className="mt-1 min-h-[48px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-base focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:opacity-50"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-              Phone{" "}
-              <span className="font-normal text-[var(--brand-muted)]">
-                (optional, e.g. +12025550123)
-              </span>
-            </label>
-            <input
-              type="tel"
-              disabled={mutationsDisabled}
-              value={walkInPhone}
-              onChange={(e) => setWalkInPhone(e.target.value)}
-              placeholder="+12025550123"
-              className="mt-1 min-h-[48px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-base focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:opacity-50"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <button
-              type="submit"
-              disabled={mutationsDisabled || busyKey === "walk_in"}
-              className="min-h-[48px] w-full rounded-xl bg-[var(--brand-accent)] px-6 text-base font-semibold text-white shadow-sm transition-opacity hover:opacity-92 disabled:opacity-50 sm:w-auto"
-            >
-              {busyKey === "walk_in"
-                ? "Checking In..."
-                : "Record Walk-In & Mark Attended"}
-            </button>
-          </div>
-        </form>
       </section>
     </div>
   );

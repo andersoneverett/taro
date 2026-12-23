@@ -4,6 +4,11 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { InlineConfirmButton } from "@/components/inline-confirm-button";
 import type { OrgStaffOwnerOption } from "@/lib/crm/supporter-data";
+import {
+  formatPhoneDisplay,
+  formatPipelineStageLabel,
+  formatShortDate,
+} from "@/lib/ui/format";
 
 export interface SupporterSummaryStats {
   total_supporters: number;
@@ -250,7 +255,8 @@ export function OrgPeopleManager({
   );
   const [renameSegName, setRenameSegName] = useState("");
 
-  // Tag manager panel
+  // Collapsible Segments & Tag manager panels
+  const [showSegmentsPanel, setShowSegmentsPanel] = useState(false);
   const [showTagManager, setShowTagManager] = useState(false);
   const [newTagName, setNewTagName] = useState("");
   const [newTagColor, setNewTagColor] = useState("#5B3E8C");
@@ -786,6 +792,13 @@ export function OrgPeopleManager({
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            onClick={() => setShowSegmentsPanel((v) => !v)}
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+          >
+            Segments ({segments.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setShowTagManager((v) => !v)}
             className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
           >
@@ -947,29 +960,41 @@ export function OrgPeopleManager({
         </section>
       ) : null}
 
-      {/* Saved Segments Bar */}
+      {/* Collapsible Saved Segments Panel */}
+      {showSegmentsPanel || activeSegment ? (
       <div className="rounded-2xl border border-[var(--brand-border)] bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-bold tracking-wider text-[var(--brand-muted)] uppercase">
             Saved Segments
           </p>
-          {canWrite ? (
-            <button
-              type="button"
-              onClick={() => {
-                setSegError(null);
-                setShowSaveSegmentModal(true);
-              }}
-              className="min-h-[32px] rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-surface)]"
-            >
-              + Save Current Filter as Segment
-            </button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {canWrite ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSegError(null);
+                  setShowSaveSegmentModal(true);
+                }}
+                className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-surface)]"
+              >
+                + Save Current Filter as Segment
+              </button>
+            ) : null}
+            {!activeSegment ? (
+              <button
+                type="button"
+                onClick={() => setShowSegmentsPanel(false)}
+                className="text-xs font-medium text-[var(--brand-muted)] hover:underline"
+              >
+                Close
+              </button>
+            ) : null}
+          </div>
         </div>
         <div className="mt-2.5 flex flex-wrap gap-2">
           {segments.length === 0 ? (
             <p className="text-xs text-[var(--brand-muted)]">
-              No saved segments yet. Filter below and save a reusable segment.
+              No saved segments yet. Open Filters below and save a reusable segment.
             </p>
           ) : (
             segments.map((seg) => {
@@ -981,7 +1006,7 @@ export function OrgPeopleManager({
                   onClick={() =>
                     handleSelectSegment(isSelected ? null : seg.id)
                   }
-                  className={`inline-flex min-h-[34px] items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-colors ${
+                  className={`inline-flex min-h-[36px] items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-colors ${
                     isSelected
                       ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white"
                       : "border-[var(--brand-border)] bg-[var(--brand-canvas)] text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
@@ -1010,20 +1035,20 @@ export function OrgPeopleManager({
                   value={renameSegName}
                   onChange={(e) => setRenameSegName(e.target.value)}
                   maxLength={80}
-                  className="min-h-[32px] rounded-lg border border-[var(--brand-border)] px-2.5 text-xs"
+                  className="min-h-[36px] rounded-lg border border-[var(--brand-border)] px-2.5 text-xs"
                 />
                 <button
                   type="button"
                   disabled={segBusy}
                   onClick={() => void handleRenameSegment(activeSegment)}
-                  className="min-h-[32px] rounded-lg bg-[var(--brand-primary)] px-3 font-semibold text-white"
+                  className="min-h-[36px] rounded-lg bg-[var(--brand-primary)] px-3 font-semibold text-white"
                 >
                   Save Name
                 </button>
                 <button
                   type="button"
                   onClick={() => setRenamingSegmentId(null)}
-                  className="min-h-[32px] rounded-lg border border-[var(--brand-border)] px-2.5"
+                  className="min-h-[36px] rounded-lg border border-[var(--brand-border)] px-2.5"
                 >
                   Discard Changes
                 </button>
@@ -1056,47 +1081,7 @@ export function OrgPeopleManager({
           </div>
         ) : null}
       </div>
-
-      {/* Quick Filter Tabs */}
-      <div
-        className="flex flex-wrap gap-2"
-        role="tablist"
-        aria-label="Supporter filters"
-      >
-        {filterPills.map((pill) => {
-          const active = !activeSegmentId && activeFilter === pill.key;
-          const classes = active
-            ? pill.highlight
-              ? "border-amber-800 bg-amber-800 text-white shadow-sm"
-              : "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white shadow-sm"
-            : pill.highlight
-              ? "border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100"
-              : "border-[var(--brand-border)] bg-white text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]";
-          return (
-            <button
-              key={pill.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => handleFilterChange(pill.key)}
-              className={`inline-flex min-h-[38px] items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition-colors ${classes}`}
-            >
-              <span>{pill.label}</span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                  active
-                    ? "bg-white/20 text-white"
-                    : pill.highlight
-                      ? "bg-amber-200/80 text-amber-950"
-                      : "bg-[var(--brand-surface)] text-[var(--brand-primary)]"
-                }`}
-              >
-                {pill.count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      ) : null}
 
       {error ? (
         <div
@@ -1115,7 +1100,24 @@ export function OrgPeopleManager({
         </div>
       ) : null}
 
-      {/* Search, Sort & Audit DNC Toggle */}
+      {/* Search, Sort & Collapsible Filters */}
+      {(() => {
+        const activeFilterCount =
+          (activeFilter !== "all" ? 1 : 0) +
+          (activeSegmentId ? 1 : 0) +
+          (filters.tagId ? 1 : 0) +
+          (filters.sourceCode.trim() ? 1 : 0) +
+          (filters.pipelineStage ? 1 : 0) +
+          (filters.ownerPersonId ? 1 : 0) +
+          (filters.wardPrecinct.trim() ? 1 : 0) +
+          (filters.preferredLanguage.trim() ? 1 : 0) +
+          (filters.skill.trim() ? 1 : 0) +
+          (filters.availability.trim() ? 1 : 0) +
+          (filters.interest.trim() ? 1 : 0) +
+          (filters.repeatOnly ? 1 : 0) +
+          (filters.contactableChannel !== "any" ? 1 : 0) +
+          (filters.includeDnc ? 1 : 0);
+        return (
       <div className="space-y-3 rounded-2xl border border-[var(--brand-border)] bg-white p-4 shadow-sm">
         <form
           onSubmit={handleSearchSubmit}
@@ -1127,7 +1129,7 @@ export function OrgPeopleManager({
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search by name, email, or phone..."
-            className="min-h-[42px] min-w-[220px] flex-1 rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
+            className="min-h-[44px] min-w-[220px] flex-1 rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
           />
           <select
             aria-label="Sort supporters"
@@ -1135,7 +1137,7 @@ export function OrgPeopleManager({
             onChange={(e) =>
               updateFilter("sortBy", e.target.value as SortKey)
             }
-            className="min-h-[42px] rounded-xl border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)]"
+            className="min-h-[44px] rounded-xl border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)]"
           >
             <option value="last_engaged">Sort: Last Engaged</option>
             <option value="show_rate">Sort: Show Rate (3+ shifts)</option>
@@ -1144,15 +1146,21 @@ export function OrgPeopleManager({
           </select>
           <button
             type="button"
+            aria-expanded={showMoreFilters}
             onClick={() => setShowMoreFilters((v) => !v)}
-            className="min-h-[42px] rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+            className={`min-h-[44px] rounded-xl border px-3.5 text-xs font-semibold transition-colors ${
+              activeFilterCount > 0
+                ? "border-[var(--brand-primary)] bg-[var(--brand-surface)] text-[var(--brand-primary)]"
+                : "border-[var(--brand-border)] bg-[var(--brand-canvas)] text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+            }`}
           >
-            {showMoreFilters ? "Hide Filters" : "More Filters"}
+            {showMoreFilters ? "Hide Filters" : "Filters"}
+            {activeFilterCount > 0 ? ` (${activeFilterCount} active)` : ""}
           </button>
           <button
             type="submit"
             disabled={loading}
-            className="min-h-[42px] rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+            className="min-h-[44px] rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
           >
             Search
           </button>
@@ -1160,33 +1168,106 @@ export function OrgPeopleManager({
             <button
               type="button"
               onClick={handleClearSearch}
-              className="min-h-[42px] rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-xs font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+              className="min-h-[44px] rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-xs font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
             >
-              Clear
+              Clear Search
             </button>
           ) : null}
         </form>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-[var(--brand-muted)]">
-            <input
-              type="checkbox"
-              checked={filters.includeDnc}
-              onChange={(e) => updateFilter("includeDnc", e.target.checked)}
-              className="h-4 w-4 accent-[var(--brand-primary)]"
-            />
-            Include Do Not Contact / blocked emails (view-only)
-          </label>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-[var(--brand-muted)]">
-            <input
-              type="checkbox"
-              checked={filters.repeatOnly}
-              onChange={(e) => updateFilter("repeatOnly", e.target.checked)}
-              className="h-4 w-4 accent-[var(--brand-primary)]"
-            />
-            Repeat volunteers (2+ attended)
-          </label>
-        </div>
+        {activeFilterCount > 0 && !showMoreFilters ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 py-2 text-xs">
+            <span className="text-[var(--brand-ink)]">
+              Active filters: <strong>{activeFilterCount}</strong>
+              {activeSegment ? ` · Segment: ${activeSegment.name}` : ""}
+              {activeFilter !== "all" ? ` · Category: ${filterPills.find((p) => p.key === activeFilter)?.label ?? activeFilter}` : ""}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveFilter("all");
+                setActiveSegmentId(null);
+                const reset = { ...EMPTY_FILTERS, sortBy: filters.sortBy };
+                setFilters(reset);
+                void fetchDirectory({
+                  filter: "all",
+                  search: appliedSearch,
+                  page: 1,
+                  segmentId: null,
+                  dirFilters: reset,
+                });
+              }}
+              className="font-semibold text-[var(--brand-primary)] hover:underline"
+            >
+              Clear all filters
+            </button>
+          </div>
+        ) : null}
+
+        {showMoreFilters ? (
+          <div className="space-y-3 border-t border-[var(--brand-border)] pt-3">
+            <div
+              className="flex flex-wrap gap-2"
+              role="tablist"
+              aria-label="Supporter filters"
+            >
+              {filterPills.map((pill) => {
+                const active = !activeSegmentId && activeFilter === pill.key;
+                const classes = active
+                  ? pill.highlight
+                    ? "border-amber-800 bg-amber-800 text-white shadow-sm"
+                    : "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white shadow-sm"
+                  : pill.highlight
+                    ? "border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100"
+                    : "border-[var(--brand-border)] bg-white text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]";
+                return (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleFilterChange(pill.key)}
+                    className={`inline-flex min-h-[38px] items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition-colors ${classes}`}
+                  >
+                    <span>{pill.label}</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                        active
+                          ? "bg-white/20 text-white"
+                          : pill.highlight
+                            ? "bg-amber-200/80 text-amber-950"
+                            : "bg-[var(--brand-surface)] text-[var(--brand-primary)]"
+                      }`}
+                    >
+                      {pill.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 text-xs">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-[var(--brand-muted)]">
+                <input
+                  type="checkbox"
+                  checked={filters.includeDnc}
+                  onChange={(e) => updateFilter("includeDnc", e.target.checked)}
+                  className="h-4 w-4 accent-[var(--brand-primary)]"
+                />
+                Include Do Not Contact / blocked emails (view-only)
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-[var(--brand-muted)]">
+                <input
+                  type="checkbox"
+                  checked={filters.repeatOnly}
+                  onChange={(e) => updateFilter("repeatOnly", e.target.checked)}
+                  className="h-4 w-4 accent-[var(--brand-primary)]"
+                />
+                Repeat volunteers (2+ attended)
+              </label>
+            </div>
+          </div>
+        ) : null}
 
         {showMoreFilters ? (
           <div className="grid gap-3 border-t border-[var(--brand-border)] pt-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1290,6 +1371,8 @@ export function OrgPeopleManager({
           </div>
         ) : null}
       </div>
+        );
+      })()}
 
       {/* Directory Rows */}
       {loading ? (
@@ -1323,8 +1406,8 @@ export function OrgPeopleManager({
                       >
                         {person.first_name} {person.last_name}
                       </Link>
-                      <span className="inline-flex rounded-full border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-muted)] uppercase">
-                        {person.pipeline_stage}
+                      <span className="inline-flex rounded-full border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-muted)]">
+                        {formatPipelineStageLabel(person.pipeline_stage)}
                       </span>
                       {person.is_repeat_volunteer ? (
                         <span className="inline-flex rounded-full border border-[var(--brand-primary)]/35 bg-[var(--brand-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--brand-primary-hover)] uppercase">
@@ -1360,9 +1443,9 @@ export function OrgPeopleManager({
 
                     <p className="mt-0.5 truncate text-xs text-[var(--brand-muted)]">
                       {person.email}
-                      {person.phone ? ` · ${person.phone}` : ""}
+                      {person.phone ? ` · ${formatPhoneDisplay(person.phone)}` : ""}
                       {person.ward_precinct ? ` · ${person.ward_precinct}` : ""}
-                      {person.source_code ? ` · src:${person.source_code}` : ""}
+                      {person.source_code ? ` · Source: ${person.source_code}` : ""}
                     </p>
 
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--brand-muted)]">
@@ -1378,12 +1461,12 @@ export function OrgPeopleManager({
                         Upcoming: {person.upcoming_rsvp_count}
                       </span>
                       <span>·</span>
-                      <span>Last engaged: {person.last_engaged_on}</span>
+                      <span>Last engaged: {formatShortDate(person.last_engaged_on)}</span>
                       {person.last_contacted_on ? (
                         <>
                           <span>·</span>
                           <span>
-                            Last contacted: {person.last_contacted_on}
+                            Last contacted: {formatShortDate(person.last_contacted_on)}
                           </span>
                         </>
                       ) : null}

@@ -1,18 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PoweredByTaro } from "@/components/brand";
+import { PublicOrgEventsList } from "@/components/public-org-events-list";
 import { QueryErrorState } from "@/components/query-error-state";
 import { SupporterAccessForm } from "@/components/supporter-access-form";
 import { loadPublicOrgPageData } from "@/lib/public-pages";
-import {
-  formatEventTypeLabel,
-  formatLocationTypeLabel,
-  formatShiftDateChip,
-  formatShiftTimeRange,
-  formatTimezoneLabel,
-  getContrastInk,
-} from "@/lib/ui/format";
+import { formatTimezoneLabel, getContrastInk } from "@/lib/ui/format";
 
 interface PublicOrgPageProps {
   params: Promise<{ orgSlug: string }>;
@@ -148,14 +141,6 @@ export default async function PublicOrgPage({
           />
         ) : null}
 
-        {!queryError && events.length > 0 ? (
-          <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-sm font-bold tracking-wider text-[var(--brand-muted)] uppercase">
-              {events.length} Upcoming Event{events.length === 1 ? "" : "s"}
-            </h2>
-          </div>
-        ) : null}
-
         {queryError ? null : events.length === 0 ? (
           <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-12 text-center shadow-sm">
             <div
@@ -172,130 +157,14 @@ export default async function PublicOrgPage({
             </p>
           </section>
         ) : (
-          <div className="space-y-4">
-            {events.map((event) => {
-              const activeShifts = event.shifts.filter(
-                (s) => s.status === "active",
-              );
-              const nextShift = activeShifts[0];
-              const dateChip = nextShift
-                ? formatShiftDateChip(nextShift.starts_at, org.timezone)
-                : null;
-
-              const hasUnlimited = activeShifts.some((s) => s.capacity === null);
-              const totalRemaining = activeShifts.reduce(
-                (acc, s) =>
-                  acc +
-                  (s.capacity !== null
-                    ? Math.max(0, s.capacity - s.taken_spots)
-                    : 0),
-                0,
-              );
-              const allFull =
-                activeShifts.length > 0 && !hasUnlimited && totalRemaining === 0;
-
-              return (
-                <article
-                  key={event.id}
-                  className="group rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm transition-shadow hover:shadow-md sm:p-6"
-                >
-                  <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-                    {dateChip ? (
-                      <div
-                        className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] text-center"
-                        aria-hidden="true"
-                      >
-                        <span className="text-[11px] font-bold tracking-wider text-[var(--brand-primary)]">
-                          {dateChip.month}
-                        </span>
-                        <span className="text-2xl leading-none font-bold text-[var(--brand-ink)]">
-                          {dateChip.day}
-                        </span>
-                      </div>
-                    ) : null}
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center rounded-full bg-[var(--brand-surface)] px-2.5 py-0.5 text-xs font-semibold text-[var(--brand-primary)]">
-                          {formatEventTypeLabel(event.event_type)}
-                        </span>
-                        <span className="inline-flex items-center rounded-full border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-2.5 py-0.5 text-xs font-medium text-[var(--brand-muted)]">
-                          {formatLocationTypeLabel(event.location_type)}
-                        </span>
-                        {activeShifts.length > 0 ? (
-                          allFull ? (
-                            <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-800">
-                              Shift full
-                            </span>
-                          ) : !hasUnlimited ? (
-                            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
-                              {totalRemaining} spot{totalRemaining === 1 ? "" : "s"} left
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
-                              Open spots
-                            </span>
-                          )
-                        ) : null}
-                      </div>
-
-                      <h3 className="mt-2.5 text-xl font-bold tracking-tight text-[var(--brand-ink)]">
-                        <Link
-                          href={`/${org.slug}/events/${event.id}${attrSuffix}`}
-                          className="transition-colors hover:text-[var(--brand-primary)] hover:underline"
-                        >
-                          {event.title}
-                        </Link>
-                      </h3>
-
-                      {nextShift ? (
-                        <p className="mt-1.5 text-sm font-medium text-[var(--brand-ink)]">
-                          {formatShiftTimeRange(
-                            nextShift.starts_at,
-                            nextShift.ends_at,
-                            org.timezone,
-                          )}
-                          {activeShifts.length > 1 ? (
-                            <span className="ml-2 font-normal text-[var(--brand-muted)]">
-                              (+{activeShifts.length - 1} more shift
-                              {activeShifts.length - 1 === 1 ? "" : "s"})
-                            </span>
-                          ) : null}
-                        </p>
-                      ) : null}
-
-                      {event.address_text ? (
-                        <p className="mt-1 text-sm text-[var(--brand-muted)]">
-                          {event.address_text}
-                        </p>
-                      ) : event.location_type !== "virtual" ? (
-                        <p className="mt-1 text-sm text-[var(--brand-muted)]">
-                          Exact address shared after RSVP
-                        </p>
-                      ) : (
-                        <p className="mt-1 text-sm text-[var(--brand-muted)]">
-                          Virtual event — join link shared after RSVP
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="shrink-0 sm:self-center">
-                      <Link
-                        href={`/${org.slug}/events/${event.id}${attrSuffix}`}
-                        className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl px-5 text-sm font-semibold shadow-sm transition-opacity hover:opacity-92 sm:w-auto"
-                        style={{
-                          backgroundColor: org.brand_color,
-                          color: headerInk,
-                        }}
-                      >
-                        Pick a shift
-                      </Link>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+          <PublicOrgEventsList
+            orgSlug={org.slug}
+            orgTimezone={org.timezone}
+            brandColor={org.brand_color}
+            headerInk={headerInk}
+            attrSuffix={attrSuffix}
+            events={events}
+          />
         )}
 
         <section className="mt-10 rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">

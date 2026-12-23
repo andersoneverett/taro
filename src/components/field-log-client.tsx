@@ -130,6 +130,7 @@ export function FieldLogClient({
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() =>
     generateIdempotencyKey(),
   );
+  const [showLogForm, setShowLogForm] = useState<boolean>(prefill.isPrefilled);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [conflictEntry, setConflictEntry] = useState<FieldLogEntryItem | null>(
     null,
@@ -396,6 +397,7 @@ export function FieldLogClient({
   }
 
   function startEdit(entry: FieldLogEntryItem) {
+    setShowLogForm(true);
     setEditingEntryId(entry.id);
     setConflictEntry(null);
     setActivityDate(entry.activity_date);
@@ -466,18 +468,35 @@ export function FieldLogClient({
               attendances ({orgTimezone}, today: {todayDate}).
             </p>
           </div>
-          {canExportCsv ? (
-            <a
-              href={exportCsvHref}
-              className="inline-flex min-h-[42px] items-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
-            >
-              Export CSV
-            </a>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {canCreate ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (showLogForm && editingEntryId) {
+                    resetForm();
+                  }
+                  setShowLogForm((prev) => !prev);
+                }}
+                className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)]"
+              >
+                {showLogForm ? "Close Form" : "+ Log Field Activity"}
+              </button>
+            ) : null}
+            {canExportCsv ? (
+              <a
+                href={exportCsvHref}
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+              >
+                Export CSV
+              </a>
+            ) : null}
+          </div>
         </div>
       </section>
 
       {/* Log Activity Form */}
+      {showLogForm ? (
       <section className="overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
         <div className="border-b border-[var(--brand-border)] bg-[var(--brand-surface)] px-6 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -829,6 +848,7 @@ export function FieldLogClient({
           ) : null}
         </form>
       </section>
+      ) : null}
 
       {/* Filter Bar & Entries Table */}
       <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">

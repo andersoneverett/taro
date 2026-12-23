@@ -9,7 +9,12 @@ import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
 } from "@/lib/supabase/server";
-import { formatShiftTimeRange } from "@/lib/ui/format";
+import {
+  formatActivityStatusLabel,
+  formatRsvpStatusLabel,
+  formatShiftTimeRange,
+  formatShortDate,
+} from "@/lib/ui/format";
 
 interface SupporterMePageProps {
   params: Promise<{ orgSlug: string }>;
@@ -129,7 +134,9 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
       .eq("status", "attended"),
     admin
       .from("rsvps")
-      .select("shifts!inner(status, starts_at)")
+      .select(
+        "id, status, shifts!inner(id, starts_at, ends_at, status, events!inner(id, title, event_type, location_type, status))",
+      )
       .eq("org_id", org.id)
       .eq("person_id", personId)
       .eq("status", "confirmed"),
@@ -144,6 +151,7 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
       .from("rsvps")
       .select(
         "id, status, shift_id, event_id, created_at, shifts!inner(id, starts_at, ends_at, status, events!inner(id, title, event_type, location_type, status))",
+        { count: "exact" },
       )
       .eq("org_id", org.id)
       .eq("person_id", personId)
@@ -154,6 +162,7 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
       .from("supporter_activities")
       .select(
         "id, activity_type, status, occurred_on, title, amount_cents, created_at",
+        { count: "exact" },
       )
       .eq("org_id", org.id)
       .eq("person_id", personId)
@@ -186,33 +195,34 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
     redirect("/app");
   }
 
-  let upcomingShifts = 0;
-  for (const row of confirmedForUpcomingRes.data ?? []) {
-    const shift = Array.isArray(row.shifts) ? row.shifts[0]! : row.shifts;
-    if (
-      shift.status === "active" &&
-      formatOrgLocalDate(shift.starts_at, org.timezone) >= orgToday
-    ) {
-      upcomingShifts += 1;
-    }
-  }
+  const upcomingList = (confirmedForUpcomingRes.data ?? [])
+    .map((row) => {
+      const shift = Array.isArray(row.shifts) ? row.shifts[0]! : row.shifts;
+      const event = Array.isArray(shift.events) ? shift.events[0]! : shift.events;
+      return { id: row.id, status: row.status, shift, event };
+    })
+    .filter(
+      (row) =>
+        row.shift.status === "active" &&
+        formatOrgLocalDate(row.shift.starts_at, org.timezone) >= orgToday,
+    )
+    .sort((a, b) => a.shift.starts_at.localeCompare(b.shift.starts_at));
 
+  const upcomingShifts = upcomingList.length;
   const attendedShifts = attendedCountRes.count ?? 0;
   const totalActivities = visibleActivitiesCountRes.count ?? 0;
+  const totalRsvpCount = rsvpsSliceRes.count ?? (rsvpsSliceRes.data ?? []).length;
+  const totalVisibleActivitiesCount =
+    activitiesSliceRes.count ?? (activitiesSliceRes.data ?? []).length;
 
-  const rsvps = (rsvpsSliceRes.data ?? []).map((row) => {
-    const shift = Array.isArray(row.shifts) ? row.shifts[0]! : row.shifts;
-    const event = Array.isArray(shift.events) ? shift.events[0]! : shift.events;
-    const localDate = formatOrgLocalDate(shift.starts_at, org.timezone);
-    const isUpcoming =
-      row.status === "confirmed" &&
-      shift.status === "active" &&
-      localDate >= orgToday;
-    return { id: row.id, status: row.status, shift, event, isUpcoming };
-  });
-
-  const upcomingList = rsvps.filter((r) => r.isUpcoming);
-  const pastList = rsvps.filter((r) => !r.isUpcoming);
+  const upcomingIds = new Set(upcomingList.map((r) => r.id));
+  const pastList = (rsvpsSliceRes.data ?? [])
+    .filter((row) => !upcomingIds.has(row.id))
+    .map((row) => {
+      const shift = Array.isArray(row.shifts) ? row.shifts[0]! : row.shifts;
+      const event = Array.isArray(shift.events) ? shift.events[0]! : shift.events;
+      return { id: row.id, status: row.status, shift, event };
+    });
   const visibleActivities = activitiesSliceRes.data ?? [];
 
   return (
@@ -346,9 +356,16 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
       {/* Recent & Past Shifts */}
       {pastList.length > 0 ? (
         <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-[var(--brand-ink)]">
-            Past Shifts
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold text-[var(--brand-ink)]">
+              Past Shifts
+            </h2>
+            {totalRsvpCount > 50 ? (
+              <p className="text-xs text-[var(--brand-muted)]">
+                Showing latest 50 of {totalRsvpCount.toLocaleString()} RSVPs
+              </p>
+            ) : null}
+          </div>
           <ul className="mt-4 divide-y divide-[var(--brand-border)]">
             {pastList.map((row) => (
               <li
@@ -367,8 +384,8 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
                     )}
                   </p>
                 </div>
-                <span className="rounded-full bg-[var(--brand-canvas)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand-muted)] uppercase">
-                  {row.status}
+                <span className="rounded-full bg-[var(--brand-canvas)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand-muted)]">
+                  {formatRsvpStatusLabel(row.status)}
                 </span>
               </li>
             ))}
@@ -378,9 +395,16 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
 
       {/* Supporter-Visible Activities */}
       <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-bold text-[var(--brand-ink)]">
-          Campaign Activities
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold text-[var(--brand-ink)]">
+            Campaign Activities
+          </h2>
+          {totalVisibleActivitiesCount > 50 ? (
+            <p className="text-xs text-[var(--brand-muted)]">
+              Showing latest 50 of {totalVisibleActivitiesCount.toLocaleString()} activities
+            </p>
+          ) : null}
+        </div>
         {visibleActivities.length === 0 ? (
           <p className="mt-3 text-sm text-[var(--brand-muted)]">
             No activities logged yet.
@@ -407,11 +431,11 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
                     ) : null}
                   </div>
                   <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
-                    {act.occurred_on}
+                    {formatShortDate(act.occurred_on)}
                   </p>
                 </div>
-                <span className="rounded-full bg-[var(--brand-canvas)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand-muted)] uppercase">
-                  {act.status}
+                <span className="rounded-full bg-[var(--brand-canvas)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand-muted)]">
+                  {formatActivityStatusLabel(act.status)}
                 </span>
               </li>
             ))}

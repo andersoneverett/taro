@@ -3,6 +3,7 @@ import {
   FieldLogClient,
   type FieldLogEntryItem,
 } from "@/components/field-log-client";
+import { FieldLogTabs } from "@/components/field-log-tabs";
 import {
   ShiftDebriefsPanel,
   type ShiftDebriefItem,
@@ -29,6 +30,7 @@ interface FieldLogPageProps {
     shiftId?: string;
     date?: string;
     volunteers?: string;
+    tab?: string;
   }>;
 }
 
@@ -79,7 +81,7 @@ export default async function FieldLogPage({
   const [
     bridge,
     { data: rows, count, error: rowsError },
-    { data: debriefRows, error: debriefsError },
+    { data: debriefRows, count: debriefTotal, error: debriefsError },
   ] = await Promise.all([
     loadFieldLogBridgeData({
       orgId: org.id,
@@ -105,6 +107,7 @@ export default async function FieldLogPage({
       .from("shift_debriefs")
       .select(
         "id, author_user_id, field_log_id, event_id, shift_id, debrief_date, ward_precinct, turnout_vibe, issue_tags, issue_notes, turf_blockers, standout_volunteers, general_notes, created_at, updated_at",
+        { count: "exact" },
       )
       .eq("org_id", org.id)
       .order("debrief_date", { ascending: false })
@@ -198,35 +201,47 @@ export default async function FieldLogPage({
     issue_tags: (row.issue_tags ?? []) as DebriefIssueTag[],
   }));
 
+  const initialTab = sp.tab === "debriefs" ? "debriefs" : "log";
+  const entryTotal = count ?? initialEntries.length;
+  const resolvedDebriefTotal = debriefTotal ?? initialDebriefs.length;
+
   return (
-    <div className="space-y-8">
-      <FieldLogClient
-        orgSlug={org.slug}
-        orgTimezone={org.timezone}
-        isSuspended={org.status !== "active"}
-        role={effectiveRole}
-        currentUserId={auth.userId}
-        todayDate={todayDate}
-        orgEvents={bridge.orgEvents}
-        orgShifts={bridge.orgShifts}
-        prefill={bridge.prefill}
-        initialExistingShiftEntryCount={bridge.existingShiftEntryCount}
-        initialExistingShiftLatestDate={bridge.existingShiftLatestDate}
-        initialEntries={initialEntries}
-        initialTotal={count ?? initialEntries.length}
-        pageSize={INITIAL_PAGE_SIZE}
-        loggedShiftCounts={loggedShiftCounts}
-      />
-      <ShiftDebriefsPanel
-        orgSlug={org.slug}
-        isSuspended={org.status !== "active"}
-        role={effectiveRole}
-        currentUserId={auth.userId}
-        todayDate={todayDate}
-        events={bridge.orgEvents}
-        shifts={bridge.orgShifts}
-        initialDebriefs={initialDebriefs}
-      />
-    </div>
+    <FieldLogTabs
+      initialTab={initialTab}
+      entryCount={entryTotal}
+      debriefCount={resolvedDebriefTotal}
+      fieldLogContent={
+        <FieldLogClient
+          orgSlug={org.slug}
+          orgTimezone={org.timezone}
+          isSuspended={org.status !== "active"}
+          role={effectiveRole}
+          currentUserId={auth.userId}
+          todayDate={todayDate}
+          orgEvents={bridge.orgEvents}
+          orgShifts={bridge.orgShifts}
+          prefill={bridge.prefill}
+          initialExistingShiftEntryCount={bridge.existingShiftEntryCount}
+          initialExistingShiftLatestDate={bridge.existingShiftLatestDate}
+          initialEntries={initialEntries}
+          initialTotal={entryTotal}
+          pageSize={INITIAL_PAGE_SIZE}
+          loggedShiftCounts={loggedShiftCounts}
+        />
+      }
+      debriefsContent={
+        <ShiftDebriefsPanel
+          orgSlug={org.slug}
+          isSuspended={org.status !== "active"}
+          role={effectiveRole}
+          currentUserId={auth.userId}
+          todayDate={todayDate}
+          events={bridge.orgEvents}
+          shifts={bridge.orgShifts}
+          initialDebriefs={initialDebriefs}
+          initialTotal={resolvedDebriefTotal}
+        />
+      }
+    />
   );
 }

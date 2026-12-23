@@ -1,8 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { InlineConfirmButton } from "@/components/inline-confirm-button";
+import {
+  formatEventStatusLabel,
+  formatEventTypeLabel,
+  formatEventVisibilityLabel,
+  formatLocationTypeLabel,
+  formatShiftTimeRange,
+  formatTimezoneLabel,
+  nextSensibleDaytimeShift,
+  pluralize,
+} from "@/lib/ui/format";
 
 export interface EventListShift {
   id: string;
@@ -40,15 +50,34 @@ interface DraftShiftRow {
   capacity: string;
 }
 
+type EventStatusFilter = "all" | "upcoming" | "past" | "cancelled";
+
+const EVENTS_PAGE_SIZE = 20;
+
 function defaultShiftTimes(): DraftShiftRow {
-  const start = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
-  start.setMinutes(0, 0, 0);
-  const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  const slot = nextSensibleDaytimeShift();
   return {
-    starts_at: start.toISOString().slice(0, 16),
-    ends_at: end.toISOString().slice(0, 16),
+    starts_at: slot.starts_at,
+    ends_at: slot.ends_at,
     capacity: "15",
   };
+}
+
+function getEventPrimaryShift(
+  ev: EventListItem,
+  nowMs: number,
+): { shift: EventListShift | null; hasUpcoming: boolean } {
+  const sorted = [...ev.shifts].sort((a, b) =>
+    a.starts_at.localeCompare(b.starts_at),
+  );
+  const upcomingActive = sorted.find(
+    (s) => s.status === "active" && new Date(s.ends_at).getTime() >= nowMs,
+  );
+  if (upcomingActive) {
+    return { shift: upcomingActive, hasUpcoming: true };
+  }
+  const latest = sorted[sorted.length - 1] ?? null;
+  return { shift: latest, hasUpcoming: false };
 }
 
 export function EventsManager({
@@ -58,6 +87,11 @@ export function EventsManager({
   initialEvents,
 }: EventsManagerProps) {
   const [events, setEvents] = useState<EventListItem[]>(initialEvents);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<EventStatusFilter>("all");
+  const [visibleCount, setVisibleCount] = useState(EVENTS_PAGE_SIZE);
+
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -65,17 +99,56 @@ export function EventsManager({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [eventType, setEventType] = useState("canvass");
-  const [locationType, setLocationType] = useState<"in_person" | "virtual" | "hybrid">("in_person");
+  const [locationType, setLocationType] = useState<
+    "in_person" | "virtual" | "hybrid"
+  >("in_person");
   const [addressText, setAddressText] = useState("");
   const [addressPublic, setAddressPublic] = useState(true);
   const [joinUrl, setJoinUrl] = useState("");
   const [visibility, setVisibility] = useState<"public" | "unlisted">("public");
   const [status, setStatus] = useState<"draft" | "published">("draft");
   const [hostName, setHostName] = useState("");
-  const [shiftRows, setShiftRows] = useState<DraftShiftRow[]>([defaultShiftTimes()]);
+  const [shiftRows, setShiftRows] = useState<DraftShiftRow[]>([
+    defaultShiftTimes(),
+  ]);
+
+  const [nowMs] = useState(() => Date.now());
+
+  const filteredEvents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return events.filter((ev) => {
+      const { hasUpcoming } = getEventPrimaryShift(ev, nowMs);
+      if (statusFilter === "cancelled" && ev.status !== "cancelled") {
+        return false;
+      }
+      if (
+        statusFilter === "upcoming" &&
+        (ev.status === "cancelled" || (ev.shifts.length > 0 && !hasUpcoming))
+      ) {
+        return false;
+      }
+      if (
+        statusFilter === "past" &&
+        (ev.status === "cancelled" || hasUpcoming || ev.shifts.length === 0)
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        ev.title.toLowerCase().includes(q) ||
+        formatEventTypeLabel(ev.event_type).toLowerCase().includes(q) ||
+        (ev.host_name ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [events, searchQuery, statusFilter, nowMs]);
+
+  const displayedEvents = filteredEvents.slice(0, visibleCount);
+  const hasMoreEvents = filteredEvents.length > visibleCount;
 
   async function reloadEvents() {
-    const res = await fetch(`/api/orgs/${orgSlug}/events`, { cache: "no-store" });
+    const res = await fetch(`/api/orgs/${orgSlug}/events`, {
+      cache: "no-store",
+    });
     if (res.ok) {
       const data = (await res.json()) as { events: EventListItem[] };
       setEvents(data.events);
@@ -127,6 +200,7 @@ export function EventsManager({
       setJoinUrl("");
       setHostName("");
       setShiftRows([defaultShiftTimes()]);
+      setShowCreateForm(false);
       setFeedback("Event created.");
       await reloadEvents();
     } catch {
@@ -145,11 +219,14 @@ export function EventsManager({
     setFeedback(null);
 
     try {
-      const res = await fetch(`/api/orgs/${orgSlug}/events/${eventId}/duplicate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ day_offset: dayOffset }),
-      });
+      const res = await fetch(
+        `/api/orgs/${orgSlug}/events/${eventId}/duplicate`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ day_offset: dayOffset }),
+        },
+      );
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
         setError(data.error ?? "Failed to duplicate event.");
@@ -184,7 +261,7 @@ export function EventsManager({
       setFeedback("Event canceled.");
       await reloadEvents();
     } catch {
-      setError("Network error while cancelling event.");
+      setError("Network error while canceling event.");
     } finally {
       setBusyId(null);
     }
@@ -193,12 +270,19 @@ export function EventsManager({
   const needsAddress = locationType === "in_person" || locationType === "hybrid";
   const needsJoinUrl = locationType === "virtual" || locationType === "hybrid";
 
+  const statusTabs: Array<{ key: EventStatusFilter; label: string }> = [
+    { key: "all", label: "All" },
+    { key: "upcoming", label: "Upcoming" },
+    { key: "past", label: "Past" },
+    { key: "cancelled", label: "Canceled" },
+  ];
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {error ? (
         <p
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
         >
           {error}
         </p>
@@ -207,363 +291,570 @@ export function EventsManager({
       {feedback ? (
         <p
           role="status"
-          className="rounded-lg border border-[var(--brand-accent)]/30 bg-[var(--brand-surface)] px-4 py-3 text-sm text-[var(--brand-ink)]"
+          className="rounded-xl border border-[var(--brand-accent)]/30 bg-[var(--brand-surface)] px-4 py-3 text-sm text-[var(--brand-ink)]"
         >
           {feedback}
         </p>
       ) : null}
 
-      <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
-        <h2 className="text-xl font-semibold text-[var(--brand-ink)]">
-          Create Event
-        </h2>
-        <p className="mt-1 text-xs text-[var(--brand-muted)]">
-          Times are formatted in your organization timezone ({orgTimezone}) on duplication.
-        </p>
-
-        <form onSubmit={handleCreate} className="mt-4 space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-[var(--brand-ink)]">
-                Event Title
-              </label>
-              <input
-                required
-                disabled={isSuspended}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Saturday Precinct Canvass"
-                className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-[var(--brand-ink)]">
-                Event Type
-              </label>
-              <select
-                disabled={isSuspended}
-                value={eventType}
-                onChange={(e) => setEventType(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
-              >
-                <option value="canvass">canvass</option>
-                <option value="phonebank">phonebank</option>
-                <option value="meeting">meeting</option>
-                <option value="training">training</option>
-                <option value="fundraiser">fundraiser</option>
-                <option value="other">other</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-[var(--brand-ink)]">
-                Location Type
-              </label>
-              <select
-                disabled={isSuspended}
-                value={locationType}
-                onChange={(e) =>
-                  setLocationType(e.target.value as "in_person" | "virtual" | "hybrid")
-                }
-                className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
-              >
-                <option value="in_person">in_person</option>
-                <option value="virtual">virtual</option>
-                <option value="hybrid">hybrid</option>
-              </select>
-            </div>
-
-            {needsAddress ? (
-              <div className="sm:col-span-2 space-y-2">
-                <label className="block text-sm font-medium text-[var(--brand-ink)]">
-                  Street Address
-                </label>
-                <input
-                  required={needsAddress}
-                  disabled={isSuspended}
-                  value={addressText}
-                  onChange={(e) => setAddressText(e.target.value)}
-                  placeholder="100 Main St, Maple Valley, OH"
-                  className="w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
-                />
-                <label className="inline-flex items-center gap-2 text-sm text-[var(--brand-muted)]">
-                  <input
-                    type="checkbox"
-                    disabled={isSuspended}
-                    checked={addressPublic}
-                    onChange={(e) => setAddressPublic(e.target.checked)}
-                  />
-                  Show street address publicly (uncheck to withhold until after RSVP)
-                </label>
-              </div>
-            ) : null}
-
-            {needsJoinUrl ? (
-              <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-[var(--brand-ink)]">
-                  Virtual Join URL (https:// only, kept private until RSVP)
-                </label>
-                <input
-                  type="url"
-                  required={needsJoinUrl}
-                  disabled={isSuspended}
-                  value={joinUrl}
-                  onChange={(e) => setJoinUrl(e.target.value)}
-                  placeholder="https://meet.example.org/phonebank"
-                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
-                />
-              </div>
-            ) : null}
-
-            <div>
-              <label className="block text-sm font-medium text-[var(--brand-ink)]">
-                Visibility
-              </label>
-              <select
-                disabled={isSuspended}
-                value={visibility}
-                onChange={(e) => setVisibility(e.target.value as "public" | "unlisted")}
-                className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
-              >
-                <option value="public">public</option>
-                <option value="unlisted">unlisted</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-[var(--brand-ink)]">
-                Initial Status
-              </label>
-              <select
-                disabled={isSuspended}
-                value={status}
-                onChange={(e) => setStatus(e.target.value as "draft" | "published")}
-                className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
-              >
-                <option value="draft">draft</option>
-                <option value="published">published</option>
-              </select>
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-[var(--brand-ink)]">
-                Host Name (optional)
-              </label>
-              <input
-                disabled={isSuspended}
-                value={hostName}
-                onChange={(e) => setHostName(e.target.value)}
-                placeholder="Jordan Rivera"
-                className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-[var(--brand-ink)]">
-                Description (Markdown; raw HTML stripped, https:/mailto: links only)
-              </label>
-              <textarea
-                rows={3}
-                disabled={isSuspended}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Bring comfortable shoes and a charged phone."
-                className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-3 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[var(--brand-ink)]">
-                Initial Shifts ({shiftRows.length})
-              </h3>
+      {/* Top Toolbar (List-first) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--brand-border)] bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-1"
+            role="tablist"
+            aria-label="Filter events by status"
+          >
+            {statusTabs.map((tab) => (
               <button
+                key={tab.key}
                 type="button"
-                disabled={isSuspended}
-                onClick={() => setShiftRows((prev) => [...prev, defaultShiftTimes()])}
-                className="rounded border border-[var(--brand-border)] bg-white px-2.5 py-1 text-xs font-medium text-[var(--brand-primary)] disabled:opacity-50"
+                role="tab"
+                aria-selected={statusFilter === tab.key}
+                onClick={() => {
+                  setStatusFilter(tab.key);
+                  setVisibleCount(EVENTS_PAGE_SIZE);
+                }}
+                className={`min-h-[38px] rounded-lg px-3 text-xs font-semibold transition-colors ${
+                  statusFilter === tab.key
+                    ? "bg-[var(--brand-primary)] text-white"
+                    : "text-[var(--brand-ink)] hover:bg-white"
+                }`}
               >
-                + Add Shift
+                {tab.label}
               </button>
-            </div>
-
-            {shiftRows.map((row, idx) => (
-              <div
-                key={idx}
-                className="grid grid-cols-1 gap-2 sm:grid-cols-4 items-end"
-              >
-                <div>
-                  <label className="block text-xs text-[var(--brand-muted)]">Start</label>
-                  <input
-                    type="datetime-local"
-                    required
-                    disabled={isSuspended}
-                    value={row.starts_at}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setShiftRows((prev) =>
-                        prev.map((r, i) => (i === idx ? { ...r, starts_at: val } : r)),
-                      );
-                    }}
-                    className="mt-1 w-full rounded border border-[var(--brand-border)] bg-white px-2 py-1.5 text-xs disabled:bg-gray-100"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-[var(--brand-muted)]">End</label>
-                  <input
-                    type="datetime-local"
-                    required
-                    disabled={isSuspended}
-                    value={row.ends_at}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setShiftRows((prev) =>
-                        prev.map((r, i) => (i === idx ? { ...r, ends_at: val } : r)),
-                      );
-                    }}
-                    className="mt-1 w-full rounded border border-[var(--brand-border)] bg-white px-2 py-1.5 text-xs disabled:bg-gray-100"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-[var(--brand-muted)]">
-                    Capacity (optional)
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    disabled={isSuspended}
-                    value={row.capacity}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setShiftRows((prev) =>
-                        prev.map((r, i) => (i === idx ? { ...r, capacity: val } : r)),
-                      );
-                    }}
-                    placeholder="Unlimited"
-                    className="mt-1 w-full rounded border border-[var(--brand-border)] bg-white px-2 py-1.5 text-xs disabled:bg-gray-100"
-                  />
-                </div>
-                <div>
-                  {shiftRows.length > 1 ? (
-                    <button
-                      type="button"
-                      disabled={isSuspended}
-                      onClick={() =>
-                        setShiftRows((prev) => prev.filter((_, i) => i !== idx))
-                      }
-                      className="rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-800 disabled:opacity-50"
-                    >
-                      Remove
-                    </button>
-                  ) : null}
-                </div>
-              </div>
             ))}
           </div>
 
-          <button
-            type="submit"
-            disabled={isSuspended || busyId === "create"}
-            className="rounded-lg bg-[var(--brand-primary)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
-          >
-            {busyId === "create" ? "Creating..." : "Create Event"}
-          </button>
-        </form>
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold text-[var(--brand-ink)]">
-          All Events ({events.length})
-        </h2>
-        {events.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[var(--brand-border)] bg-white p-10 text-center">
-            <p className="text-base font-bold text-[var(--brand-ink)]">
-              No events created yet
-            </p>
-            <p className="mt-1 text-sm text-[var(--brand-muted)]">
-              Use the form above to publish your first volunteer event.
-            </p>
+          <div className="min-w-[200px] flex-1 sm:w-64">
+            <label htmlFor="events-search" className="sr-only">
+              Search events
+            </label>
+            <input
+              id="events-search"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setVisibleCount(EVENTS_PAGE_SIZE);
+              }}
+              placeholder="Search events..."
+              className="min-h-[44px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-sm text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none"
+            />
           </div>
-        ) : (
-          events.map((ev) => (
-            <article
-              key={ev.id}
-              className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm transition-shadow hover:shadow-md"
+        </div>
+
+        <button
+          type="button"
+          disabled={isSuspended}
+          onClick={() => setShowCreateForm((prev) => !prev)}
+          className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+        >
+          {showCreateForm ? "Close Form" : "+ New Event"}
+        </button>
+      </div>
+
+      {/* Collapsible Create Event Panel */}
+      {showCreateForm ? (
+        <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xl font-semibold text-[var(--brand-ink)]">
+                Create Event
+              </h2>
+              <p className="mt-1 text-xs text-[var(--brand-muted)]">
+                Times display in {formatTimezoneLabel(orgTimezone)}.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowCreateForm(false)}
+              className="min-h-[44px] rounded-xl border border-[var(--brand-border)] px-3.5 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
             >
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link
-                    href={`/app/${orgSlug}/events/${ev.id}`}
-                    className="text-lg font-bold tracking-tight text-[var(--brand-primary)] hover:underline"
-                  >
-                    {ev.title}
-                  </Link>
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${
-                      ev.status === "published"
-                        ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                        : ev.status === "cancelled"
-                          ? "border-red-200 bg-red-50 text-red-800"
-                          : "border-[var(--brand-border)] bg-[var(--brand-surface)] text-[var(--brand-ink)]"
-                    }`}
-                  >
-                    {ev.status}
-                  </span>
-                  <span
-                    className={`rounded-full border px-2 py-0.5 text-xs font-medium capitalize ${
-                      ev.visibility === "unlisted"
-                        ? "border-amber-200 bg-amber-50 text-amber-950"
-                        : "border-[var(--brand-border)] bg-[var(--brand-canvas)] text-[var(--brand-muted)]"
-                    }`}
-                  >
-                    {ev.visibility}
-                  </span>
-                </div>
-                <p className="mt-1.5 text-xs text-[var(--brand-muted)]">
-                  {ev.event_type} · {ev.location_type.replace("_", " ")} ·{" "}
-                  {ev.shifts.length} shift{ev.shifts.length === 1 ? "" : "s"}
-                  {ev.location_type !== "virtual" && !ev.address_public
-                    ? " · private address"
-                    : ""}
-                </p>
+              Close
+            </button>
+          </div>
+
+          <form onSubmit={handleCreate} className="mt-4 space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="event-title"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Event Title
+                </label>
+                <input
+                  id="event-title"
+                  required
+                  disabled={isSuspended}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Saturday Precinct Canvass"
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-neutral-100"
+                />
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Link
-                  href={`/app/${orgSlug}/events/${ev.id}?tab=checkin`}
-                  className="inline-flex min-h-[38px] items-center rounded-lg bg-[var(--brand-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+
+              <div>
+                <label
+                  htmlFor="event-type"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
                 >
-                  Check-In
-                </Link>
-                <Link
-                  href={`/app/${orgSlug}/events/${ev.id}`}
-                  className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-3.5 text-xs font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                  Event Type
+                </label>
+                <select
+                  id="event-type"
+                  disabled={isSuspended}
+                  value={eventType}
+                  onChange={(e) => setEventType(e.target.value)}
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
                 >
-                  Edit
-                </Link>
+                  <option value="canvass">Canvass</option>
+                  <option value="phonebank">Phonebank</option>
+                  <option value="meeting">Meeting</option>
+                  <option value="training">Training</option>
+                  <option value="fundraiser">Fundraiser</option>
+                  <option value="other">Community Event</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="event-location-type"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Location Type
+                </label>
+                <select
+                  id="event-location-type"
+                  disabled={isSuspended}
+                  value={locationType}
+                  onChange={(e) =>
+                    setLocationType(
+                      e.target.value as "in_person" | "virtual" | "hybrid",
+                    )
+                  }
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                >
+                  <option value="in_person">In Person</option>
+                  <option value="virtual">Virtual</option>
+                  <option value="hybrid">Hybrid</option>
+                </select>
+              </div>
+
+              {needsAddress ? (
+                <div className="space-y-2 sm:col-span-2">
+                  <label
+                    htmlFor="event-address"
+                    className="block text-sm font-medium text-[var(--brand-ink)]"
+                  >
+                    Street Address
+                  </label>
+                  <input
+                    id="event-address"
+                    required={needsAddress}
+                    disabled={isSuspended}
+                    value={addressText}
+                    onChange={(e) => setAddressText(e.target.value)}
+                    placeholder="100 Main St, Maple Valley, OH"
+                    className="min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-neutral-100"
+                  />
+                  <label className="inline-flex items-center gap-2 text-sm text-[var(--brand-muted)]">
+                    <input
+                      type="checkbox"
+                      disabled={isSuspended}
+                      checked={addressPublic}
+                      onChange={(e) => setAddressPublic(e.target.checked)}
+                    />
+                    Show street address publicly (uncheck to withhold until after
+                    RSVP)
+                  </label>
+                </div>
+              ) : null}
+
+              {needsJoinUrl ? (
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="event-join-url"
+                    className="block text-sm font-medium text-[var(--brand-ink)]"
+                  >
+                    Virtual Join URL (https:// only, kept private until RSVP)
+                  </label>
+                  <input
+                    id="event-join-url"
+                    type="url"
+                    required={needsJoinUrl}
+                    disabled={isSuspended}
+                    value={joinUrl}
+                    onChange={(e) => setJoinUrl(e.target.value)}
+                    placeholder="https://meet.example.org/phonebank"
+                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-neutral-100"
+                  />
+                </div>
+              ) : null}
+
+              <div>
+                <label
+                  htmlFor="event-visibility"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Visibility
+                </label>
+                <select
+                  id="event-visibility"
+                  disabled={isSuspended}
+                  value={visibility}
+                  onChange={(e) =>
+                    setVisibility(e.target.value as "public" | "unlisted")
+                  }
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                >
+                  <option value="public">Public</option>
+                  <option value="unlisted">Unlisted (link only)</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="event-status"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Initial Status
+                </label>
+                <select
+                  id="event-status"
+                  disabled={isSuspended}
+                  value={status}
+                  onChange={(e) =>
+                    setStatus(e.target.value as "draft" | "published")
+                  }
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                >
+                  <option value="draft">Draft</option>
+                  <option value="published">Published</option>
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="event-host-name"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Host Name (optional)
+                </label>
+                <input
+                  id="event-host-name"
+                  disabled={isSuspended}
+                  value={hostName}
+                  onChange={(e) => setHostName(e.target.value)}
+                  placeholder="Jordan Rivera"
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-neutral-100"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="event-description"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Description
+                </label>
+                <textarea
+                  id="event-description"
+                  rows={3}
+                  disabled={isSuspended}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Bring comfortable shoes and a charged phone."
+                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-neutral-100"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-3 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-[var(--brand-ink)]">
+                  Initial Shifts ({shiftRows.length})
+                </h3>
                 <button
                   type="button"
-                  disabled={isSuspended || busyId === `dup:${ev.id}`}
-                  onClick={() => handleDuplicate(ev.id, 7)}
-                  className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-border)]/40 disabled:opacity-50"
+                  disabled={isSuspended}
+                  onClick={() =>
+                    setShiftRows((prev) => [...prev, defaultShiftTimes()])
+                  }
+                  className="min-h-[38px] rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-primary)] disabled:opacity-50"
                 >
-                  Duplicate next week
+                  + Add Shift
                 </button>
-                {ev.status !== "cancelled" ? (
-                  <InlineConfirmButton
-                    label="Cancel Event"
-                    confirmLabel="Cancel event — emails confirmed volunteers"
-                    abortLabel="Keep Event"
-                    busyLabel="Canceling..."
-                    busy={busyId === `cancel:${ev.id}`}
-                    disabled={isSuspended}
-                    onConfirm={() => handleCancel(ev.id)}
-                  />
-                ) : null}
               </div>
-            </article>
-          ))
+
+              {shiftRows.map((row, idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-1 items-end gap-2 sm:grid-cols-4"
+                >
+                  <div>
+                    <label
+                      htmlFor={`shift-start-${idx}`}
+                      className="block text-xs text-[var(--brand-muted)]"
+                    >
+                      Start
+                    </label>
+                    <input
+                      id={`shift-start-${idx}`}
+                      type="datetime-local"
+                      required
+                      disabled={isSuspended}
+                      value={row.starts_at}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setShiftRows((prev) =>
+                          prev.map((r, i) =>
+                            i === idx ? { ...r, starts_at: val } : r,
+                          ),
+                        );
+                      }}
+                      className="mt-1 min-h-[40px] w-full rounded border border-[var(--brand-border)] bg-white px-2 text-xs disabled:bg-neutral-100"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor={`shift-end-${idx}`}
+                      className="block text-xs text-[var(--brand-muted)]"
+                    >
+                      End
+                    </label>
+                    <input
+                      id={`shift-end-${idx}`}
+                      type="datetime-local"
+                      required
+                      disabled={isSuspended}
+                      value={row.ends_at}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setShiftRows((prev) =>
+                          prev.map((r, i) =>
+                            i === idx ? { ...r, ends_at: val } : r,
+                          ),
+                        );
+                      }}
+                      className="mt-1 min-h-[40px] w-full rounded border border-[var(--brand-border)] bg-white px-2 text-xs disabled:bg-neutral-100"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor={`shift-capacity-${idx}`}
+                      className="block text-xs text-[var(--brand-muted)]"
+                    >
+                      Capacity (optional)
+                    </label>
+                    <input
+                      id={`shift-capacity-${idx}`}
+                      type="number"
+                      min={1}
+                      disabled={isSuspended}
+                      value={row.capacity}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setShiftRows((prev) =>
+                          prev.map((r, i) =>
+                            i === idx ? { ...r, capacity: val } : r,
+                          ),
+                        );
+                      }}
+                      placeholder="Unlimited"
+                      className="mt-1 min-h-[40px] w-full rounded border border-[var(--brand-border)] bg-white px-2 text-xs disabled:bg-neutral-100"
+                    />
+                  </div>
+                  <div>
+                    {shiftRows.length > 1 ? (
+                      <button
+                        type="button"
+                        disabled={isSuspended}
+                        onClick={() =>
+                          setShiftRows((prev) =>
+                            prev.filter((_, i) => i !== idx),
+                          )
+                        }
+                        className="min-h-[40px] rounded border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-800 disabled:opacity-50"
+                      >
+                        Remove
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                disabled={isSuspended || busyId === "create"}
+                className="min-h-[44px] rounded-xl bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+              >
+                {busyId === "create" ? "Creating..." : "Create Event"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCreateForm(false)}
+                className="min-h-[44px] rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : null}
+
+      {/* Events Directory */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-[var(--brand-ink)]">
+            {statusFilter === "all"
+              ? "All Events"
+              : statusFilter === "upcoming"
+                ? "Upcoming Events"
+                : statusFilter === "past"
+                  ? "Past Events"
+                  : "Canceled Events"}{" "}
+            ({filteredEvents.length})
+          </h2>
+        </div>
+
+        {displayedEvents.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[var(--brand-border)] bg-white p-10 text-center">
+            <p className="text-base font-bold text-[var(--brand-ink)]">
+              {events.length === 0
+                ? "No events created yet"
+                : "No events match your current filter"}
+            </p>
+            <p className="mt-1 text-sm text-[var(--brand-muted)]">
+              {events.length === 0
+                ? "Create your first volunteer event to start collecting RSVPs."
+                : "Try clearing your search or switching the status filter."}
+            </p>
+            {events.length === 0 && !isSuspended ? (
+              <button
+                type="button"
+                onClick={() => setShowCreateForm(true)}
+                className="mt-4 inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+              >
+                + New Event
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            {displayedEvents.map((ev) => {
+              const { shift: primaryShift, hasUpcoming } = getEventPrimaryShift(
+                ev,
+                nowMs,
+              );
+              return (
+                <article
+                  key={ev.id}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm transition-shadow hover:shadow-md"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/app/${orgSlug}/events/${ev.id}`}
+                        className="text-lg font-bold tracking-tight text-[var(--brand-primary)] hover:underline"
+                      >
+                        {ev.title}
+                      </Link>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                          ev.status === "published"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                            : ev.status === "cancelled"
+                              ? "border-red-200 bg-red-50 text-red-800"
+                              : "border-[var(--brand-border)] bg-[var(--brand-surface)] text-[var(--brand-ink)]"
+                        }`}
+                      >
+                        {formatEventStatusLabel(ev.status)}
+                      </span>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-xs font-medium ${
+                          ev.visibility === "unlisted"
+                            ? "border-amber-200 bg-amber-50 text-amber-950"
+                            : "border-[var(--brand-border)] bg-[var(--brand-canvas)] text-[var(--brand-muted)]"
+                        }`}
+                      >
+                        {formatEventVisibilityLabel(ev.visibility)}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs font-medium text-[var(--brand-ink)]">
+                      {primaryShift
+                        ? `${hasUpcoming ? "Next shift: " : "Last shift: "}${formatShiftTimeRange(
+                            primaryShift.starts_at,
+                            primaryShift.ends_at,
+                            orgTimezone,
+                          )}`
+                        : "No shifts scheduled"}
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--brand-muted)]">
+                      {formatEventTypeLabel(ev.event_type)} ·{" "}
+                      {formatLocationTypeLabel(ev.location_type)} ·{" "}
+                      {ev.shifts.length}{" "}
+                      {pluralize(ev.shifts.length, "shift")}
+                      {ev.location_type !== "virtual" && !ev.address_public
+                        ? " · Private address"
+                        : ""}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href={`/app/${orgSlug}/events/${ev.id}?tab=checkin`}
+                      className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+                    >
+                      Check-In
+                    </Link>
+                    <Link
+                      href={`/app/${orgSlug}/events/${ev.id}?tab=edit`}
+                      className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-4 text-xs font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                    >
+                      Edit
+                    </Link>
+                    <button
+                      type="button"
+                      disabled={isSuspended || busyId === `dup:${ev.id}`}
+                      onClick={() => handleDuplicate(ev.id, 7)}
+                      className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-border)]/40 disabled:opacity-50"
+                    >
+                      Duplicate next week
+                    </button>
+                    {ev.status !== "cancelled" ? (
+                      <InlineConfirmButton
+                        label="Cancel Event"
+                        confirmLabel="Cancel event — emails confirmed volunteers"
+                        abortLabel="Keep Event"
+                        busyLabel="Canceling..."
+                        busy={busyId === `cancel:${ev.id}`}
+                        disabled={isSuspended}
+                        onConfirm={() => handleCancel(ev.id)}
+                      />
+                    ) : null}
+                  </div>
+                </article>
+              );
+            })}
+
+            {hasMoreEvents ? (
+              <div className="pt-2 text-center">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setVisibleCount((prev) => prev + EVENTS_PAGE_SIZE)
+                  }
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-5 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                >
+                  Show more events ({filteredEvents.length - visibleCount}{" "}
+                  remaining)
+                </button>
+              </div>
+            ) : null}
+          </>
         )}
       </section>
     </div>
