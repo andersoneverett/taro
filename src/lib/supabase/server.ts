@@ -68,7 +68,7 @@ export const createSupabaseServerClient = cache(async () => {
               cookieStore.set(name, value, options);
             }
           } catch {
-            // Server Components cannot mutate cookies; middleware refreshes sessions.
+            // Server Components cannot mutate cookies; proxy refreshes sessions.
           }
         },
       },

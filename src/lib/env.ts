@@ -60,7 +60,7 @@ const tokenSecretsJsonSchema = z
       parsed = JSON.parse(value);
     } catch {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "must be valid JSON",
       });
       return;
@@ -72,7 +72,7 @@ const tokenSecretsJsonSchema = z
       Array.isArray(parsed)
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message:
           'must be a JSON object mapping positive integer versions to 64-hex secrets (e.g. {"1":"<64-hex>"})',
       });
@@ -82,7 +82,7 @@ const tokenSecretsJsonSchema = z
     const entries = Object.entries(parsed);
     if (entries.length === 0) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "must contain at least one versioned secret entry",
       });
       return;
@@ -91,13 +91,13 @@ const tokenSecretsJsonSchema = z
     for (const [key, secret] of entries) {
       if (!positiveIntKeyRegex.test(key)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: `version key "${key}" must be a positive integer string`,
         });
       }
       if (typeof secret !== "string" || !hex64Regex.test(secret)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: `secret for version "${key}" must be a 64-character hexadecimal string`,
         });
       }
@@ -125,7 +125,7 @@ const serverEnvSchema = z
   .superRefine((env, ctx) => {
     if (env.TOKEN_SECRET_MIN_VERSION > env.TOKEN_SECRET_CURRENT_VERSION) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["TOKEN_SECRET_MIN_VERSION"],
         message:
           "must be less than or equal to TOKEN_SECRET_CURRENT_VERSION",
@@ -139,7 +139,7 @@ const serverEnvSchema = z
       )
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["TOKEN_SECRET_CURRENT_VERSION"],
         message: "referenced version is missing from TOKEN_SECRETS_JSON",
       });
@@ -152,7 +152,7 @@ const serverEnvSchema = z
       )
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["TOKEN_SECRET_MIN_VERSION"],
         message: "referenced version is missing from TOKEN_SECRETS_JSON",
       });

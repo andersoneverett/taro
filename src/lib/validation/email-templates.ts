@@ -38,14 +38,14 @@ function addTokenIssues(
   }
   if (result.invalidTokens.length > 0) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       path: [field],
       message: `Unsupported template variable(s) for ${templateKey}: ${result.invalidTokens.map((t) => `{{${t}}}`).join(", ")}.`,
     });
   }
   if (result.hasUnclosedDelimiters) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       path: [field],
       message: "Template contains unclosed or malformed {{ }} delimiters.",
     });

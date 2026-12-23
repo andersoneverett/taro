@@ -203,7 +203,7 @@ export const createSupporterSchema = z.object({
       if (!check.success) {
         for (const issue of check.error.issues) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: "custom",
             path: [key, ...issue.path],
             message: issue.message,
           });
@@ -262,7 +262,7 @@ export const updateSupporterSchema = z.object({
       if (!check.success) {
         for (const issue of check.error.issues) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: "custom",
             path: [key, ...issue.path],
             message: issue.message,
           });
@@ -307,14 +307,14 @@ export const createSupporterActivitySchema = z
   .superRefine((val, ctx) => {
     if (val.activity_type === "donation_pledge" && val.amount_cents === null) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["amount_cents"],
         message: "Donation pledges require an amount",
       });
     }
     if (val.activity_type !== "donation_pledge" && val.amount_cents !== null) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["amount_cents"],
         message: "Only donation pledges may include an amount",
       });
@@ -322,13 +322,13 @@ export const createSupporterActivitySchema = z
     if (val.fulfilled_on !== null) {
       if (val.activity_type !== "donation_pledge") {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["fulfilled_on"],
           message: "Only donation pledges may include fulfilled_on",
         });
       } else if (val.status !== "completed") {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["fulfilled_on"],
           message: "fulfilled_on may only be set on completed donation pledges",
         });
@@ -362,7 +362,7 @@ export const updateSupporterActivitySchema = z
         val.amount_cents === null
       ) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["amount_cents"],
           message: "Donation pledges require an amount",
         });
@@ -372,14 +372,14 @@ export const updateSupporterActivitySchema = z
         val.amount_cents !== null
       ) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["amount_cents"],
           message: "Only donation pledges may include an amount",
         });
       }
       if (val.fulfilled_on !== null && val.activity_type !== "donation_pledge") {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["fulfilled_on"],
           message: "Only donation pledges may include fulfilled_on",
         });
@@ -387,7 +387,7 @@ export const updateSupporterActivitySchema = z
     }
     if (val.fulfilled_on !== null && val.status !== "completed") {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["fulfilled_on"],
         message: "fulfilled_on may only be set on completed donation pledges",
       });
@@ -535,7 +535,7 @@ export function normalizedSupporterTextArraySchema(maxLen: number) {
         const normalized = values[i]!.trim().toLowerCase();
         if (normalized.length < 1 || normalized.length > 40) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: "custom",
             path: [i],
             message: "Each entry must be between 1 and 40 characters",
           });
@@ -545,7 +545,7 @@ export function normalizedSupporterTextArraySchema(maxLen: number) {
       }
       if (seen.size > maxLen) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: `Too many entries (max ${maxLen})`,
         });
       }
@@ -606,7 +606,7 @@ export const createSupporterTagSchema = z
       !TAG_SLUG_REGEX.test(resolvedSlug)
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["slug"],
         message:
           "Tag slug must be lowercase letters, numbers, and hyphens (max 48 chars)",

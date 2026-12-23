@@ -75,7 +75,7 @@ export const winPlanSettingsSchema = z
   .superRefine((data, ctx) => {
     if (data.campaignStartDate && data.campaignStartDate > data.electionDate) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["campaignStartDate"],
         message: "Campaign start date must be on or before election date.",
       });
@@ -118,21 +118,21 @@ function refineFieldLogInvariants(
 ): void {
   if (data.contacts > data.attempts) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       path: ["contacts"],
       message: "Contacts cannot exceed attempts.",
     });
   }
   if (data.supportIds > data.contacts) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       path: ["supportIds"],
       message: "Support IDs cannot exceed contacts.",
     });
   }
   if (data.shiftId && !data.eventId) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       path: ["shiftId"],
       message: "Selecting a shift requires selecting its event.",
     });
@@ -166,7 +166,7 @@ function refineDateRange(
 ): void {
   if (data.from && data.to && data.from > data.to) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       path: ["from"],
       message: "'from' date must be on or before 'to' date.",
     });

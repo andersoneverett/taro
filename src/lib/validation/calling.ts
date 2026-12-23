@@ -145,7 +145,7 @@ export const createCallSessionSchema = z
       val.target_event_id !== null
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["target_event_id"],
         message: "target_event_id is only allowed for volunteer_recruitment sessions",
       });
@@ -241,7 +241,7 @@ export const recordCallResultSchema = z
   .superRefine((val, ctx) => {
     if (val.disposition === "callback" && !val.callback_at) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["callback_at"],
         message: "callback_at is required when disposition is callback",
       });
@@ -252,7 +252,7 @@ export const recordCallResultSchema = z
       val.callback_at !== null
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["callback_at"],
         message: "callback_at is only allowed when disposition is callback",
       });
@@ -315,7 +315,7 @@ function refineShiftDebriefLinks(
     (val.event_id === undefined || val.event_id === null)
   ) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       path: ["shift_id"],
       message: "shift_id requires event_id",
     });

@@ -111,7 +111,7 @@ export const shiftInputSchema = z
   .superRefine((shift, ctx) => {
     if (Date.parse(shift.ends_at) <= Date.parse(shift.starts_at)) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["ends_at"],
         message: "Shift end time must be after start time",
       });
@@ -139,7 +139,7 @@ export const createEventSchema = z
       join_url: data.join_url,
     })) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: [issue.field],
         message: issue.message,
       });
@@ -147,7 +147,7 @@ export const createEventSchema = z
 
     if (data.status === "published" && data.shifts.length === 0) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["shifts"],
         message: "Published events must include at least one shift",
       });
