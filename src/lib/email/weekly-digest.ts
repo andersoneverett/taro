@@ -16,6 +16,7 @@ import {
   formatShiftWindow,
 } from "@/lib/email/templates";
 import { getContrastInk } from "@/lib/ui/format";
+import type { DebriefIssueTag } from "@/lib/validation/calling";
 import {
   computeWinPlanSummary,
   type LiveRateWarning,
@@ -97,7 +98,38 @@ export interface DigestStatsPayload {
     shift_count: number;
     confirmed_rsvp_count: number;
   };
+  last_7d_debriefs?: {
+    debrief_count: number;
+    vibe_counts: {
+      strong: number;
+      steady: number;
+      tough: number;
+    };
+    top_issue_tags: Array<{
+      tag: string;
+      count: number;
+    }>;
+  };
+  last_7d_volunteer_calls?: {
+    attempts: number;
+    connected: number;
+    rsvps_booked: number;
+  };
 }
+
+export const ISSUE_TAG_LABELS: Record<DebriefIssueTag, string> = {
+  economy_cost_of_living: "Economy & Cost of Living",
+  housing: "Housing",
+  education_schools: "Education & Schools",
+  healthcare: "Healthcare",
+  taxes: "Taxes",
+  public_safety: "Public Safety",
+  transit_infrastructure: "Transit & Infrastructure",
+  environment_climate: "Environment & Climate",
+  voting_rights: "Voting Rights",
+  local_services: "Local Services",
+  other: "Other",
+};
 
 export interface RenderWeeklyDigestInput {
   orgName: string;
@@ -217,6 +249,65 @@ export function renderWeeklyDigestEmail(input: RenderWeeklyDigestInput): {
     "",
   );
 
+  // Strictly volunteer_recruitment calls ONLY (zero call_time data)
+  const volCalls = stats.last_7d_volunteer_calls;
+  let volCallsHtml = "";
+  if (volCalls) {
+    textLines.push(
+      "Last 7 Days Volunteer Recruitment Calls:",
+      `  Attempts: ${volCalls.attempts.toLocaleString()}`,
+      `  Connected: ${volCalls.connected.toLocaleString()}`,
+      `  Shifts Booked: ${volCalls.rsvps_booked.toLocaleString()}`,
+      "",
+    );
+    volCallsHtml = `<h2 style="font-size:15px;margin:20px 0 8px;">Last 7 Days Volunteer Recruitment Calls</h2>
+    <ul style="margin:0;padding-left:18px;">
+      <li>Attempts: ${volCalls.attempts.toLocaleString()}</li>
+      <li>Connected: ${volCalls.connected.toLocaleString()}</li>
+      <li>Shifts booked: ${volCalls.rsvps_booked.toLocaleString()}</li>
+    </ul>`;
+  }
+
+  // Provably zero-PII debrief summary (controlled ISSUE_TAG_LABELS only; zero free-text notes)
+  const debriefs = stats.last_7d_debriefs;
+  let debriefsHtml = "";
+  if (debriefs) {
+    const safeTags = debriefs.top_issue_tags
+      .filter((entry): entry is { tag: DebriefIssueTag; count: number } =>
+        Object.prototype.hasOwnProperty.call(ISSUE_TAG_LABELS, entry.tag),
+      )
+      .slice(0, 5)
+      .map((entry) => ({
+        label: ISSUE_TAG_LABELS[entry.tag],
+        count: entry.count,
+      }));
+
+    textLines.push(
+      "Last 7 Days Shift Debriefs:",
+      `  Debriefs logged: ${debriefs.debrief_count}`,
+      `  Turnout vibe: ${debriefs.vibe_counts.strong} strong, ${debriefs.vibe_counts.steady} steady, ${debriefs.vibe_counts.tough} tough`,
+    );
+    if (safeTags.length > 0) {
+      textLines.push("  Top issue themes:");
+      for (const t of safeTags) {
+        textLines.push(`    - ${t.label}: ${t.count}`);
+      }
+    }
+    textLines.push("");
+
+    const tagsHtml =
+      safeTags.length > 0
+        ? `<ul style="margin:6px 0 0;padding-left:18px;">${safeTags
+            .map(
+              (t) =>
+                `<li>${escapeHtml(t.label)}: ${t.count}</li>`,
+            )
+            .join("")}</ul>`
+        : "";
+    debriefsHtml = `<h2 style="font-size:15px;margin:20px 0 8px;">Last 7 Days Shift Debriefs</h2>
+    <p style="margin:0 0 4px;"><strong>${debriefs.debrief_count}</strong> debrief(s) logged · Vibe: ${debriefs.vibe_counts.strong} strong, ${debriefs.vibe_counts.steady} steady, ${debriefs.vibe_counts.tough} tough</p>${tagsHtml}`;
+  }
+
   if (underfilledLines.length > 0) {
     textLines.push("Underfilled Shifts (Next 72h, < 50% capacity):");
     for (const line of underfilledLines) {
@@ -263,6 +354,8 @@ export function renderWeeklyDigestEmail(input: RenderWeeklyDigestInput): {
     </ul>
     <h2 style="font-size:15px;margin:20px 0 8px;">Upcoming 7 Days</h2>
     <p style="margin:0;">${stats.upcoming_7d.events_count} event(s) · ${stats.upcoming_7d.shift_count} shift(s) · ${stats.upcoming_7d.confirmed_rsvp_count} active RSVP(s)</p>
+    ${volCallsHtml}
+    ${debriefsHtml}
     ${underfilledHtml}
     <h2 style="font-size:15px;margin:20px 0 8px;">Captain Candidates</h2>
     <p style="margin:0;"><strong>${agg.captain_candidate_count}</strong> volunteer(s) with 2+ distinct attended shifts. Individual names are only visible inside the authenticated admin dashboard.</p>
