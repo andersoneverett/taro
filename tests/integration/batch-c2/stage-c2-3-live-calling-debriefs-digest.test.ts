@@ -307,19 +307,35 @@ describe("Batch C2 Stage C2-3: Live Calling, Shift Debriefs & Weekly Digest APIs
       })
     ).data!.id;
 
+    // Populate sequentially so pLead has a strictly earlier created_at than pDnc
+    // (claim_next_call_queue_item orders by attempt_count ASC, created_at ASC, id ASC).
     await admin.rpc("populate_call_session_queue", {
       p_org_id: orgAId,
       p_actor_user_id: org1.id,
       p_actor_aal: "aal1",
       p_session_id: sess1,
-      p_person_ids: [pLead, pDnc],
+      p_person_ids: [pLead],
+    });
+    await admin.rpc("populate_call_session_queue", {
+      p_org_id: orgAId,
+      p_actor_user_id: org1.id,
+      p_actor_aal: "aal1",
+      p_session_id: sess1,
+      p_person_ids: [pDnc],
     });
     await admin.rpc("populate_call_session_queue", {
       p_org_id: orgAId,
       p_actor_user_id: org2.id,
       p_actor_aal: "aal1",
       p_session_id: sess2,
-      p_person_ids: [pLead, pDnc],
+      p_person_ids: [pLead],
+    });
+    await admin.rpc("populate_call_session_queue", {
+      p_org_id: orgAId,
+      p_actor_user_id: org2.id,
+      p_actor_aal: "aal1",
+      p_session_id: sess2,
+      p_person_ids: [pDnc],
     });
 
     // Claim in sess1 -> returns enriched safe person, tel_href, script, available_shifts
