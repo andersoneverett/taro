@@ -47,6 +47,68 @@ export interface AuthState {
   requiresMfa: boolean;
 }
 
+const ORG_SUMMARY_SELECT =
+  "id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, suspended_at" as const;
+
+interface RawOrgSummaryRow {
+  id: string;
+  name: string;
+  slug: string;
+  brand_color: string;
+  timezone: string;
+  logo_url: string | null;
+  external_donate_url: string | null;
+  status: string;
+  suspended_at: string | null;
+}
+
+function toOrgSummary(orgRecord: RawOrgSummaryRow): OrgSummary {
+  return {
+    id: orgRecord.id,
+    name: orgRecord.name,
+    slug: orgRecord.slug,
+    brand_color: orgRecord.brand_color,
+    timezone: orgRecord.timezone,
+    logo_url: orgRecord.logo_url,
+    external_donate_url: orgRecord.external_donate_url,
+    status: orgRecord.status as "active" | "suspended",
+    suspended_at: orgRecord.suspended_at,
+  };
+}
+
+/**
+ * Reuses the org already joined on auth.memberships / auth.personAccounts
+ * before falling back to a DB query (needed e.g. for platform admins viewing
+ * an org they are not a direct member of).
+ */
+async function resolveOrgSummaryBySlug(
+  auth: AuthState,
+  orgSlug: string,
+): Promise<OrgSummary | null> {
+  const normalized = orgSlug.trim().toLowerCase();
+  const fromMembership = auth.memberships.find(
+    (m) => m.org.slug === normalized,
+  );
+  if (fromMembership) {
+    return fromMembership.org;
+  }
+  const fromPersonAccount = auth.personAccounts.find(
+    (pa) => pa.org.slug === normalized,
+  );
+  if (fromPersonAccount) {
+    return fromPersonAccount.org;
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: orgRow } = await admin
+    .from("orgs")
+    .select(ORG_SUMMARY_SELECT)
+    .eq("slug", normalized)
+    .maybeSingle();
+
+  return orgRow ? toOrgSummary(orgRow) : null;
+}
+
 export async function resolveAuthState(
   supabase: SupabaseClient<Database>,
 ): Promise<AuthState | null> {
@@ -59,26 +121,15 @@ export async function resolveAuthState(
     return null;
   }
 
-  const [{ data: aalData }, { data: factorsData }] = await Promise.all([
-    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-    supabase.auth.mfa.listFactors(),
-  ]);
-
-  const currentLevel = aalData?.currentLevel;
-  const aal: "aal1" | "aal2" | null =
-    currentLevel === "aal2" ? "aal2" : currentLevel === "aal1" ? "aal1" : null;
-
-  const verifiedTotpFactorIds = (factorsData?.totp ?? [])
-    .filter((factor) => factor.status === "verified")
-    .map((factor) => factor.id);
-
   const admin = createSupabaseAdminClient();
 
   const [
+    { data: aalData },
     { data: platformRow },
     { data: membershipRows },
     { data: personAccountRows },
   ] = await Promise.all([
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
     admin
       .from("platform_admins")
       .select("user_id")
@@ -86,17 +137,28 @@ export async function resolveAuthState(
       .maybeSingle(),
     admin
       .from("memberships")
-      .select(
-        "id, role, can_call_time, orgs!inner(id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, suspended_at)",
-      )
+      .select(`id, role, can_call_time, orgs!inner(${ORG_SUMMARY_SELECT})`)
       .eq("user_id", user.id),
     admin
       .from("person_accounts")
-      .select(
-        "id, person_id, orgs!inner(id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, suspended_at)",
-      )
+      .select(`id, person_id, orgs!inner(${ORG_SUMMARY_SELECT})`)
       .eq("user_id", user.id),
   ]);
+
+  const currentLevel = aalData?.currentLevel;
+  const aal: "aal1" | "aal2" | null =
+    currentLevel === "aal2" ? "aal2" : currentLevel === "aal1" ? "aal1" : null;
+
+  // Only list MFA factors when the session is not already at aal2.
+  let verifiedTotpFactorIds: string[] = [];
+  let hasVerifiedTotp = aal === "aal2";
+  if (aal !== "aal2") {
+    const { data: factorsData } = await supabase.auth.mfa.listFactors();
+    verifiedTotpFactorIds = (factorsData?.totp ?? [])
+      .filter((factor) => factor.status === "verified")
+      .map((factor) => factor.id);
+    hasVerifiedTotp = verifiedTotpFactorIds.length > 0;
+  }
 
   const isPlatformAdmin = Boolean(platformRow);
 
@@ -106,17 +168,7 @@ export async function resolveAuthState(
       membershipId: row.id,
       role: row.role as OrgRole,
       canCallTime: Boolean(row.can_call_time),
-      org: {
-        id: orgRecord.id,
-        name: orgRecord.name,
-        slug: orgRecord.slug,
-        brand_color: orgRecord.brand_color,
-        timezone: orgRecord.timezone,
-        logo_url: orgRecord.logo_url,
-        external_donate_url: orgRecord.external_donate_url,
-        status: orgRecord.status as "active" | "suspended",
-        suspended_at: orgRecord.suspended_at,
-      },
+      org: toOrgSummary(orgRecord),
     };
   });
 
@@ -126,17 +178,7 @@ export async function resolveAuthState(
       return {
         personAccountId: row.id,
         personId: row.person_id,
-        org: {
-          id: orgRecord.id,
-          name: orgRecord.name,
-          slug: orgRecord.slug,
-          brand_color: orgRecord.brand_color,
-          timezone: orgRecord.timezone,
-          logo_url: orgRecord.logo_url,
-          external_donate_url: orgRecord.external_donate_url,
-          status: orgRecord.status as "active" | "suspended",
-          suspended_at: orgRecord.suspended_at,
-        },
+        org: toOrgSummary(orgRecord),
       };
     },
   );
@@ -149,7 +191,7 @@ export async function resolveAuthState(
     userId: user.id,
     email: user.email ?? "",
     aal,
-    hasVerifiedTotp: verifiedTotpFactorIds.length > 0,
+    hasVerifiedTotp,
     verifiedTotpFactorIds,
     isPlatformAdmin,
     memberships,
@@ -245,16 +287,8 @@ export async function requireOrgFinancialAccess(
     };
   }
 
-  const admin = createSupabaseAdminClient();
-  const { data: orgRow } = await admin
-    .from("orgs")
-    .select(
-      "id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, suspended_at",
-    )
-    .eq("slug", options.orgSlug.trim().toLowerCase())
-    .maybeSingle();
-
-  if (!orgRow) {
+  const org = await resolveOrgSummaryBySlug(auth, options.orgSlug);
+  if (!org) {
     return {
       ok: false,
       response: applyCookies(
@@ -266,19 +300,7 @@ export async function requireOrgFinancialAccess(
     };
   }
 
-  const org: OrgSummary = {
-    id: orgRow.id,
-    name: orgRow.name,
-    slug: orgRow.slug,
-    brand_color: orgRow.brand_color,
-    timezone: orgRow.timezone,
-    logo_url: orgRow.logo_url,
-    external_donate_url: orgRow.external_donate_url,
-    status: orgRow.status as "active" | "suspended",
-    suspended_at: orgRow.suspended_at,
-  };
-
-  const membership = auth.memberships.find((m) => m.org.id === orgRow.id);
+  const membership = auth.memberships.find((m) => m.org.id === org.id);
   let resolvedRole: OrgRole | "platform_admin";
 
   if (membership) {
@@ -425,16 +447,8 @@ export async function requireSupporterOrMember(
     };
   }
 
-  const admin = createSupabaseAdminClient();
-  const { data: orgRow } = await admin
-    .from("orgs")
-    .select(
-      "id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, suspended_at",
-    )
-    .eq("slug", options.orgSlug.trim().toLowerCase())
-    .maybeSingle();
-
-  if (!orgRow) {
+  const org = await resolveOrgSummaryBySlug(auth, options.orgSlug);
+  if (!org) {
     return {
       ok: false,
       response: applyCookies(
@@ -446,22 +460,9 @@ export async function requireSupporterOrMember(
     };
   }
 
-  const org: OrgSummary = {
-    id: orgRow.id,
-    name: orgRow.name,
-    slug: orgRow.slug,
-    brand_color: orgRow.brand_color,
-    timezone: orgRow.timezone,
-    logo_url: orgRow.logo_url,
-    external_donate_url: orgRow.external_donate_url,
-    status: orgRow.status as "active" | "suspended",
-    suspended_at: orgRow.suspended_at,
-  };
-
-  const membership =
-    auth.memberships.find((m) => m.org.id === orgRow.id) ?? null;
+  const membership = auth.memberships.find((m) => m.org.id === org.id) ?? null;
   const personAccount =
-    auth.personAccounts.find((pa) => pa.org.id === orgRow.id) ?? null;
+    auth.personAccounts.find((pa) => pa.org.id === org.id) ?? null;
 
   if (membership?.role === "admin" && auth.aal !== "aal2") {
     return {
@@ -588,16 +589,8 @@ export async function requireOrgRole(
     };
   }
 
-  const admin = createSupabaseAdminClient();
-  const { data: orgRow } = await admin
-    .from("orgs")
-    .select(
-      "id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, suspended_at",
-    )
-    .eq("slug", options.orgSlug.trim().toLowerCase())
-    .maybeSingle();
-
-  if (!orgRow) {
+  const org = await resolveOrgSummaryBySlug(auth, options.orgSlug);
+  if (!org) {
     return {
       ok: false,
       response: applyCookies(
@@ -609,7 +602,7 @@ export async function requireOrgRole(
     };
   }
 
-  const membership = auth.memberships.find((m) => m.org.id === orgRow.id);
+  const membership = auth.memberships.find((m) => m.org.id === org.id);
   if (!membership) {
     return {
       ok: false,
@@ -649,18 +642,6 @@ export async function requireOrgRole(
       ),
     };
   }
-
-  const org: OrgSummary = {
-    id: orgRow.id,
-    name: orgRow.name,
-    slug: orgRow.slug,
-    brand_color: orgRow.brand_color,
-    timezone: orgRow.timezone,
-    logo_url: orgRow.logo_url,
-    external_donate_url: orgRow.external_donate_url,
-    status: orgRow.status as "active" | "suspended",
-    suspended_at: orgRow.suspended_at,
-  };
 
   if (options.requireActiveOrg && org.status !== "active") {
     return {
@@ -720,16 +701,8 @@ export async function requireOrgRoleOrPlatformAdmin(
     };
   }
 
-  const admin = createSupabaseAdminClient();
-  const { data: orgRow } = await admin
-    .from("orgs")
-    .select(
-      "id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, suspended_at",
-    )
-    .eq("slug", options.orgSlug.trim().toLowerCase())
-    .maybeSingle();
-
-  if (!orgRow) {
+  const org = await resolveOrgSummaryBySlug(auth, options.orgSlug);
+  if (!org) {
     return {
       ok: false,
       response: applyCookies(
@@ -741,19 +714,7 @@ export async function requireOrgRoleOrPlatformAdmin(
     };
   }
 
-  const org: OrgSummary = {
-    id: orgRow.id,
-    name: orgRow.name,
-    slug: orgRow.slug,
-    brand_color: orgRow.brand_color,
-    timezone: orgRow.timezone,
-    logo_url: orgRow.logo_url,
-    external_donate_url: orgRow.external_donate_url,
-    status: orgRow.status as "active" | "suspended",
-    suspended_at: orgRow.suspended_at,
-  };
-
-  const membership = auth.memberships.find((m) => m.org.id === orgRow.id);
+  const membership = auth.memberships.find((m) => m.org.id === org.id);
   let resolvedRole: OrgRole | "platform_admin";
 
   if (membership) {

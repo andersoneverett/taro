@@ -22,7 +22,9 @@ function isValidCronAuthorization(
   return timingSafeEqual(providedBuf, expectedBuf);
 }
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
+export const maxDuration = 60;
+
+async function handleCronRequest(request: NextRequest): Promise<NextResponse> {
   const env = getServerEnv();
   if (
     !isValidCronAuthorization(
@@ -35,4 +37,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const result = await runScheduledCronJob();
   return NextResponse.json(result, { status: 200 });
+}
+
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  return handleCronRequest(request);
+}
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  return handleCronRequest(request);
 }

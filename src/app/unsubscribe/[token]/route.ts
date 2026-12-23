@@ -16,7 +16,7 @@ function renderPage(content: string): string {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <title>Reminder Preferences — Taro</title>
+    <title>Email Preferences — Taro</title>
   </head>
   <body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#F7F5FA;color:#1B1426;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:24px;box-sizing:border-box;">
     <div style="margin-bottom:20px;">
@@ -28,7 +28,7 @@ function renderPage(content: string): string {
         ${content}
       </div>
     </main>
-    <p style="margin:20px 0 0;font-size:12px;color:#544A66;text-align:center;">Essential RSVP confirmations &amp; cancellations are unaffected · Powered by Taro</p>
+    <p style="margin:20px 0 0;font-size:12px;color:#544A66;text-align:center;">Essential RSVP confirmations &amp; cancelations are unaffected · Powered by Taro</p>
   </body>
 </html>`;
 }
@@ -37,13 +37,80 @@ interface RouteContext {
   params: Promise<{ token: string }>;
 }
 
+type UnsubscribeScope = "reminders" | "broadcast";
+
+function parseScope(request: NextRequest): UnsubscribeScope {
+  const raw = request.nextUrl.searchParams.get("scope")?.trim().toLowerCase();
+  return raw === "broadcast" ? "broadcast" : "reminders";
+}
+
+interface ResolvedUnsubscribePerson {
+  id: string;
+  reminders_opt_out: boolean;
+  broadcast_opt_out: boolean;
+}
+
+/**
+ * Resolves a person by primary unsubscribe_token_hash, falling back to
+ * person_unsubscribe_aliases so links sent before a supporter merge keep working.
+ */
+async function resolveUnsubscribePerson(
+  tokenHash: string,
+  minVersion: number,
+): Promise<ResolvedUnsubscribePerson | null> {
+  const admin = createSupabaseAdminClient();
+
+  const { data: person } = await admin
+    .from("people")
+    .select("id, unsubscribe_key_version, reminders_opt_out, broadcast_opt_out")
+    .eq("unsubscribe_token_hash", tokenHash)
+    .maybeSingle();
+
+  if (person) {
+    if (!isKeyVersionAllowed(person.unsubscribe_key_version, minVersion)) {
+      return null;
+    }
+    return {
+      id: person.id,
+      reminders_opt_out: person.reminders_opt_out,
+      broadcast_opt_out: person.broadcast_opt_out,
+    };
+  }
+
+  const { data: alias } = await admin
+    .from("person_unsubscribe_aliases")
+    .select("person_id, key_version")
+    .eq("unsubscribe_token_hash", tokenHash)
+    .maybeSingle();
+
+  if (!alias || !isKeyVersionAllowed(alias.key_version, minVersion)) {
+    return null;
+  }
+
+  const { data: canonical } = await admin
+    .from("people")
+    .select("id, reminders_opt_out, broadcast_opt_out")
+    .eq("id", alias.person_id)
+    .maybeSingle();
+
+  if (!canonical) {
+    return null;
+  }
+
+  return {
+    id: canonical.id,
+    reminders_opt_out: canonical.reminders_opt_out,
+    broadcast_opt_out: canonical.broadcast_opt_out,
+  };
+}
+
 /**
  * GET /unsubscribe/{token}: NEVER mutates state (scanner-safe).
  * Zero third-party scripts, Referrer-Policy: no-referrer, Cache-Control: no-store.
  * Uses <form method="POST"> with no raw token interpolated into HTML.
  */
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: RouteContext,
 ): Promise<NextResponse> {
   const { token } = await context.params;
@@ -57,16 +124,12 @@ export async function GET(
     );
   }
 
+  const scope = parseScope(request);
   const tokenHash = hashRawToken(token.trim());
   const minVersion = getServerEnv().TOKEN_SECRET_MIN_VERSION;
-  const admin = createSupabaseAdminClient();
-  const { data: person } = await admin
-    .from("people")
-    .select("id, unsubscribe_key_version, reminders_opt_out")
-    .eq("unsubscribe_token_hash", tokenHash)
-    .maybeSingle();
+  const person = await resolveUnsubscribePerson(tokenHash, minVersion);
 
-  if (!person || !isKeyVersionAllowed(person.unsubscribe_key_version, minVersion)) {
+  if (!person) {
     return new NextResponse(
       renderPage(
         `<h1 style="margin:0 0 12px;font-size:22px;">Link Unavailable</h1>
@@ -76,9 +139,32 @@ export async function GET(
     );
   }
 
+  if (scope === "broadcast") {
+    const statusNote = person.broadcast_opt_out
+      ? "You are already unsubscribed from campaign email updates."
+      : "Click below to stop receiving campaign email updates. You will still receive essential RSVP confirmations and cancelation notices.";
+
+    return new NextResponse(
+      renderPage(
+        `<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2E6F5E;">Taro</p>
+         <h1 style="margin:0 0 12px;font-size:24px;">Unsubscribe from email updates</h1>
+         <p style="margin:0 0 24px;line-height:1.5;color:#544A66;">${statusNote}</p>
+         <form method="POST">
+           <button
+             type="submit"
+             style="width:100%;background:#5B3E8C;color:#FFFFFF;border:none;border-radius:8px;padding:14px 20px;font-size:16px;font-weight:600;cursor:pointer;"
+           >
+             Unsubscribe from Email Updates
+           </button>
+         </form>`,
+      ),
+      { status: 200, headers: TOKEN_HEADERS },
+    );
+  }
+
   const statusNote = person.reminders_opt_out
     ? "You are already unsubscribed from automated shift reminders and post-shift follow-up emails."
-    : "Click below to stop receiving automated shift reminders and post-shift follow-up emails. You will still receive essential RSVP confirmations and cancellation notices.";
+    : "Click below to stop receiving automated shift reminders and post-shift follow-up emails. You will still receive essential RSVP confirmations and cancelation notices.";
 
   return new NextResponse(
     renderPage(
@@ -116,30 +202,39 @@ export async function POST(
     if (wantsJson) {
       return NextResponse.json(
         { error: "Invalid unsubscribe link" },
-        { status: 400, headers: { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" } },
+        {
+          status: 400,
+          headers: {
+            "Referrer-Policy": "no-referrer",
+            "Cache-Control": "no-store",
+          },
+        },
       );
     }
     return new NextResponse(
-      renderPage(`<h1 style="margin:0 0 12px;font-size:22px;">Invalid Link</h1>`),
+      renderPage(
+        `<h1 style="margin:0 0 12px;font-size:22px;">Invalid Link</h1>`,
+      ),
       { status: 400, headers: TOKEN_HEADERS },
     );
   }
 
+  const scope = parseScope(request);
   const tokenHash = hashRawToken(token.trim());
   const minVersion = getServerEnv().TOKEN_SECRET_MIN_VERSION;
-  const admin = createSupabaseAdminClient();
+  const person = await resolveUnsubscribePerson(tokenHash, minVersion);
 
-  const { data: person } = await admin
-    .from("people")
-    .select("id, unsubscribe_key_version")
-    .eq("unsubscribe_token_hash", tokenHash)
-    .maybeSingle();
-
-  if (!person || !isKeyVersionAllowed(person.unsubscribe_key_version, minVersion)) {
+  if (!person) {
     if (wantsJson) {
       return NextResponse.json(
         { error: "Unsubscribe link unavailable" },
-        { status: 404, headers: { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" } },
+        {
+          status: 404,
+          headers: {
+            "Referrer-Policy": "no-referrer",
+            "Cache-Control": "no-store",
+          },
+        },
       );
     }
     return new NextResponse(
@@ -151,28 +246,66 @@ export async function POST(
     );
   }
 
+  const admin = createSupabaseAdminClient();
+  const updatePayload =
+    scope === "broadcast"
+      ? {
+          broadcast_opt_out: true,
+          broadcast_opt_out_at: new Date().toISOString(),
+        }
+      : { reminders_opt_out: true };
+
   const { error: updateError } = await admin
     .from("people")
-    .update({ reminders_opt_out: true })
+    .update(updatePayload)
     .eq("id", person.id);
 
   if (updateError) {
     if (wantsJson) {
       return NextResponse.json(
         { error: "Failed to update preference" },
-        { status: 500, headers: { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" } },
+        {
+          status: 500,
+          headers: {
+            "Referrer-Policy": "no-referrer",
+            "Cache-Control": "no-store",
+          },
+        },
       );
     }
     return new NextResponse(
-      renderPage(`<h1 style="margin:0 0 12px;font-size:22px;">Unable to update preference</h1>`),
+      renderPage(
+        `<h1 style="margin:0 0 12px;font-size:22px;">Unable to update preference</h1>`,
+      ),
       { status: 500, headers: TOKEN_HEADERS },
     );
   }
 
   if (wantsJson) {
     return NextResponse.json(
-      { ok: true, reminders_opt_out: true },
-      { status: 200, headers: { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" } },
+      scope === "broadcast"
+        ? { ok: true, broadcast_opt_out: true }
+        : { ok: true, reminders_opt_out: true },
+      {
+        status: 200,
+        headers: {
+          "Referrer-Policy": "no-referrer",
+          "Cache-Control": "no-store",
+        },
+      },
+    );
+  }
+
+  if (scope === "broadcast") {
+    return new NextResponse(
+      renderPage(
+        `<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2E6F5E;">Preferences Updated</p>
+         <h1 style="margin:0 0 12px;font-size:24px;">You&apos;re unsubscribed</h1>
+         <p style="margin:0;line-height:1.5;color:#544A66;">
+           You will no longer receive campaign email updates. You will still receive essential RSVP confirmations and cancelation notices for events you RSVP to.
+         </p>`,
+      ),
+      { status: 200, headers: TOKEN_HEADERS },
     );
   }
 
@@ -181,7 +314,7 @@ export async function POST(
       `<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2E6F5E;">Preferences Updated</p>
        <h1 style="margin:0 0 12px;font-size:24px;">You&apos;re unsubscribed</h1>
        <p style="margin:0;line-height:1.5;color:#544A66;">
-         You will no longer receive automated shift reminders or post-shift follow-up emails. You will still receive essential RSVP confirmations and cancellation notices for events you RSVP to.
+         You will no longer receive automated shift reminders or post-shift follow-up emails. You will still receive essential RSVP confirmations and cancelation notices for events you RSVP to.
        </p>`,
     ),
     { status: 200, headers: TOKEN_HEADERS },

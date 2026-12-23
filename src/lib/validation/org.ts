@@ -54,7 +54,7 @@ export const timezoneSchema = z
   });
 
 export const optionalHttpsUrlSchema = z
-  .union([z.string(), z.null(), z.undefined()])
+  .union([z.string().max(2048, "URL is too long"), z.null(), z.undefined()])
   .transform((value) => {
     if (value === null || value === undefined) {
       return null;
@@ -83,6 +83,7 @@ export const optionalHttpsUrlSchema = z
 export const emailSchema = z
   .string()
   .trim()
+  .max(254, "Email address is too long")
   .toLowerCase()
   .email("Must be a valid email address");
 

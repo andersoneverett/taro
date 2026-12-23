@@ -7,6 +7,34 @@ interface RouteContext {
   params: Promise<{ orgSlug: string }>;
 }
 
+const EXPORT_PAGE_SIZE = 1000;
+
+async function fetchAllPages<T>(
+  fetchPage: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<{ data: T[]; error: { message: string } | null }> {
+  const all: T[] = [];
+  let offset = 0;
+  for (;;) {
+    const { data, error } = await fetchPage(
+      offset,
+      offset + EXPORT_PAGE_SIZE - 1,
+    );
+    if (error) {
+      return { data: [], error };
+    }
+    const batch = data ?? [];
+    all.push(...batch);
+    if (batch.length < EXPORT_PAGE_SIZE) {
+      break;
+    }
+    offset += EXPORT_PAGE_SIZE;
+  }
+  return { data: all, error: null };
+}
+
 export async function GET(
   request: NextRequest,
   context: RouteContext,
@@ -29,29 +57,44 @@ export async function GET(
     { data: rsvps, error: rsvpsErr },
     { data: externalIds, error: externalIdsErr },
   ] = await Promise.all([
-    admin
-      .from("people")
-      .select(
-        "id, first_name, last_name, email, phone, reminders_opt_out, sms_consent, created_at, source_code, ward_precinct, pipeline_stage, do_not_call, do_not_contact, bad_email, bad_phone, preferred_contact_method",
-      )
-      .eq("org_id", guard.org.id)
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true }),
-    admin
-      .from("events")
-      .select("id, title")
-      .eq("org_id", guard.org.id),
-    admin
-      .from("rsvps")
-      .select(
-        "id, person_id, event_id, shift_id, status, created_at, updated_at, shifts!inner(starts_at, ends_at)",
-      )
-      .eq("org_id", guard.org.id)
-      .order("created_at", { ascending: true }),
-    admin
-      .from("person_external_ids")
-      .select("person_id, system, external_id")
-      .eq("org_id", guard.org.id),
+    fetchAllPages((from, to) =>
+      admin
+        .from("people")
+        .select(
+          "id, first_name, last_name, email, phone, reminders_opt_out, sms_consent, created_at, source_code, ward_precinct, pipeline_stage, do_not_call, do_not_contact, bad_email, bad_phone, preferred_contact_method",
+        )
+        .eq("org_id", guard.org.id)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
+    fetchAllPages((from, to) =>
+      admin
+        .from("events")
+        .select("id, title")
+        .eq("org_id", guard.org.id)
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
+    fetchAllPages((from, to) =>
+      admin
+        .from("rsvps")
+        .select(
+          "id, person_id, event_id, shift_id, status, created_at, updated_at, shifts!inner(starts_at, ends_at)",
+        )
+        .eq("org_id", guard.org.id)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
+    fetchAllPages((from, to) =>
+      admin
+        .from("person_external_ids")
+        .select("person_id, system, external_id")
+        .eq("org_id", guard.org.id)
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
   ]);
 
   if (peopleErr || eventsErr || rsvpsErr || externalIdsErr) {
@@ -70,7 +113,7 @@ export async function GET(
     );
   }
 
-  const eventTitleMap = new Map((events ?? []).map((ev) => [ev.id, ev.title]));
+  const eventTitleMap = new Map(events.map((ev) => [ev.id, ev.title]));
 
   const externalIdsByPerson = new Map<
     string,
@@ -81,7 +124,7 @@ export async function GET(
       ngp: string | null;
     }
   >();
-  for (const ext of externalIds ?? []) {
+  for (const ext of externalIds) {
     const entry = externalIdsByPerson.get(ext.person_id) ?? {
       van: null,
       actblue: null,
@@ -117,7 +160,7 @@ export async function GET(
     }>
   >();
 
-  for (const row of rsvps ?? []) {
+  for (const row of rsvps) {
     const sh = Array.isArray(row.shifts) ? row.shifts[0]! : row.shifts;
     const list = rsvpsByPerson.get(row.person_id) ?? [];
     list.push({
@@ -180,7 +223,7 @@ export async function GET(
   ];
 
   const rows: Array<Array<string | number | boolean | null>> = [];
-  for (const person of people ?? []) {
+  for (const person of people) {
     const ext = externalIdsByPerson.get(person.id);
     const attendedCount = attendedShiftsByPerson.get(person.id)?.size ?? 0;
     const noShowCount = noShowShiftsByPerson.get(person.id)?.size ?? 0;
@@ -262,7 +305,7 @@ export async function GET(
     targetType: "org",
     targetId: guard.org.id,
     metadata: {
-      people_count: people?.length ?? 0,
+      people_count: people.length,
       row_count: rows.length,
       org_status: guard.org.status,
     },

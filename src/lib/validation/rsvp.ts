@@ -59,7 +59,11 @@ export function sanitizePublicAttribution(input: {
 }
 
 export const e164PhoneSchema = z
-  .union([z.string(), z.null(), z.undefined()])
+  .union([
+    z.string().max(32, "Phone number is too long"),
+    z.null(),
+    z.undefined(),
+  ])
   .transform((value) => {
     if (value === null || value === undefined) {
       return null;
@@ -97,7 +101,8 @@ export const publicRsvpSchema = z
     turnstile_token: z
       .string()
       .trim()
-      .min(1, "Please complete the human verification check"),
+      .min(1, "Please complete the human verification check")
+      .max(4096, "Verification token is too long"),
     source_code: z.unknown().optional(),
     utm_source: z.unknown().optional(),
     utm_medium: z.unknown().optional(),

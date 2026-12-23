@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { drainSingleOutboxRow } from "@/lib/email/outbox";
 import { getServerEnv } from "@/lib/env";
+import { logger } from "@/lib/logger";
 import {
   FIFTEEN_MINUTES_SECONDS,
   RSVP_IP_LIMIT,
@@ -158,9 +159,43 @@ export async function POST(
   );
 
   if (rpcError) {
+    logger.error("Public RSVP RPC failed", {
+      code: rpcError.code ?? "unknown",
+      message: rpcError.message,
+    });
+    if (rpcError.code === "P0002") {
+      return NextResponse.json(
+        {
+          error: "That event or shift is no longer available.",
+          code: "not_found",
+        },
+        { status: 404 },
+      );
+    }
+    if (rpcError.code === "23505") {
+      return NextResponse.json(
+        {
+          error: "You are already signed up for this shift.",
+          code: "conflict",
+        },
+        { status: 409 },
+      );
+    }
+    if (rpcError.code === "22P02" || rpcError.code === "23514") {
+      return NextResponse.json(
+        {
+          error: "Please check your RSVP details and try again.",
+          code: "invalid_input",
+        },
+        { status: 400 },
+      );
+    }
     return NextResponse.json(
-      { error: rpcError.message },
-      { status: rpcError.code === "P0002" ? 404 : 400 },
+      {
+        error: "We couldn't complete your RSVP right now. Please try again.",
+        code: "rsvp_failed",
+      },
+      { status: 400 },
     );
   }
 

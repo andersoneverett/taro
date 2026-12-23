@@ -11,9 +11,10 @@ export const SUPPORTER_ACCESS_IP_LIMIT = 10;
 export const SUPPORTER_ACCESS_ORG_EMAIL_LIMIT = 5;
 
 export function getClientIp(request: NextRequest): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
+  // Prefer Vercel's edge-overwritten header when present so clients cannot spoof X-Forwarded-For.
+  const vercelForwarded = request.headers.get("x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    const first = vercelForwarded.split(",")[0]?.trim();
     if (first) {
       return first;
     }
@@ -21,6 +22,13 @@ export function getClientIp(request: NextRequest): string {
   const realIp = request.headers.get("x-real-ip")?.trim();
   if (realIp) {
     return realIp;
+  }
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) {
+      return first;
+    }
   }
   return "127.0.0.1";
 }
