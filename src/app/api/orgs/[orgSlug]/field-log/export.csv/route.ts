@@ -137,6 +137,13 @@ export async function GET(
   const eventTitleMap = new Map((events ?? []).map((e) => [e.id, e.title]));
   const shiftStartMap = new Map((shifts ?? []).map((s) => [s.id, s.starts_at]));
 
+  /**
+   * Field Log CSV columns:
+   * - id / activity_date / activity_type / created_at: Entry identifier, local campaign date (YYYY-MM-DD), activity category, and UTC timestamp
+   * - volunteers_attended / attempts / contacts / support_ids: Reported field metrics for the session
+   * - event_title / shift_starts_at: Linked event title and shift start (UTC) when attached to an event
+   * - notes: Free-text organizer notes
+   */
   const headers = [
     "id",
     "activity_date",

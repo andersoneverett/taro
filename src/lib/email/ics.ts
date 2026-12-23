@@ -160,11 +160,11 @@ export function buildOutboxIcsAttachments(
       appBaseUrl: input.appBaseUrl,
       summary:
         input.icsMethod === "CANCEL"
-          ? `CANCELLED: ${input.eventTitle}`
+          ? `Canceled: ${input.eventTitle}`
           : input.eventTitle,
       description:
         input.icsMethod === "CANCEL"
-          ? `This shift has been cancelled.\n${input.orgName} — ${input.eventTitle}`
+          ? `This shift has been canceled.\n${input.orgName} — ${input.eventTitle}`
           : activeDescription,
       location: input.icsMethod === "CANCEL" ? null : input.location,
       manageUrl: input.manageUrl,
@@ -184,7 +184,7 @@ export function buildOutboxIcsAttachments(
         shift,
         method: "CANCEL",
         appBaseUrl: input.appBaseUrl,
-        summary: `CANCELLED: ${input.eventTitle}`,
+        summary: `Canceled: ${input.eventTitle}`,
         description: `You have been removed from this shift.\n${input.orgName} — ${input.eventTitle}`,
         location: null,
         manageUrl: input.manageUrl,

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireOrgRole, writeAuditLog } from "@/lib/auth/guards";
 import { buildCsvDownloadHeaders, serializeCsv } from "@/lib/csv";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { todayInTimeZone } from "@/lib/win-plan";
 
 interface RouteContext {
   params: Promise<{ orgSlug: string }>;
@@ -187,6 +188,14 @@ export async function GET(
     }
   }
 
+  /**
+   * Supporters CSV columns (one row per supporter-RSVP, or one row with blank RSVP columns if no RSVPs):
+   * - Identity & contact: person_id, first_name, last_name, email, phone, reminders_opt_out, sms_consent, person_created_at
+   * - RSVP history: rsvp_id, event_id, event_title, shift_id, shift_starts_at, shift_ends_at, rsvp_status, rsvp_created_at, rsvp_updated_at
+   * - Organizing & contact preferences: source_code, ward_precinct, pipeline_stage, do_not_call, do_not_contact, bad_email, bad_phone, preferred_contact_method
+   * - External system IDs: van_id, actblue_id, action_network_id, ngp_id
+   * - Attendance summary: attended_count, no_show_count, show_rate (0–1 ratio when attended + no_show > 0, blank otherwise)
+   */
   const headers = [
     "person_id",
     "first_name",
@@ -311,10 +320,13 @@ export async function GET(
     },
   });
 
+  const todayStr = todayInTimeZone(guard.org.timezone);
   return guard.applyCookies(
     new NextResponse(csv, {
       status: 200,
-      headers: buildCsvDownloadHeaders(`${guard.org.slug}-people.csv`),
+      headers: buildCsvDownloadHeaders(
+        `${guard.org.slug}-supporters-${todayStr}.csv`,
+      ),
     }),
   );
 }

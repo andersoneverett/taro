@@ -23,11 +23,11 @@ export default function GlobalError({
             Something went wrong
           </p>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--brand-ink)]">
-            Unable to load this page
+            We couldn&apos;t load this page
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-[var(--brand-muted)]">
-            We hit an unexpected error while loading this screen. Try again, or
-            return home.
+            An unexpected problem interrupted this page. Try loading it again,
+            or head back to the home page.
           </p>
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
             <button

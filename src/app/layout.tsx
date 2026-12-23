@@ -34,6 +34,8 @@ function resolveMetadataBase(): URL {
 
 export const viewport: Viewport = {
   themeColor: "#5B3E8C",
+  // Taro is intentionally light-only; declare light color-scheme explicitly.
+  colorScheme: "light",
 };
 
 export const metadata: Metadata = {

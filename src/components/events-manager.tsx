@@ -471,7 +471,7 @@ export function EventsManager({
                       checked={addressPublic}
                       onChange={(e) => setAddressPublic(e.target.checked)}
                     />
-                    Show street address publicly (uncheck to withhold until after
+                    Show street address publicly (uncheck to share only after
                     RSVP)
                   </label>
                 </div>

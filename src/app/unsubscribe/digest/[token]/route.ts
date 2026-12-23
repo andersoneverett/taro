@@ -22,7 +22,9 @@ function renderPage(content: string): string {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <title>Weekly Digest Preferences — Taro</title>
+    <meta name="color-scheme" content="light only" />
+    <meta name="supported-color-schemes" content="light only" />
+    <title>Weekly Workspace Digest Preferences — Taro</title>
   </head>
   <body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#F7F5FA;color:#1B1426;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:24px;box-sizing:border-box;">
     <div style="margin-bottom:20px;">
@@ -110,20 +112,20 @@ export async function GET(
 
   const safeOrgName = escapeHtml(org.name);
   const statusNote = settings.weekly_digest_enabled
-    ? `Click below to stop receiving the Weekly Coordinator Digest for <strong>${safeOrgName}</strong>. Volunteer shift reminders and transactional RSVP emails will continue normally.`
-    : `The Weekly Coordinator Digest for <strong>${safeOrgName}</strong> is already turned off.`;
+    ? `Click below to stop receiving the Weekly Workspace Digest for <strong>${safeOrgName}</strong>. Volunteer shift reminders and RSVP confirmations will continue normally.`
+    : `The Weekly Workspace Digest for <strong>${safeOrgName}</strong> is already turned off.`;
 
   return new NextResponse(
     renderPage(
-      `<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2E6F5E;">Coordinator Digest</p>
-       <h1 style="margin:0 0 12px;font-size:24px;">Unsubscribe from Weekly Digest</h1>
+      `<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2E6F5E;">Weekly Workspace Digest</p>
+       <h1 style="margin:0 0 12px;font-size:24px;">Unsubscribe from Weekly Workspace Digest</h1>
        <p style="margin:0 0 24px;line-height:1.5;color:#544A66;">${statusNote}</p>
        <form method="POST">
          <button
            type="submit"
            style="width:100%;background:#5B3E8C;color:#FFFFFF;border:none;border-radius:8px;padding:14px 20px;font-size:16px;font-weight:600;cursor:pointer;"
          >
-           Unsubscribe from Weekly Digest
+           Unsubscribe from Weekly Workspace Digest
          </button>
        </form>`,
     ),
@@ -250,9 +252,9 @@ export async function POST(
   return new NextResponse(
     renderPage(
       `<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2E6F5E;">Preferences Updated</p>
-       <h1 style="margin:0 0 12px;font-size:24px;">Weekly digest disabled</h1>
+       <h1 style="margin:0 0 12px;font-size:24px;">Weekly Workspace Digest turned off</h1>
        <p style="margin:0;line-height:1.5;color:#544A66;">
-         This organization will no longer receive the Weekly Coordinator Digest. You can re-enable it anytime under Organization Settings → Emails. Volunteer reminders and RSVP confirmations are unaffected.
+         This workspace will no longer receive the Weekly Workspace Digest. You can turn it back on anytime under Workspace Settings → Emails. Volunteer reminders and RSVP confirmations are unaffected.
        </p>`,
     ),
     { status: 200, headers: TOKEN_HEADERS },

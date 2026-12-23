@@ -1,5 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+
+export const metadata: Metadata = {
+  title: "Your Workspaces",
+};
 import { TaroLogo } from "@/components/brand";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";

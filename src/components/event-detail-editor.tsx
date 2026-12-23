@@ -606,7 +606,7 @@ export function EventDetailEditor({
                     checked={addressPublic}
                     onChange={(e) => setAddressPublic(e.target.checked)}
                   />
-                  Show street address publicly (uncheck to hide until RSVP)
+                  Show street address publicly (uncheck to share only after RSVP)
                 </label>
               </div>
               <div className="sm:col-span-2">

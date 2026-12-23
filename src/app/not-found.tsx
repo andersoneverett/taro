@@ -13,14 +13,14 @@ export default function NotFound() {
         <div className="h-1.5 w-full bg-[var(--brand-primary)]" />
         <div className="p-8 text-center">
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--brand-accent)]">
-            404 &middot; Not Found
+            Page not found
           </p>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--brand-ink)]">
-            Page unavailable
+            We couldn&apos;t find that page
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-[var(--brand-muted)]">
-            This page doesn&apos;t exist, or the event or organization isn&apos;t
-            currently published.
+            This link may be out of date, or the event or workspace isn&apos;t
+            published right now.
           </p>
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
             <Link
@@ -33,7 +33,7 @@ export default function NotFound() {
               href="/login"
               className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-5 text-sm font-semibold text-[var(--brand-ink)] transition-colors hover:bg-[var(--brand-border)]/40"
             >
-              Organizer Sign In
+              Sign In
             </Link>
           </div>
         </div>

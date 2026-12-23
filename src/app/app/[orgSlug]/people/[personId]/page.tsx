@@ -1,4 +1,9 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+
+export const metadata: Metadata = {
+  title: "Supporter Profile",
+};
 import { z } from "zod";
 import {
   SupporterProfileClient,

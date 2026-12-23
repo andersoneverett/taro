@@ -1,5 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+
+export const metadata: Metadata = {
+  title: "Email Settings",
+};
 import { OrgEmailSettingsClient } from "@/components/org-email-settings-client";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import {

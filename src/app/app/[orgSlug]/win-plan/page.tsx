@@ -1,4 +1,9 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+
+export const metadata: Metadata = {
+  title: "Win Plan",
+};
 import { WinPlanClient } from "@/components/win-plan-client";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import {

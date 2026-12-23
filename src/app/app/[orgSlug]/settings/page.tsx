@@ -1,5 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+
+export const metadata: Metadata = {
+  title: "Workspace Settings",
+};
 import { OrgSettingsForm } from "@/components/org-settings-form";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import {

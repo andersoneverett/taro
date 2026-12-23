@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireOrgRole, writeAuditLog } from "@/lib/auth/guards";
 import { buildCsvDownloadHeaders, serializeCsv } from "@/lib/csv";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { todayInTimeZone } from "@/lib/win-plan";
 
 interface RouteContext {
   params: Promise<{ orgSlug: string; eventId: string }>;
@@ -89,6 +90,13 @@ export async function GET(
     );
   }
 
+  /**
+   * Event Roster CSV columns:
+   * - event_title: Published event title
+   * - shift_id / shift_starts_at / shift_ends_at / shift_status: Shift identifier, ISO-8601 UTC window, and status
+   * - rsvp_id / rsvp_status / rsvp_created_at / rsvp_updated_at: RSVP record identifier, attendance status, and timestamps
+   * - first_name / last_name / email / phone / reminders_opt_out: Supporter contact details and reminder opt-out flag
+   */
   const headers = [
     "event_title",
     "shift_id",
@@ -141,9 +149,15 @@ export async function GET(
     },
   });
 
+  const eventSlug = event.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48) || "event";
+  const todayStr = todayInTimeZone(guard.org.timezone);
   const filename = shiftId
-    ? `${guard.org.slug}-${eventId}-shift-${shiftId}.csv`
-    : `${guard.org.slug}-${eventId}-roster.csv`;
+    ? `${guard.org.slug}-${eventSlug}-shift-roster-${todayStr}.csv`
+    : `${guard.org.slug}-${eventSlug}-roster-${todayStr}.csv`;
 
   return guard.applyCookies(
     new NextResponse(csv, {

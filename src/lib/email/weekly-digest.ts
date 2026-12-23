@@ -164,7 +164,7 @@ export function renderWeeklyDigestEmail(input: RenderWeeklyDigestInput): {
   const buttonBg = resolveBrandColor(input.brandColor);
   const buttonFg = getContrastInk(buttonBg);
 
-  const subject = `Weekly Digest (${input.isoWeek}): ${input.orgName}`
+  const subject = `Weekly Workspace Digest (${input.isoWeek}): ${input.orgName}`
     .replace(/[\r\n]+/g, " ")
     .trim()
     .slice(0, 160);
@@ -176,7 +176,7 @@ export function renderWeeklyDigestEmail(input: RenderWeeklyDigestInput): {
   }));
 
   const textLines: string[] = [
-    `${input.orgName} — Weekly Coordinator Digest (${input.isoWeek})`,
+    `${input.orgName} — Weekly Workspace Digest (${input.isoWeek})`,
     `As of ${agg.today_date} (${input.timeZone})`,
     "",
   ];
@@ -304,8 +304,9 @@ export function renderWeeklyDigestEmail(input: RenderWeeklyDigestInput): {
             )
             .join("")}</ul>`
         : "";
+    const debriefWord = debriefs.debrief_count === 1 ? "debrief" : "debriefs";
     debriefsHtml = `<h2 style="font-size:15px;margin:20px 0 8px;">Last 7 Days Shift Debriefs</h2>
-    <p style="margin:0 0 4px;"><strong>${debriefs.debrief_count}</strong> debrief(s) logged · Vibe: ${debriefs.vibe_counts.strong} strong, ${debriefs.vibe_counts.steady} steady, ${debriefs.vibe_counts.tough} tough</p>${tagsHtml}`;
+    <p style="margin:0 0 4px;"><strong>${debriefs.debrief_count}</strong> ${debriefWord} logged · Vibe: ${debriefs.vibe_counts.strong} strong, ${debriefs.vibe_counts.steady} steady, ${debriefs.vibe_counts.tough} tough</p>${tagsHtml}`;
   }
 
   if (underfilledLines.length > 0) {
@@ -316,14 +317,19 @@ export function renderWeeklyDigestEmail(input: RenderWeeklyDigestInput): {
     textLines.push("");
   }
 
+  const eventWord = stats.upcoming_7d.events_count === 1 ? "event" : "events";
+  const shiftWord = stats.upcoming_7d.shift_count === 1 ? "shift" : "shifts";
+  const rsvpWord = stats.upcoming_7d.confirmed_rsvp_count === 1 ? "active RSVP" : "active RSVPs";
+  const captainWord = agg.captain_candidate_count === 1 ? "supporter" : "supporters";
+
   textLines.push(
     `Captain Candidates (2+ distinct attended shifts): ${agg.captain_candidate_count}`,
-    "  (Individual volunteer names are only shown inside the authenticated admin dashboard.)",
+    "  (Individual names are only shown inside your workspace dashboard.)",
     "",
     `Open Dashboard: ${input.dashboardUrl}`,
     "",
     "Note: Win Plan metrics are operational planning estimates based on aggregate activity counts rather than unique-voter totals or election forecasts.",
-    `Unsubscribe from weekly digest emails: ${input.unsubscribeUrl}`,
+    `Unsubscribe from Weekly Workspace Digest emails: ${input.unsubscribeUrl}`,
     "Powered by Taro",
   );
 
@@ -340,12 +346,17 @@ export function renderWeeklyDigestEmail(input: RenderWeeklyDigestInput): {
 
   const html = `<!DOCTYPE html>
 <html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light only" />
+    <meta name="supported-color-schemes" content="light only" />
+  </head>
   <body style="margin: 0; padding: 24px 16px; background-color: #F7F5FA; color: #1B1426; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.5;">
     <div style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #D8CCE8; border-radius: 14px; overflow: hidden;">
       <div style="height: 4px; background-color: ${buttonBg};"></div>
       <div style="padding: 28px;">
         <p style="font-size: 13px; font-weight: 600; color: #544A66; margin: 0 0 6px;">${escapeHtml(input.orgName)} · ${escapeHtml(input.isoWeek)}</p>
-        <h1 style="font-size: 22px; color: #1B1426; margin: 0 0 4px;">Weekly Coordinator Digest</h1>
+        <h1 style="font-size: 22px; color: #1B1426; margin: 0 0 4px;">Weekly Workspace Digest</h1>
         <p style="font-size: 12px; color: #544A66; margin: 0 0 16px;">As of ${escapeHtml(agg.today_date)} (${escapeHtml(input.timeZone)})</p>
         ${pacingHtml}
         <h2 style="font-size:15px;margin:20px 0 8px;">Last 7 Days Field Log</h2>
@@ -357,18 +368,18 @@ export function renderWeeklyDigestEmail(input: RenderWeeklyDigestInput): {
           <li>Support IDs: ${stats.last_7d_field_log.support_ids.toLocaleString()}</li>
         </ul>
         <h2 style="font-size:15px;margin:20px 0 8px;">Upcoming 7 Days</h2>
-        <p style="margin:0;">${stats.upcoming_7d.events_count} event(s) · ${stats.upcoming_7d.shift_count} shift(s) · ${stats.upcoming_7d.confirmed_rsvp_count} active RSVP(s)</p>
+        <p style="margin:0;">${stats.upcoming_7d.events_count} ${eventWord} · ${stats.upcoming_7d.shift_count} ${shiftWord} · ${stats.upcoming_7d.confirmed_rsvp_count} ${rsvpWord}</p>
         ${volCallsHtml}
         ${debriefsHtml}
         ${underfilledHtml}
-        <h2 style="font-size:15px;margin:20px 0 8px;">Captain Candidates</h2>
-        <p style="margin:0;"><strong>${agg.captain_candidate_count}</strong> volunteer(s) with 2+ distinct attended shifts. Individual names are only visible inside the authenticated admin dashboard.</p>
+        <h2 style="font-size:15px;margin:20px 0 8px;">Future Shift Captains</h2>
+        <p style="margin:0;"><strong>${agg.captain_candidate_count}</strong> ${captainWord} with 2+ distinct attended shifts. Individual names are only visible inside your workspace dashboard.</p>
         <p style="margin-top: 24px;"><a href="${escapeHtml(input.dashboardUrl)}" style="display: inline-block; padding: 11px 20px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 8px; font-weight: 600;">Open Dashboard</a></p>
         <p style="font-size: 11px; color: #544A66; margin-top: 20px;">Win Plan metrics are operational planning estimates based on aggregate activity counts rather than deduplicated unique-voter totals or election forecasts.</p>
         <hr style="border: 0; border-top: 1px solid #D8CCE8; margin: 20px 0 14px;" />
         <p style="font-size: 12px; color: #544A66; margin: 0 0 6px;">
           You're receiving this weekly summary for ${escapeHtml(input.orgName)}.
-          <a href="${escapeHtml(input.unsubscribeUrl)}" style="color: #5B3E8C;">Unsubscribe from weekly digest emails</a>.
+          <a href="${escapeHtml(input.unsubscribeUrl)}" style="color: #5B3E8C;">Unsubscribe from Weekly Workspace Digest emails</a>.
         </p>
         <p style="font-size: 11px; color: #544A66; margin: 0;">Powered by Taro</p>
       </div>

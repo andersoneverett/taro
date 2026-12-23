@@ -1,5 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+
+export const metadata: Metadata = {
+  title: "Verify Authenticator Code",
+};
 import { TaroLogo } from "@/components/brand";
 import { MfaVerifyForm } from "@/components/mfa-forms";
 import { postLoginDestination, resolveAuthState } from "@/lib/auth/guards";

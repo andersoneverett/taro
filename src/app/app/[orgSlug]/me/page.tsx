@@ -1,5 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+
+export const metadata: Metadata = {
+  title: "Volunteer Portal",
+};
 import { PoweredByTaro } from "@/components/brand";
 import { QueryErrorState } from "@/components/query-error-state";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";

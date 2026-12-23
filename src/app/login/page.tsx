@@ -1,5 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+
+export const metadata: Metadata = {
+  title: "Sign In",
+};
 import { TaroLogo } from "@/components/brand";
 import { LoginForm } from "@/components/login-form";
 import { SupporterAccessForm } from "@/components/supporter-access-form";

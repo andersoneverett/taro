@@ -67,7 +67,7 @@ function ProductMock() {
       aria-label="Explore the live Maple Valley Neighbors demo event page"
     >
       <div
-        className="absolute -top-10 -right-2 z-10 rotate-3 rounded-full bg-[var(--brand-accent)] px-4 py-2 text-sm font-black text-white shadow-[0_4px_0_var(--brand-ink)] sm:-right-6"
+        className="absolute -top-10 -right-2 z-10 rotate-3 rounded-full bg-[var(--brand-accent)] px-4 py-2 text-sm font-extrabold text-white shadow-[0_4px_0_var(--brand-ink)] sm:-right-6"
         aria-hidden="true"
       >
         You&apos;re in ✓
@@ -76,7 +76,7 @@ function ProductMock() {
       <div className="relative overflow-hidden rounded-[2rem] border-2 border-[var(--brand-border)] bg-white text-left shadow-[0_10px_0_rgba(27,20,38,0.35)] transition-transform group-hover:-translate-y-1">
         <div className="flex items-start justify-between gap-4 bg-[var(--brand-surface)] px-6 py-5">
           <div>
-            <p className="text-xs font-black tracking-[0.14em] text-[var(--brand-accent)] uppercase">
+            <p className="text-xs font-extrabold tracking-[0.14em] text-[var(--brand-accent)] uppercase">
               Saturday canvass
             </p>
             <p className="font-display mt-1 text-2xl leading-none font-extrabold text-[var(--brand-primary-hover)]">
@@ -86,21 +86,21 @@ function ProductMock() {
               10:00 AM · Maple Valley Neighbors
             </p>
           </div>
-          <TaroMark className="h-20 w-[4.3rem] shrink-0" decorative />
+          <TaroMark height={80} className="shrink-0" decorative />
         </div>
 
         <div className="space-y-3 px-6 py-6">
           <div className="rounded-3xl border-2 border-[var(--brand-primary)] bg-[var(--brand-canvas)] p-4">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="font-black text-[var(--brand-ink)]">
+                <p className="font-extrabold text-[var(--brand-ink)]">
                   Morning shift
                 </p>
                 <p className="text-sm font-bold text-[var(--brand-muted)]">
                   10:00 AM–1:00 PM
                 </p>
               </div>
-              <span className="rounded-full bg-[var(--brand-accent)] px-3 py-1 text-xs font-black text-white">
+              <span className="rounded-full bg-[var(--brand-accent)] px-3 py-1 text-xs font-extrabold text-white">
                 14 of 20 in
               </span>
             </div>
@@ -114,19 +114,19 @@ function ProductMock() {
 
           <div className="flex items-center justify-between gap-3 rounded-3xl border-2 border-[var(--brand-border)] bg-white p-4">
             <div>
-              <p className="font-black text-[var(--brand-ink)]">
+              <p className="font-extrabold text-[var(--brand-ink)]">
                 Afternoon shift
               </p>
               <p className="text-sm font-bold text-[var(--brand-muted)]">
                 1:30–4:30 PM
               </p>
             </div>
-            <span className="rounded-full bg-[var(--brand-surface)] px-3 py-1 text-xs font-black text-[var(--brand-primary)]">
+            <span className="rounded-full bg-[var(--brand-surface)] px-3 py-1 text-xs font-extrabold text-[var(--brand-primary)]">
               9 of 20 in
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 text-center text-xs font-black">
+          <div className="grid grid-cols-3 gap-2 text-center text-xs font-extrabold">
             <span className="rounded-full bg-[var(--brand-surface)] px-2 py-2 text-[var(--brand-primary-hover)]">
               No account
             </span>
@@ -145,7 +145,7 @@ function ProductMock() {
       </div>
 
       <div
-        className="absolute -bottom-6 -left-2 -rotate-3 rounded-full border-2 border-dashed border-[var(--brand-border)] bg-[var(--brand-primary-hover)] px-4 py-2 text-sm font-black text-[var(--brand-surface)] sm:-left-6"
+        className="absolute -bottom-6 -left-2 -rotate-3 rounded-full border-2 border-dashed border-[var(--brand-border)] bg-[var(--brand-primary-hover)] px-4 py-2 text-sm font-extrabold text-[var(--brand-surface)] sm:-left-6"
         aria-hidden="true"
       >
         6 spots left — grab one
@@ -204,7 +204,7 @@ export default function HomePage() {
             </Link>
             <Link
               href="/request-access"
-              className="inline-flex min-h-10 items-center rounded-full bg-[var(--brand-primary)] px-4 text-sm font-black text-white shadow-sm hover:bg-[var(--brand-primary-hover)]"
+              className="inline-flex min-h-10 items-center rounded-full bg-[var(--brand-primary)] px-4 text-sm font-extrabold text-white shadow-sm hover:bg-[var(--brand-primary-hover)]"
             >
               Request access
             </Link>
@@ -225,7 +225,7 @@ export default function HomePage() {
           />
           <div className="relative grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr]">
             <div>
-              <p className="inline-flex rounded-full bg-[var(--brand-canvas)] px-4 py-2 text-xs font-black tracking-[0.14em] text-[var(--brand-primary-hover)] uppercase">
+              <p className="inline-flex rounded-full bg-[var(--brand-canvas)] px-4 py-2 text-xs font-extrabold tracking-[0.14em] text-[var(--brand-primary-hover)] uppercase">
                 For local &amp; down-ballot campaigns
               </p>
               <h1 className="mt-6 max-w-3xl text-5xl leading-[0.98] font-extrabold tracking-[-0.02em] sm:text-6xl lg:text-7xl">
@@ -244,13 +244,13 @@ export default function HomePage() {
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
                   href="/request-access"
-                  className="inline-flex min-h-[52px] items-center rounded-full bg-[var(--brand-canvas)] px-7 text-base font-black text-[var(--brand-primary-hover)] shadow-[0_5px_0_var(--brand-border)] transition-transform hover:-translate-y-0.5"
+                  className="inline-flex min-h-[52px] items-center rounded-full bg-[var(--brand-canvas)] px-7 text-base font-extrabold text-[var(--brand-primary-hover)] shadow-[0_5px_0_var(--brand-border)] transition-transform hover:-translate-y-0.5"
                 >
                   Request access
                 </Link>
                 <a
                   href="#how"
-                  className="inline-flex min-h-[52px] items-center rounded-full border-2 border-[var(--brand-surface)]/60 bg-transparent px-7 text-base font-black text-[var(--brand-canvas)] transition-colors hover:bg-white/10"
+                  className="inline-flex min-h-[52px] items-center rounded-full border-2 border-[var(--brand-surface)]/60 bg-transparent px-7 text-base font-extrabold text-[var(--brand-canvas)] transition-colors hover:bg-white/10"
                 >
                   See how it works ↓
                 </a>
@@ -300,7 +300,7 @@ export default function HomePage() {
         <section id="how" className="scroll-mt-20 pt-20">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-sm font-black tracking-[0.14em] text-[var(--brand-accent)] uppercase">
+              <p className="text-sm font-extrabold tracking-[0.14em] text-[var(--brand-accent)] uppercase">
                 How it works
               </p>
               <h2 className="mt-2 max-w-2xl text-4xl leading-tight font-extrabold text-[var(--brand-primary-hover)] sm:text-5xl">
@@ -338,7 +338,7 @@ export default function HomePage() {
           className="mt-20 grid scroll-mt-20 overflow-hidden rounded-[2.25rem] border-2 border-[var(--brand-border)] bg-white shadow-[0_8px_0_var(--brand-border)] lg:grid-cols-2"
         >
           <div className="p-8 sm:p-12">
-            <p className="text-sm font-black tracking-[0.14em] text-[var(--brand-accent)] uppercase">
+            <p className="text-sm font-extrabold tracking-[0.14em] text-[var(--brand-accent)] uppercase">
               Who it&apos;s for
             </p>
             <h2 className="mt-3 text-4xl leading-tight font-extrabold text-[var(--brand-primary-hover)] sm:text-5xl">
@@ -390,7 +390,7 @@ export default function HomePage() {
         </section>
 
         <section id="pilot" className="scroll-mt-20 pt-20">
-          <p className="text-sm font-black tracking-[0.14em] text-[var(--brand-accent)] uppercase">
+          <p className="text-sm font-extrabold tracking-[0.14em] text-[var(--brand-accent)] uppercase">
             Invite-only pilot access
           </p>
           <h2 className="mt-2 max-w-3xl text-4xl leading-tight font-extrabold text-[var(--brand-primary-hover)] sm:text-5xl">
@@ -452,13 +452,13 @@ export default function HomePage() {
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/request-access"
-                className="inline-flex min-h-[52px] items-center rounded-full bg-[var(--brand-canvas)] px-8 text-base font-black text-[var(--brand-primary-hover)] shadow-[0_5px_0_var(--brand-border)] transition-transform hover:-translate-y-0.5"
+                className="inline-flex min-h-[52px] items-center rounded-full bg-[var(--brand-canvas)] px-8 text-base font-extrabold text-[var(--brand-primary-hover)] shadow-[0_5px_0_var(--brand-border)] transition-transform hover:-translate-y-0.5"
               >
                 Request access
               </Link>
               <Link
                 href="/maple-valley-neighbors"
-                className="inline-flex min-h-[52px] items-center rounded-full border-2 border-[var(--brand-surface)]/60 px-7 text-base font-black text-[var(--brand-canvas)] hover:bg-white/10"
+                className="inline-flex min-h-[52px] items-center rounded-full border-2 border-[var(--brand-surface)]/60 px-7 text-base font-extrabold text-[var(--brand-canvas)] hover:bg-white/10"
               >
                 Try the live demo
               </Link>
