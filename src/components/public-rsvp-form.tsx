@@ -1,7 +1,7 @@
 "use client";
 
 import Script from "next/script";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { formatShiftTimeRange, getContrastInk } from "@/lib/ui/format";
 
 interface ShiftOption {
@@ -77,12 +77,13 @@ export function PublicRsvpForm({
     addressText: string | null;
     joinUrl: string | null;
   } | null>(null);
+  const [renderedAtMs] = useState(() => Date.now());
 
   const turnstileRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
   const buttonInk = getContrastInk(brandColor);
 
-  function hideBrokenTurnstile() {
+  const hideBrokenTurnstile = useCallback(() => {
     if (widgetIdRef.current && window.turnstile?.remove) {
       try {
         window.turnstile.remove(widgetIdRef.current);
@@ -93,9 +94,9 @@ export function PublicRsvpForm({
     }
     setTurnstileToken("");
     setTurnstileUnavailable(true);
-  }
+  }, []);
 
-  function renderTurnstile() {
+  const renderTurnstile = useCallback(() => {
     if (
       turnstileUnavailable ||
       !turnstileRef.current ||
@@ -118,13 +119,13 @@ export function PublicRsvpForm({
         },
       });
     } catch {
-      hideBrokenTurnstile();
+      queueMicrotask(hideBrokenTurnstile);
     }
-  }
+  }, [hideBrokenTurnstile, turnstileSiteKey, turnstileUnavailable]);
 
   useEffect(() => {
     renderTurnstile();
-  });
+  }, [renderTurnstile]);
 
   function toggleShift(id: string) {
     setSelectedShiftIds((prev) =>
@@ -284,10 +285,9 @@ export function PublicRsvpForm({
     );
   }
 
-  const nowMs = Date.now();
   const upcomingShifts = shifts.filter((shift) => {
     const endsAtMs = Date.parse(shift.ends_at);
-    return Number.isFinite(endsAtMs) && endsAtMs > nowMs;
+    return Number.isFinite(endsAtMs) && endsAtMs > renderedAtMs;
   });
 
   if (upcomingShifts.length === 0) {

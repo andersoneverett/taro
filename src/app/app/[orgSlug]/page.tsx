@@ -87,8 +87,7 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
     effectiveRole === "admin" || effectiveRole === "platform_admin";
 
   const nowIso = new Date().toISOString();
-  let winPlanError: unknown = null;
-  const [publishedRes, shiftsRes, rsvpsRes, winPlanResult] = await Promise.all([
+  const [publishedRes, shiftsRes, rsvpsRes, winPlanRes] = await Promise.all([
     admin
       .from("events")
       .select("id", { count: "exact", head: true })
@@ -105,19 +104,25 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
       .select("id", { count: "exact", head: true })
       .eq("org_id", org.id)
       .in("status", ["confirmed", "attended"]),
-    loadWinPlanDashboardData(org.id, auth.userId).catch((err): WinPlanDashboardData | null => {
-      winPlanError = err;
-      return null;
-    }),
+    loadWinPlanDashboardData(org.id, auth.userId)
+      .then((data): { data: WinPlanDashboardData | null; error: unknown } => ({
+        data,
+        error: null,
+      }))
+      .catch((error): { data: WinPlanDashboardData | null; error: unknown } => ({
+        data: null,
+        error,
+      })),
   ]);
 
-  if (publishedRes.error || shiftsRes.error || rsvpsRes.error || !winPlanResult) {
+  if (publishedRes.error || shiftsRes.error || rsvpsRes.error || !winPlanRes.data) {
     logger.error("org_overview_load_failed", {
       orgId: org.id,
       publishedError: publishedRes.error?.message,
       shiftsError: shiftsRes.error?.message,
       rsvpsError: rsvpsRes.error?.message,
-      winPlanError: winPlanError instanceof Error ? winPlanError.message : winPlanError,
+      winPlanError:
+        winPlanRes.error instanceof Error ? winPlanRes.error.message : winPlanRes.error,
     });
     return <QueryErrorState title="Couldn't load workspace overview" />;
   }
@@ -125,7 +130,7 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
   const publishedEventCount = publishedRes.count;
   const upcomingShiftCount = shiftsRes.count;
   const activeRsvpCount = rsvpsRes.count;
-  const winPlan = winPlanResult;
+  const winPlan = winPlanRes.data;
 
   let captainCandidateRows: CaptainCandidateRow[] = [];
   let staffOwners: OrgStaffOwnerOption[] = [];

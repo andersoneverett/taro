@@ -124,24 +124,25 @@ export const isoCalendarDateSchema = z
 
 const optionalTrimmedText = (maxLen: number, label: string) =>
   z
-    .union([z.string(), z.null(), z.undefined()])
+    .union([z.string(), z.null()])
     .transform((value) => {
-      if (value === undefined) return undefined;
       if (value === null) return null;
       const trimmed = value.trim();
       return trimmed === "" ? null : trimmed;
     })
-    .refine((value) => value === undefined || value === null || value.length <= maxLen, {
+    .refine((value) => value === null || value.length <= maxLen, {
       message: `${label} must be at most ${maxLen} characters`,
-    });
+    })
+    .optional();
 
-const booleanQueryParamSchema = z
-  .union([z.boolean(), z.enum(["true", "false", "1", "0"]), z.undefined()])
+const booleanQueryValueSchema = z
+  .union([z.boolean(), z.enum(["true", "false", "1", "0"])])
   .transform((value) => {
-    if (value === undefined) return undefined;
     if (typeof value === "boolean") return value;
     return value === "true" || value === "1";
   });
+
+const booleanQueryParamSchema = booleanQueryValueSchema.optional();
 
 export const createSupporterSchema = z.object({
   first_name: z
@@ -272,20 +273,14 @@ export const updateSupporterSchema = z.object({
 });
 
 const amountCentsSchema = z
-  .union([
-    z
-      .number()
-      .int("Amount must be a whole number of cents")
-      .min(1, "Amount must be greater than zero")
-      .max(100_000_000, "Amount exceeds maximum allowed value"),
-    z.null(),
-    z.undefined(),
-  ])
-  .transform((value) => (value === undefined ? null : value));
+  .number()
+  .int("Amount must be a whole number of cents")
+  .min(1, "Amount must be greater than zero")
+  .max(100_000_000, "Amount exceeds maximum allowed value")
+  .nullable()
+  .default(null);
 
-const optionalFulfilledOnSchema = z
-  .union([isoCalendarDateSchema, z.null(), z.undefined()])
-  .transform((value) => (value === undefined ? null : value));
+const optionalFulfilledOnSchema = isoCalendarDateSchema.nullable().default(null);
 
 export const createSupporterActivitySchema = z
   .object({
@@ -456,9 +451,9 @@ const supporterFilterInputSchema = z
 
 export const supporterDirectoryQuerySchema = z.object({
   search: z
-    .union([z.string(), z.null(), z.undefined()])
+    .union([z.string(), z.null()])
     .transform((value) => {
-      if (value === null || value === undefined) {
+      if (value === null) {
         return null;
       }
       const trimmed = value.trim();
@@ -466,7 +461,8 @@ export const supporterDirectoryQuerySchema = z.object({
     })
     .refine((value) => value === null || value.length <= 120, {
       message: "Search query must be at most 120 characters",
-    }),
+    })
+    .default(null),
   type: supporterFilterInputSchema.optional().default("all"),
   lapsed_days: z.coerce
     .number()
@@ -492,7 +488,7 @@ export const supporterDirectoryQuerySchema = z.object({
     .string()
     .uuid("Invalid segment_id")
     .optional(),
-  include_dnc: booleanQueryParamSchema.transform((v) => v ?? false),
+  include_dnc: booleanQueryValueSchema.default(false),
   sort_by: z.enum(SUPPORTER_SORT_OPTIONS).optional().default("last_engaged"),
   tag_ids: z
     .array(z.string().uuid("Invalid tag_id"))

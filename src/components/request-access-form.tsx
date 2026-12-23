@@ -1,7 +1,7 @@
 "use client";
 
 import Script from "next/script";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { isUsableTurnstileSiteKey } from "@/components/public-rsvp-form";
 
 interface RequestAccessFormProps {
@@ -25,7 +25,7 @@ export function RequestAccessForm({ turnstileSiteKey }: RequestAccessFormProps) 
   const turnstileRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
 
-  function hideBrokenTurnstile() {
+  const hideBrokenTurnstile = useCallback(() => {
     if (widgetIdRef.current && window.turnstile?.remove) {
       try {
         window.turnstile.remove(widgetIdRef.current);
@@ -36,9 +36,9 @@ export function RequestAccessForm({ turnstileSiteKey }: RequestAccessFormProps) 
     }
     setTurnstileToken("");
     setTurnstileUnavailable(true);
-  }
+  }, []);
 
-  function renderTurnstile() {
+  const renderTurnstile = useCallback(() => {
     if (
       turnstileUnavailable ||
       !turnstileRef.current ||
@@ -61,13 +61,13 @@ export function RequestAccessForm({ turnstileSiteKey }: RequestAccessFormProps) 
         },
       });
     } catch {
-      hideBrokenTurnstile();
+      queueMicrotask(hideBrokenTurnstile);
     }
-  }
+  }, [hideBrokenTurnstile, turnstileSiteKey, turnstileUnavailable]);
 
   useEffect(() => {
     renderTurnstile();
-  });
+  }, [renderTurnstile]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
