@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="140" viewBox="0 0 120 140"><g transform="translate(0 0) scale(1.0 1.0)"><path d="M28 44 L92 44 L84 124 Q83 134 73 134 L47 134 Q37 134 36 124 Z" fill="none" stroke="#472F70" stroke-width="7" stroke-linejoin="round"/>
+      <rect x="66" y="2" width="16" height="80" rx="8" transform="rotate(18 74 42)" fill="#472F70"/>
+      <path d="M33 68 L87 68 L80.5 124 Q80 130.5 73 130.5 L47 130.5 Q40 130.5 39.5 124 Z M46 102 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0 M61 102 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0 M39 119 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 M53 119 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 M67 119 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0" fill="#472F70" fill-rule="evenodd"/>
+      <rect x="21" y="32" width="78" height="15" rx="7.5" fill="none" stroke="#472F70" stroke-width="7"/></g></svg>

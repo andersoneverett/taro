@@ -1,0 +1,25 @@
+{
+  "name": "Taro",
+  "short_name": "Taro",
+  "icons": [
+    {
+      "src": "/icons/taro-icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/taro-icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/taro-maskable-icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "theme_color": "#5B3E8C",
+  "background_color": "#F7F5FA",
+  "display": "standalone"
+}

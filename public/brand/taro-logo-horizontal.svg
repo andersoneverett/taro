@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="180" viewBox="0 0 520 180"><g transform="translate(10 10) scale(1.1416666666666666 1.1428571428571428)"><path d="M28 44 L92 44 L84 124 Q83 134 73 134 L47 134 Q37 134 36 124 Z" fill="#F7F5FA" stroke="#5B3E8C" stroke-width="7" stroke-linejoin="round"/>
+      
+      <rect x="66" y="2" width="16" height="80" rx="8" transform="rotate(18 74 42)" fill="#2E6F5E"/>
+      <path d="M33 68 L87 68 L80.5 124 Q80 130.5 73 130.5 L47 130.5 Q40 130.5 39.5 124 Z" fill="#5B3E8C"/>
+      <circle cx="52.5" cy="102" r="6.5" fill="#F7F5FA"/>
+      <circle cx="67.5" cy="102" r="6.5" fill="#F7F5FA"/>
+      <circle cx="46" cy="119" r="7" fill="#F7F5FA"/>
+      <circle cx="60" cy="119" r="7" fill="#F7F5FA"/>
+      <circle cx="74" cy="119" r="7" fill="#F7F5FA"/>
+      <rect x="21" y="32" width="78" height="15" rx="7.5" fill="#F7F5FA" stroke="#5B3E8C" stroke-width="7"/></g><text x="165" y="118" font-family="Baloo 2, Nunito, sans-serif" font-size="92" font-weight="800" fill="#472F70" text-anchor="start" letter-spacing="0">taro</text><circle cx="382" cy="112" r="11" fill="#2E6F5E"/></svg>
