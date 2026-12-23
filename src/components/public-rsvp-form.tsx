@@ -20,6 +20,7 @@ interface PublicRsvpFormProps {
   orgTimezone: string;
   turnstileSiteKey: string;
   shifts: ShiftOption[];
+  isDemo?: boolean;
 }
 
 export function isUsableTurnstileSiteKey(siteKey: string): boolean {
@@ -59,6 +60,7 @@ export function PublicRsvpForm({
   orgTimezone,
   turnstileSiteKey,
   shifts,
+  isDemo = false,
 }: PublicRsvpFormProps) {
   const [selectedShiftIds, setSelectedShiftIds] = useState<string[]>([]);
   const [firstName, setFirstName] = useState("");
@@ -132,6 +134,9 @@ export function PublicRsvpForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isDemo) {
+      return;
+    }
     setError(null);
     if (selectedShiftIds.length === 0) {
       setError("Please select at least one shift.");
@@ -325,6 +330,14 @@ export function PublicRsvpForm({
       </div>
 
       <div className="space-y-5 p-6">
+        {isDemo ? (
+          <div
+            role="status"
+            className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950"
+          >
+            Demo — RSVPs are not saved
+          </div>
+        ) : null}
         <div>
           <p className="mb-2.5 text-xs font-bold tracking-wider text-[var(--brand-muted)] uppercase">
             Select your shifts
@@ -492,15 +505,17 @@ export function PublicRsvpForm({
 
         <button
           type="submit"
-          disabled={submitting}
-          className="min-h-[48px] w-full rounded-xl px-5 text-base font-semibold shadow-sm transition-opacity hover:opacity-92 disabled:opacity-60"
+          disabled={submitting || isDemo}
+          className="min-h-[48px] w-full rounded-xl px-5 text-base font-semibold shadow-sm transition-opacity hover:opacity-92 disabled:cursor-not-allowed disabled:opacity-60"
           style={{ backgroundColor: brandColor, color: buttonInk }}
         >
-          {submitting
-            ? "Saving your spot..."
-            : selectedShiftIds.length > 0
-              ? `Count me in (${selectedShiftIds.length} shift${selectedShiftIds.length === 1 ? "" : "s"})`
-              : "Count me in"}
+          {isDemo
+            ? "Demo — RSVPs are not saved"
+            : submitting
+              ? "Saving your spot..."
+              : selectedShiftIds.length > 0
+                ? `Count me in (${selectedShiftIds.length} shift${selectedShiftIds.length === 1 ? "" : "s"})`
+                : "Count me in"}
         </button>
       </div>
     </form>

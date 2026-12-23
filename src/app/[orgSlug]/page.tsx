@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PoweredByTaro } from "@/components/brand";
 import { QueryErrorState } from "@/components/query-error-state";
+import { SupporterAccessForm } from "@/components/supporter-access-form";
 import { loadPublicOrgPageData } from "@/lib/public-pages";
 import {
   formatEventTypeLabel,
@@ -296,6 +297,23 @@ export default async function PublicOrgPage({
             })}
           </div>
         )}
+
+        <section className="mt-10 rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
+          <p className="text-xs font-bold tracking-wider text-[var(--brand-muted)] uppercase">
+            Returning Volunteers
+          </p>
+          <h2 className="mt-1 text-base font-bold text-[var(--brand-ink)]">
+            Already volunteered with {org.name}?
+          </h2>
+          <p className="mt-1 text-sm text-[var(--brand-muted)]">
+            Enter your email to receive a one-time link to view your upcoming shifts and volunteer impact.
+          </p>
+          <SupporterAccessForm
+            orgSlug={org.slug}
+            orgName={org.name}
+            turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ""}
+          />
+        </section>
       </main>
 
       <footer className="border-t border-[var(--brand-border)] bg-white py-5">

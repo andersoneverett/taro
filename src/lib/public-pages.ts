@@ -15,6 +15,7 @@ export interface PublicOrgView {
   brand_color: string;
   timezone: string;
   external_donate_url: string | null;
+  is_demo?: boolean;
 }
 
 export interface PublicShiftView {
@@ -108,6 +109,7 @@ export const loadPublicOrgPageData = cache(
       brand_color: orgRow.brand_color ?? "#5B3E8C",
       timezone: orgRow.timezone ?? "UTC",
       external_donate_url: orgRow.external_donate_url,
+      is_demo: orgRow.slug === "maple-valley-neighbors",
     };
 
     const { data: eventRows, error: eventsError } = await anon
@@ -248,7 +250,7 @@ export const loadPublicEventPageData = cache(
     const { data: org, error: orgError } = await admin
       .from("orgs")
       .select(
-        "id, name, slug, logo_url, brand_color, timezone, external_donate_url, status",
+        "id, name, slug, logo_url, brand_color, timezone, external_donate_url, status, is_demo",
       )
       .eq("slug", normalizedSlug)
       .eq("status", "active")
@@ -325,6 +327,7 @@ export const loadPublicEventPageData = cache(
           brand_color: org.brand_color,
           timezone: org.timezone,
           external_donate_url: org.external_donate_url,
+          is_demo: org.is_demo,
         },
         event: {
           id: event.id,
@@ -362,6 +365,7 @@ export const loadPublicEventPageData = cache(
         brand_color: org.brand_color,
         timezone: org.timezone,
         external_donate_url: org.external_donate_url,
+        is_demo: org.is_demo,
       },
       event: {
         id: event.id,

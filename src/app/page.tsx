@@ -18,50 +18,54 @@ const WORKFLOW = [
     step: "3",
     title: "Remind automatically",
     detail:
-      "Calendar invites plus 24-hour and 2-hour email reminders help a signup become a volunteer at the door.",
+      "Custom email templates, calendar invites, and 24-hour + 2-hour email reminders turn signups into volunteers at the door.",
   },
   {
     step: "4",
-    title: "Check in from a phone",
+    title: "Check in & follow up",
     detail:
-      "Mark people attended, add walk-ins, and see the real roster while the event is happening.",
+      "Mark attendance from a phone, add walk-ins, run recruitment or Call Time calling sessions, and track every supporter in your CRM.",
   },
   {
     step: "5",
     title: "Know your pace",
     detail:
-      "Exports, people records, field logs, and win-plan pacing show what happened and what still needs filling.",
+      "Win-plan pacing, field logs, weekly digests, supporter portals, and clean CSV exports show what happened and what still needs filling.",
   },
 ];
 
 const BUYERS = [
-  "School board and municipal races",
+  "City council and school board races",
   "County and state legislative campaigns",
-  "Local parties and Democratic clubs",
+  "Local parties and neighborhood Democratic clubs",
   "Issue campaigns and community organizations",
 ];
 
 const VALUE_POINTS = [
   {
-    title: "Less chasing, more organizing",
+    title: "Events, calling, and supporter CRM in one place",
     detail:
-      "Stop rebuilding the same shift list in spreadsheets, texts, and screenshots. Publish once and let the link do the intake.",
+      "Publish shifts, run recruitment calling and Call Time, customize reminder emails and weekly digests, and keep supporter records organized without stitching five tools together.",
   },
   {
     title: "Built for regular folks",
     detail:
-      "Designed for candidates, event leads, and first-time organizers. Volunteers get a friendly page, a calendar invite, and email reminders—not a software project.",
+      "Designed for candidates, event leads, and first-time organizers. Volunteers get a friendly RSVP page, calendar invite, email reminders, and an optional supporter portal—never a software project.",
   },
   {
     title: "Campaign-grade without enterprise overhead",
     detail:
-      "For teams that need real shift operations but do not have enterprise access, enterprise budget, or a full-time data department.",
+      "For teams that need real shift operations, field logs, and win-plan pacing without enterprise contracts or a full-time data department.",
   },
 ];
 
 function ProductMock() {
   return (
-    <div className="relative mx-auto w-full max-w-[30rem]">
+    <Link
+      href="/maple-valley-neighbors"
+      className="group relative mx-auto block w-full max-w-[30rem] focus-visible:outline-none"
+      aria-label="Explore the live Maple Valley Neighbors demo event page"
+    >
       <div
         className="absolute -top-10 -right-2 z-10 rotate-3 rounded-full bg-[var(--brand-accent)] px-4 py-2 text-sm font-black text-white shadow-[0_4px_0_var(--brand-ink)] sm:-right-6"
         aria-hidden="true"
@@ -69,7 +73,7 @@ function ProductMock() {
         You&apos;re in ✓
       </div>
 
-      <div className="relative overflow-hidden rounded-[2rem] border-2 border-[var(--brand-border)] bg-white text-left shadow-[0_10px_0_rgba(27,20,38,0.35)]">
+      <div className="relative overflow-hidden rounded-[2rem] border-2 border-[var(--brand-border)] bg-white text-left shadow-[0_10px_0_rgba(27,20,38,0.35)] transition-transform group-hover:-translate-y-1">
         <div className="flex items-start justify-between gap-4 bg-[var(--brand-surface)] px-6 py-5">
           <div>
             <p className="text-xs font-black tracking-[0.14em] text-[var(--brand-accent)] uppercase">
@@ -79,10 +83,10 @@ function ProductMock() {
               Knock doors with neighbors
             </p>
             <p className="mt-2 text-sm font-bold text-[var(--brand-muted)]">
-              10:00 AM · Community center
+              10:00 AM · Maple Valley Neighbors
             </p>
           </div>
-          <TaroMark className="h-20 w-[4.3rem] shrink-0" />
+          <TaroMark className="h-20 w-[4.3rem] shrink-0" decorative />
         </div>
 
         <div className="space-y-3 px-6 py-6">
@@ -134,8 +138,8 @@ function ProductMock() {
             </span>
           </div>
 
-          <p className="pt-1 text-center text-xs font-bold text-[var(--brand-muted)]">
-            Example event page
+          <p className="pt-1 text-center text-xs font-extrabold text-[var(--brand-primary)] group-hover:underline">
+            Explore live demo event page →
           </p>
         </div>
       </div>
@@ -146,7 +150,7 @@ function ProductMock() {
       >
         6 spots left — grab one
       </div>
-    </div>
+    </Link>
   );
 }
 
@@ -161,10 +165,10 @@ export default function HomePage() {
         backgroundPosition: "8px 8px",
       }}
     >
-      <header className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
-        <div className="flex items-center justify-between gap-3 rounded-full border-2 border-[var(--brand-border)] bg-white py-2 pr-2 pl-4 shadow-[0_4px_0_var(--brand-border)]">
+      <header className="sticky top-0 z-30 border-b border-[var(--brand-border)] bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <Link href="/" aria-label="Taro home" className="rounded-full">
-            <TaroLogo variant="horizontal" height={40} priority />
+            <TaroLogo variant="horizontal" height={34} priority />
           </Link>
 
           <nav
@@ -184,19 +188,27 @@ export default function HomePage() {
               Who it&apos;s for
             </a>
             <a
-              href="#why"
+              href="#pilot"
               className="rounded-full px-3 py-2 hover:bg-[var(--brand-surface)] hover:text-[var(--brand-primary-hover)]"
             >
-              Why Taro
+              Pilot access
             </a>
           </nav>
 
-          <Link
-            href="/login"
-            className="inline-flex min-h-11 items-center rounded-full bg-[var(--brand-primary)] px-5 text-sm font-black text-white shadow-[0_4px_0_var(--brand-primary-hover)] transition-transform hover:-translate-y-0.5"
-          >
-            Organizer sign in
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/login"
+              className="inline-flex min-h-10 items-center rounded-full border border-[var(--brand-border-strong)] bg-white px-4 text-sm font-bold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+            >
+              Sign in
+            </Link>
+            <Link
+              href="/request-access"
+              className="inline-flex min-h-10 items-center rounded-full bg-[var(--brand-primary)] px-4 text-sm font-black text-white shadow-sm hover:bg-[var(--brand-primary-hover)]"
+            >
+              Request access
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -224,20 +236,21 @@ export default function HomePage() {
               </h1>
               <p className="mt-6 max-w-2xl text-lg leading-relaxed font-semibold text-[var(--brand-surface)] sm:text-xl">
                 Taro turns one shareable event link into RSVPs, email reminders,
-                mobile check-in, and a roster you can trust—without making
-                volunteers create accounts or your team babysit a spreadsheet.
+                mobile check-in, supporter CRM, and calling sessions—without
+                making volunteers create accounts or your team babysit a
+                spreadsheet.
               </p>
 
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
-                  href="/login"
+                  href="/request-access"
                   className="inline-flex min-h-[52px] items-center rounded-full bg-[var(--brand-canvas)] px-7 text-base font-black text-[var(--brand-primary-hover)] shadow-[0_5px_0_var(--brand-border)] transition-transform hover:-translate-y-0.5"
                 >
-                  Sign in to your workspace
+                  Request access
                 </Link>
                 <a
                   href="#how"
-                  className="inline-flex min-h-[52px] items-center rounded-full bg-[var(--brand-accent)] px-7 text-base font-black text-white shadow-[0_5px_0_var(--brand-ink)] transition-transform hover:-translate-y-0.5"
+                  className="inline-flex min-h-[52px] items-center rounded-full border-2 border-[var(--brand-surface)]/60 bg-transparent px-7 text-base font-black text-[var(--brand-canvas)] transition-colors hover:bg-white/10"
                 >
                   See how it works ↓
                 </a>
@@ -246,9 +259,9 @@ export default function HomePage() {
               <ul className="mt-8 flex flex-wrap gap-2 text-sm font-extrabold text-[var(--brand-surface)]">
                 {[
                   "No-account RSVPs",
-                  "24h + 2h email reminders",
-                  "Mobile check-in",
-                  "CSV exports",
+                  "Custom email templates & digests",
+                  "Supporter CRM & portal",
+                  "Calling & Call Time",
                 ].map((item) => (
                   <li
                     key={item}
@@ -259,7 +272,8 @@ export default function HomePage() {
                 ))}
               </ul>
               <p className="mt-5 text-sm font-bold text-[var(--brand-surface)]">
-                Workspaces are invite-only. Volunteers never need an account.
+                Onboarding local campaigns by invitation. Volunteers never need
+                an account.
               </p>
             </div>
 
@@ -283,7 +297,7 @@ export default function HomePage() {
           ))}
         </section>
 
-        <section id="how" className="scroll-mt-8 pt-20">
+        <section id="how" className="scroll-mt-20 pt-20">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-sm font-black tracking-[0.14em] text-[var(--brand-accent)] uppercase">
@@ -321,7 +335,7 @@ export default function HomePage() {
 
         <section
           id="who"
-          className="mt-20 grid scroll-mt-8 overflow-hidden rounded-[2.25rem] border-2 border-[var(--brand-border)] bg-white shadow-[0_8px_0_var(--brand-border)] lg:grid-cols-2"
+          className="mt-20 grid scroll-mt-20 overflow-hidden rounded-[2.25rem] border-2 border-[var(--brand-border)] bg-white shadow-[0_8px_0_var(--brand-border)] lg:grid-cols-2"
         >
           <div className="p-8 sm:p-12">
             <p className="text-sm font-black tracking-[0.14em] text-[var(--brand-accent)] uppercase">
@@ -375,9 +389,9 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section id="why" className="scroll-mt-8 pt-20">
+        <section id="pilot" className="scroll-mt-20 pt-20">
           <p className="text-sm font-black tracking-[0.14em] text-[var(--brand-accent)] uppercase">
-            Why pay for it
+            Invite-only pilot access
           </p>
           <h2 className="mt-2 max-w-3xl text-4xl leading-tight font-extrabold text-[var(--brand-primary-hover)] sm:text-5xl">
             Because empty shifts cost more than software.
@@ -407,11 +421,11 @@ export default function HomePage() {
             </article>
 
             <article className="rounded-[1.75rem] bg-[var(--brand-primary)] p-7 text-white shadow-[0_8px_0_var(--brand-primary-hover)]">
-              <h3 className="text-2xl font-extrabold">The Taro way</h3>
+              <h3 className="text-2xl font-extrabold">Taro pilot program</h3>
               <ul className="mt-4 space-y-3 font-semibold text-[var(--brand-surface)]">
-                <li>One link from publish to check-in</li>
-                <li>Email reminders and rosters handled for you</li>
-                <li>Pace and exports when it is time to decide</li>
+                <li>Invite-only onboarding tailored to down-ballot teams</li>
+                <li>Full events, calling, supporter CRM, email templates, and pacing</li>
+                <li>Direct setup support — request access to discuss pilot terms</li>
               </ul>
             </article>
           </div>
@@ -435,14 +449,22 @@ export default function HomePage() {
               Publish the event. Share the link. Watch the roster fill—and know
               who to expect when it matters.
             </p>
-            <Link
-              href="/login"
-              className="mt-8 inline-flex min-h-[52px] items-center rounded-full bg-[var(--brand-canvas)] px-8 text-base font-black text-[var(--brand-primary-hover)] shadow-[0_5px_0_var(--brand-border)] transition-transform hover:-translate-y-0.5"
-            >
-              Organizer sign in
-            </Link>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <Link
+                href="/request-access"
+                className="inline-flex min-h-[52px] items-center rounded-full bg-[var(--brand-canvas)] px-8 text-base font-black text-[var(--brand-primary-hover)] shadow-[0_5px_0_var(--brand-border)] transition-transform hover:-translate-y-0.5"
+              >
+                Request access
+              </Link>
+              <Link
+                href="/maple-valley-neighbors"
+                className="inline-flex min-h-[52px] items-center rounded-full border-2 border-[var(--brand-surface)]/60 px-7 text-base font-black text-[var(--brand-canvas)] hover:bg-white/10"
+              >
+                Try the live demo
+              </Link>
+            </div>
             <p className="mt-4 text-sm font-bold text-[var(--brand-surface)]">
-              Invite-only organizer workspaces
+              Invite-only pilot for local campaigns
             </p>
           </div>
         </section>
@@ -451,11 +473,28 @@ export default function HomePage() {
       <footer className="border-t-2 border-[var(--brand-border)] bg-white">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-5 px-6 py-8 text-center sm:flex-row sm:text-left">
           <Link href="/" aria-label="Taro home" className="rounded-full">
-            <TaroLogo variant="horizontal" height={36} />
+            <TaroLogo variant="horizontal" height={34} />
           </Link>
           <p className="text-sm font-bold text-[var(--brand-muted)]">
-            Volunteer events and shifts for local campaigns.
+            Volunteer events and field operations for local campaigns.
           </p>
+          <nav
+            aria-label="Footer"
+            className="flex flex-wrap items-center justify-center gap-4 text-sm font-bold text-[var(--brand-muted)]"
+          >
+            <Link href="/privacy" className="hover:text-[var(--brand-ink)] hover:underline">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-[var(--brand-ink)] hover:underline">
+              Terms
+            </Link>
+            <Link href="/request-access" className="hover:text-[var(--brand-ink)] hover:underline">
+              Contact
+            </Link>
+            <Link href="/login" className="hover:text-[var(--brand-ink)] hover:underline">
+              Sign in
+            </Link>
+          </nav>
         </div>
       </footer>
     </div>

@@ -180,6 +180,7 @@ export default async function PublicEventPage({
                     orgTimezone={org.timezone}
                     turnstileSiteKey={turnstileSiteKey}
                     shifts={shifts}
+                    isDemo={Boolean(org.is_demo)}
                   />
                 )}
               </div>
