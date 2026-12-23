@@ -131,7 +131,7 @@ export function OrgMembersManager({
       }
       setFeedback(
         nextValue
-          ? "Call Time / Donor Access enabled (requires TOTP MFA for financial actions)."
+          ? "Call Time / Donor Access enabled (requires an authenticator app (2FA) for financial actions)."
           : "Call Time / Donor Access disabled.",
       );
       await reloadMembers();

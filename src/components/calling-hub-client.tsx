@@ -625,13 +625,13 @@ export function CallingHubClient({
             Two-factor verification required for Candidate Call Time
           </h2>
           <p className="mt-1 text-sm text-amber-900">
-            Your organizer account has Call Time / Donor access, which requires TOTP MFA (aal2) before viewing donor scripts, queues, or pledges.
+            Your organizer account has Call Time / Donor access, which requires an authenticator app (2FA) before viewing donor scripts, queues, or pledges.
           </p>
           <Link
             href={mfaStepUpHref}
             className="mt-4 inline-flex min-h-[40px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
           >
-            Verify with TOTP →
+            Verify with authenticator app →
           </Link>
         </section>
       ) : (
@@ -768,7 +768,7 @@ export function CallingHubClient({
                             <strong>{session.queue.leased}</strong> leased ·{" "}
                             <strong>{session.queue.completed}</strong> completed ·{" "}
                             <strong>{session.queue.skipped}</strong> skipped ·{" "}
-                            <strong>{session.queue.dnc_suppressed}</strong> DNC ({session.queue.total} total) · Max {session.max_attempts} attempts
+                            <strong>{session.queue.dnc_suppressed}</strong> Do not contact ({session.queue.total} total) · Max {session.max_attempts} attempts
                           </p>
                         </div>
 
@@ -901,7 +901,7 @@ export function CallingHubClient({
                           {breakdown ? (
                             <p className="mt-2 text-xs text-[var(--brand-ink)]">
                               Added: <strong>{breakdown.added}</strong> · Already queued:{" "}
-                              <strong>{breakdown.skipped_already_queued}</strong> · DNC skipped:{" "}
+                              <strong>{breakdown.skipped_already_queued}</strong> · Do not contact skipped:{" "}
                               <strong>{breakdown.skipped_dnc}</strong> · Bad phone:{" "}
                               <strong>{breakdown.skipped_bad_phone}</strong> · No phone:{" "}
                               <strong>{breakdown.skipped_no_phone}</strong> · Remaining eligible:{" "}
@@ -925,7 +925,7 @@ export function CallingHubClient({
                   Call Scripts (Archive-Only &amp; Versioned)
                 </h2>
                 <p className="text-xs text-[var(--brand-muted)]">
-                  Editing a script body creates a new immutable version. Scripts are never deleted.
+                  Saving edits creates a new version of this script so past call records stay accurate.
                 </p>
               </div>
               <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--brand-muted)]">

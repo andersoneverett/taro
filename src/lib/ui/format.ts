@@ -1,5 +1,6 @@
 /**
- * Pure UI formatting and WCAG contrast helpers (zero external dependencies).
+ * Pure UI formatting, enum label maps, timezone labels, and WCAG contrast helpers
+ * (zero external dependencies).
  */
 
 function linearizeChannel(srgb: number): number {
@@ -31,7 +32,22 @@ export function getContrastInk(hexColor: string): "#FFFFFF" | "#1B1426" {
   return contrastWithWhite >= contrastWithInk ? "#FFFFFF" : "#1B1426";
 }
 
-const EVENT_TYPE_LABELS: Record<string, string> = {
+function titleizeFallback(value: string): string {
+  return value
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+export function pluralize(
+  count: number,
+  singular: string,
+  plural?: string,
+): string {
+  return count === 1 ? singular : (plural ?? `${singular}s`);
+}
+
+export const EVENT_TYPE_LABELS: Record<string, string> = {
   canvass: "Canvass",
   phonebank: "Phonebank",
   meeting: "Meeting",
@@ -41,17 +57,185 @@ const EVENT_TYPE_LABELS: Record<string, string> = {
 };
 
 export function formatEventTypeLabel(value: string): string {
-  return EVENT_TYPE_LABELS[value] ?? value.replace(/_/g, " ");
+  return EVENT_TYPE_LABELS[value] ?? titleizeFallback(value);
 }
 
-const LOCATION_TYPE_LABELS: Record<string, string> = {
+export const LOCATION_TYPE_LABELS: Record<string, string> = {
   in_person: "In Person",
   virtual: "Virtual",
   hybrid: "Hybrid",
 };
 
 export function formatLocationTypeLabel(value: string): string {
-  return LOCATION_TYPE_LABELS[value] ?? value.replace(/_/g, " ");
+  return LOCATION_TYPE_LABELS[value] ?? titleizeFallback(value);
+}
+
+export const EVENT_VISIBILITY_LABELS: Record<string, string> = {
+  public: "Public",
+  unlisted: "Unlisted (link only)",
+};
+
+export function formatEventVisibilityLabel(value: string): string {
+  return EVENT_VISIBILITY_LABELS[value] ?? titleizeFallback(value);
+}
+
+export const EVENT_STATUS_LABELS: Record<string, string> = {
+  draft: "Draft",
+  published: "Published",
+  cancelled: "Canceled",
+  canceled: "Canceled",
+};
+
+export function formatEventStatusLabel(value: string): string {
+  return EVENT_STATUS_LABELS[value] ?? titleizeFallback(value);
+}
+
+export const SHIFT_STATUS_LABELS: Record<string, string> = {
+  active: "Active",
+  cancelled: "Canceled",
+  canceled: "Canceled",
+};
+
+export function formatShiftStatusLabel(value: string): string {
+  return SHIFT_STATUS_LABELS[value] ?? titleizeFallback(value);
+}
+
+export const RSVP_STATUS_LABELS: Record<string, string> = {
+  confirmed: "Confirmed",
+  attended: "Attended",
+  no_show: "No-Show",
+  cancelled: "Canceled",
+  canceled: "Canceled",
+};
+
+export function formatRsvpStatusLabel(value: string): string {
+  return RSVP_STATUS_LABELS[value] ?? titleizeFallback(value);
+}
+
+export const SESSION_STATUS_LABELS: Record<string, string> = {
+  open: "Open",
+  active: "Active",
+  paused: "Paused",
+  closed: "Closed",
+};
+
+export function formatSessionStatusLabel(value: string): string {
+  return SESSION_STATUS_LABELS[value] ?? titleizeFallback(value);
+}
+
+export const SESSION_TYPE_LABELS: Record<string, string> = {
+  recruitment: "Volunteer Recruitment",
+  call_time: "Candidate Call Time",
+};
+
+export function formatSessionTypeLabel(value: string): string {
+  return SESSION_TYPE_LABELS[value] ?? titleizeFallback(value);
+}
+
+export const MEMBER_ROLE_LABELS: Record<string, string> = {
+  admin: "Admin",
+  organizer: "Organizer",
+  platform_admin: "Platform Admin",
+};
+
+export function formatMemberRoleLabel(value: string): string {
+  return MEMBER_ROLE_LABELS[value] ?? titleizeFallback(value);
+}
+
+export const ORG_STATUS_LABELS: Record<string, string> = {
+  active: "Active",
+  suspended: "Suspended",
+};
+
+export function formatOrgStatusLabel(value: string): string {
+  return ORG_STATUS_LABELS[value] ?? titleizeFallback(value);
+}
+
+export const PIPELINE_STAGE_LABELS: Record<string, string> = {
+  prospect: "Prospect",
+  contacted: "Contacted",
+  confirmed: "Committed",
+  active: "Active",
+  leader: "Captain / Leader",
+  lapsed: "Lapsed",
+};
+
+export function formatPipelineStageLabel(value: string): string {
+  return PIPELINE_STAGE_LABELS[value] ?? titleizeFallback(value);
+}
+
+export const CALL_DISPOSITION_LABELS: Record<string, string> = {
+  answered_rsvp: "Signed up for shift",
+  answered_pledged: "Pledged",
+  answered_interested: "Interested",
+  answered_not_interested: "Not interested",
+  answered_callback: "Callback requested",
+  answered_declined: "Declined",
+  left_voicemail: "Left voicemail",
+  no_answer: "No answer",
+  busy: "Busy",
+  wrong_number: "Wrong number",
+  disconnected: "Disconnected",
+  do_not_call: "Do not call",
+};
+
+export function formatCallDispositionLabel(value: string): string {
+  return CALL_DISPOSITION_LABELS[value] ?? titleizeFallback(value);
+}
+
+export const ACTIVITY_TYPE_LABELS: Record<string, string> = {
+  donation: "Donation",
+  pledge: "Pledge",
+  yard_sign: "Yard Sign",
+  house_party: "House Party",
+  endorsement: "Endorsement",
+  phone_call: "Phone Call",
+  canvass: "Canvass",
+  text: "Text Message",
+  email: "Email",
+  note: "Note",
+  other: "Other",
+};
+
+export function formatActivityTypeLabel(value: string): string {
+  return ACTIVITY_TYPE_LABELS[value] ?? titleizeFallback(value);
+}
+
+export const ACTIVITY_STATUS_LABELS: Record<string, string> = {
+  completed: "Completed",
+  planned: "Planned",
+  cancelled: "Canceled",
+  canceled: "Canceled",
+};
+
+export function formatActivityStatusLabel(value: string): string {
+  return ACTIVITY_STATUS_LABELS[value] ?? titleizeFallback(value);
+}
+
+export const COMMON_TIMEZONES: ReadonlyArray<{ value: string; label: string }> =
+  [
+    { value: "America/New_York", label: "Eastern Time (ET)" },
+    { value: "America/Chicago", label: "Central Time (CT)" },
+    { value: "America/Denver", label: "Mountain Time (MT)" },
+    { value: "America/Phoenix", label: "Arizona Time (MST)" },
+    { value: "America/Los_Angeles", label: "Pacific Time (PT)" },
+    { value: "America/Anchorage", label: "Alaska Time (AKT)" },
+    { value: "Pacific/Honolulu", label: "Hawaii Time (HT)" },
+    { value: "America/Puerto_Rico", label: "Atlantic Time (AT)" },
+    { value: "UTC", label: "UTC" },
+  ];
+
+const TIMEZONE_LABEL_MAP: Record<string, string> = Object.fromEntries(
+  COMMON_TIMEZONES.map((tz) => [tz.value, tz.label]),
+);
+
+export function formatTimezoneLabel(timeZone: string): string {
+  const trimmed = timeZone.trim();
+  if (TIMEZONE_LABEL_MAP[trimmed]) {
+    return TIMEZONE_LABEL_MAP[trimmed];
+  }
+  const city = trimmed.split("/").pop();
+  return city ? city.replace(/_/g, " ") : trimmed;
 }
 
 export interface ShiftDateChip {

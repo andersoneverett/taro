@@ -66,7 +66,7 @@ const STATUS_LABELS: Record<RosterRsvpItem["status"], string> = {
   attended: "Attended",
   confirmed: "Confirmed",
   no_show: "No-Show",
-  cancelled: "Cancelled",
+  cancelled: "Canceled",
 };
 
 export function EventCheckInRoster({
@@ -592,7 +592,7 @@ export function EventCheckInRoster({
                     </div>
                   ) : (
                     <span className="text-xs font-medium text-[var(--brand-muted)]">
-                      Cancelled RSVP (read-only)
+                      Canceled RSVP (read-only)
                     </span>
                   )}
                 </li>
@@ -661,7 +661,7 @@ export function EventCheckInRoster({
             <label className="block text-xs font-semibold text-[var(--brand-ink)]">
               Phone{" "}
               <span className="font-normal text-[var(--brand-muted)]">
-                (optional E.164, e.g. +12025550123)
+                (optional, e.g. +12025550123)
               </span>
             </label>
             <input

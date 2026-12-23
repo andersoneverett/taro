@@ -109,7 +109,7 @@ export function MfaSetupForm({ next }: MfaSetupFormProps) {
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={qrCode}
-              alt="TOTP authenticator QR code"
+              alt="Authenticator app (2FA) QR code"
               width={192}
               height={192}
               className="rounded-lg bg-white p-2"
@@ -117,7 +117,7 @@ export function MfaSetupForm({ next }: MfaSetupFormProps) {
           ) : (
             <div
               className="rounded-lg bg-white p-2"
-              aria-label="TOTP authenticator QR code"
+              aria-label="Authenticator app (2FA) QR code"
             >
               <p className="text-xs text-[var(--brand-muted)]">
                 Use the manual setup key below in your authenticator app.

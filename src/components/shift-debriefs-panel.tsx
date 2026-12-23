@@ -381,7 +381,7 @@ export function ShiftDebriefsPanel({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-            Issue Notes (dashboard-only)
+            Issue Notes (internal only)
             <textarea
               rows={2}
               maxLength={1000}
@@ -393,7 +393,7 @@ export function ShiftDebriefsPanel({
             />
           </label>
           <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-            Turf Blockers (dashboard-only)
+            Turf Blockers (internal only)
             <textarea
               rows={2}
               maxLength={1000}
@@ -405,7 +405,7 @@ export function ShiftDebriefsPanel({
             />
           </label>
           <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-            Standout Volunteers (dashboard-only, never emailed)
+            Standout Volunteers (internal only, never emailed)
             <textarea
               rows={2}
               maxLength={1000}
@@ -417,7 +417,7 @@ export function ShiftDebriefsPanel({
             />
           </label>
           <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-            General Notes (dashboard-only)
+            General Notes (internal only)
             <textarea
               rows={2}
               maxLength={2000}
@@ -440,7 +440,7 @@ export function ShiftDebriefsPanel({
           Shift Debriefs
         </h2>
         <p className="mt-0.5 text-sm text-[var(--brand-muted)]">
-          Capture turnout vibe, controlled issue themes (aggregated in the Weekly Digest), and authenticated-only field notes.
+          Capture turnout vibe, controlled issue themes (aggregated in the Weekly Digest), and internal team field notes.
         </p>
       </div>
 

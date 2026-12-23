@@ -1172,7 +1172,7 @@ export function OrgPeopleManager({
               onChange={(e) => updateFilter("includeDnc", e.target.checked)}
               className="h-4 w-4 accent-[var(--brand-primary)]"
             />
-            Include DNC / suppressed (view-only audit)
+            Include Do Not Contact / blocked emails (view-only)
           </label>
           <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-[var(--brand-muted)]">
             <input
@@ -1340,7 +1340,7 @@ export function OrgPeopleManager({
                       ) : null}
                       {person.do_not_contact ? (
                         <span className="inline-flex rounded-full border border-red-300 bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-900 uppercase">
-                          DNC
+                          Do not contact
                         </span>
                       ) : null}
                       {person.is_email_suppressed ? (
@@ -1572,7 +1572,7 @@ export function OrgPeopleManager({
             </h2>
             {filters.includeDnc ? (
               <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-                Note: The view-only &ldquo;Include DNC / suppressed&rdquo;
+                Note: The view-only &ldquo;Include Do Not Contact / blocked emails&rdquo;
                 toggle is never saved into reusable segments.
               </p>
             ) : null}
@@ -1694,7 +1694,7 @@ export function OrgPeopleManager({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-                  Phone (E.164 optional)
+                  Phone (optional, e.g. +12025550123)
                 </label>
                 <input
                   placeholder="+12025550123"

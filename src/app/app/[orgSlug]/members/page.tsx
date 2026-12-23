@@ -63,8 +63,7 @@ export default async function OrgMembersPage({ params }: OrgMembersPageProps) {
       </h1>
       <p className="mt-1 text-sm text-[var(--brand-muted)]">
         Invite admins and organizers to <strong>{org.name}</strong>. Enabling
-        Call Time / Donor Access on an organizer requires TOTP MFA (
-        <code>aal2</code>) for financial actions. The last remaining admin
+        Call Time / Donor Access on an organizer requires an authenticator app (2FA) for financial actions. The last remaining admin
         cannot be removed or demoted.
       </p>
       <OrgMembersManager

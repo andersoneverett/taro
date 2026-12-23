@@ -18,7 +18,7 @@ const WORKFLOW = [
     step: "3",
     title: "Remind automatically",
     detail:
-      "Calendar invites plus 24-hour and 2-hour reminders help a signup become a person at the door.",
+      "Calendar invites plus 24-hour and 2-hour email reminders help a signup become a volunteer at the door.",
   },
   {
     step: "4",
@@ -50,7 +50,7 @@ const VALUE_POINTS = [
   {
     title: "Built for regular folks",
     detail:
-      "Your candidate and event lead. Volunteers get a friendly page, a calendar invite, and reminders—not a software project.",
+      "Designed for candidates, event leads, and first-time organizers. Volunteers get a friendly page, a calendar invite, and email reminders—not a software project.",
   },
   {
     title: "Campaign-grade without enterprise overhead",
@@ -163,7 +163,7 @@ export default function HomePage() {
     >
       <header className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
         <div className="flex items-center justify-between gap-3 rounded-full border-2 border-[var(--brand-border)] bg-white py-2 pr-2 pl-4 shadow-[0_4px_0_var(--brand-border)]">
-          <Link href="/" aria-label="taro home" className="rounded-full">
+          <Link href="/" aria-label="Taro home" className="rounded-full">
             <TaroLogo variant="horizontal" height={40} priority />
           </Link>
 
@@ -187,7 +187,7 @@ export default function HomePage() {
               href="#why"
               className="rounded-full px-3 py-2 hover:bg-[var(--brand-surface)] hover:text-[var(--brand-primary-hover)]"
             >
-              Why taro
+              Why Taro
             </a>
           </nav>
 
@@ -223,7 +223,7 @@ export default function HomePage() {
                 </span>
               </h1>
               <p className="mt-6 max-w-2xl text-lg leading-relaxed font-semibold text-[var(--brand-surface)] sm:text-xl">
-                taro turns one shareable event link into RSVPs, reminders,
+                Taro turns one shareable event link into RSVPs, email reminders,
                 mobile check-in, and a roster you can trust—without making
                 volunteers create accounts or your team babysit a spreadsheet.
               </p>
@@ -245,8 +245,8 @@ export default function HomePage() {
 
               <ul className="mt-8 flex flex-wrap gap-2 text-sm font-extrabold text-[var(--brand-surface)]">
                 {[
-                  "Accountless RSVPs",
-                  "24h + 2h reminders",
+                  "No-account RSVPs",
+                  "24h + 2h email reminders",
                   "Mobile check-in",
                   "CSV exports",
                 ].map((item) => (
@@ -332,7 +332,7 @@ export default function HomePage() {
             </h2>
             <p className="mt-5 text-lg leading-relaxed font-semibold text-[var(--brand-muted)]">
               If your field program depends on neighbors, parents, students,
-              and first-time volunteers showing up on time, taro was built for
+              and first-time volunteers showing up on time, Taro was built for
               your scale—and your budget reality.
             </p>
             <ul className="mt-7 space-y-3">
@@ -410,12 +410,12 @@ export default function HomePage() {
 
             <article className="rounded-[1.75rem] bg-[var(--brand-primary)] p-7 text-white shadow-[0_8px_0_var(--brand-primary-hover)]">
               <div className="flex items-center justify-between gap-4">
-                <h3 className="text-2xl font-extrabold">The taro way</h3>
+                <h3 className="text-2xl font-extrabold">The Taro way</h3>
                 <TaroMark className="h-14 w-12 shrink-0" />
               </div>
               <ul className="mt-4 space-y-3 font-semibold text-[var(--brand-surface)]">
                 <li>One link from publish to check-in</li>
-                <li>Reminders and rosters handled for you</li>
+                <li>Email reminders and rosters handled for you</li>
                 <li>Pace and exports when it is time to decide</li>
               </ul>
             </article>
@@ -456,7 +456,7 @@ export default function HomePage() {
 
       <footer className="border-t-2 border-[var(--brand-border)] bg-white">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-5 px-6 py-8 text-center sm:flex-row sm:text-left">
-          <Link href="/" aria-label="taro home" className="rounded-full">
+          <Link href="/" aria-label="Taro home" className="rounded-full">
             <TaroLogo variant="horizontal" height={36} />
           </Link>
           <p className="text-sm font-bold text-[var(--brand-muted)]">

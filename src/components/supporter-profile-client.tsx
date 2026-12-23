@@ -167,7 +167,7 @@ function formatActivityStatusLabel(act: ProfileActivityItem): string {
   if (act.activity_type === "donation_pledge") {
     if (act.status === "planned") return "Pledged";
     if (act.status === "completed") return "Fulfilled";
-    return "Cancelled";
+    return "Canceled";
   }
   return act.status;
 }
@@ -469,7 +469,7 @@ export function SupporterProfileClient({
         setError(data.error ?? "Failed to update contactability.");
         return;
       }
-      setFeedback("Contactability preferences updated.");
+      setFeedback("Contact preferences updated.");
       await refreshProfile();
     } catch {
       setError("Network error while updating contactability.");
@@ -1115,7 +1115,7 @@ export function SupporterProfileClient({
             </dt>
             <dd className="mt-0.5 text-sm font-bold text-[var(--brand-ink)]">
               {contactability.do_not_contact
-                ? "DNC"
+                ? "Do not contact"
                 : engagement.has_upcoming_confirmed_rsvp
                   ? "Upcoming"
                   : engagement.is_lapsed
@@ -1154,7 +1154,7 @@ export function SupporterProfileClient({
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-                Phone (E.164 optional)
+                Phone (optional, e.g. +12025550123)
               </label>
               <input
                 value={phone}
@@ -1181,7 +1181,7 @@ export function SupporterProfileClient({
         <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-[var(--brand-ink)]">
-              Contactability
+              Contact Preferences
             </h2>
             <div className="flex flex-wrap gap-1.5">
               <span
@@ -1217,7 +1217,7 @@ export function SupporterProfileClient({
           {!canClearDnc &&
           (contactability.do_not_call || contactability.do_not_contact) ? (
             <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-              Admin required to clear DNC flags.
+              An admin is required to clear Do Not Contact flags.
             </p>
           ) : null}
           <form onSubmit={saveContactability} className="mt-3 space-y-2.5 text-sm">
@@ -1292,7 +1292,7 @@ export function SupporterProfileClient({
                 disabled={savingProfile}
                 className="min-h-[38px] rounded-xl bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
               >
-                Save Contactability
+                Save Contact Preferences
               </button>
             ) : null}
           </form>
@@ -1722,7 +1722,7 @@ export function SupporterProfileClient({
                     <option value="planned">
                       {actType === "donation_pledge" ? "Pledged" : "Planned"}
                     </option>
-                    <option value="cancelled">Cancelled</option>
+                    <option value="cancelled">Canceled</option>
                   </select>
                 </div>
               </div>
@@ -1932,7 +1932,7 @@ export function SupporterProfileClient({
                               ? "Pledged"
                               : "Planned"}
                           </option>
-                          <option value="cancelled">Cancelled</option>
+                          <option value="cancelled">Canceled</option>
                         </select>
                         <select
                           value={editActVisibility}

@@ -194,7 +194,7 @@ export function EventDetailEditor({
         setError(data.error ?? "Failed to cancel event.");
         return;
       }
-      setFeedback("Event cancelled. Future confirmed RSVPs queued for cancellation notice.");
+      setFeedback("Event canceled. Upcoming confirmed volunteers will receive a cancelation email.");
       await reloadEvent();
     } catch {
       setError("Network error while cancelling event.");
@@ -256,7 +256,7 @@ export function EventDetailEditor({
         setError(data.error ?? "Failed to cancel shift.");
         return;
       }
-      setFeedback("Shift cancelled.");
+      setFeedback("Shift canceled.");
       await reloadEvent();
     } catch {
       setError("Network error while cancelling shift.");

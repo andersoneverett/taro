@@ -50,8 +50,8 @@ export default async function MfaSetupPage({ searchParams }: MfaSetupPageProps) 
               Set up two-factor authentication
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-[var(--brand-muted)]">
-              Administrator and platform operator accounts require TOTP
-              two-factor authentication. Scan the QR code with your
+              Workspace admins, platform operators, and organizers with Call
+              Time access require an authenticator app (2FA). Scan the QR code with your
               authenticator app and enter the 6-digit code.
             </p>
             <MfaSetupForm next={params.next} />

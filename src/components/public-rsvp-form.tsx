@@ -327,7 +327,7 @@ export function PublicRsvpForm({
       <div className="space-y-5 p-6">
         <div>
           <p className="mb-2.5 text-xs font-bold tracking-wider text-[var(--brand-muted)] uppercase">
-            Select your shift(s)
+            Select your shifts
           </p>
           <div className="space-y-2.5">
             {upcomingShifts.map((shift) => {

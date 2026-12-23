@@ -292,7 +292,7 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
               className="font-semibold underline"
               style={{ color: org.brand_color }}
             >
-              Find a shift near you
+              Browse upcoming events
             </Link>
             .
           </p>

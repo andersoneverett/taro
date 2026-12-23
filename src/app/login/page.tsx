@@ -38,11 +38,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               Organizer Access
             </p>
             <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--brand-ink)]">
-              Sign in to your campaign
+              Sign in to your workspace.
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-[var(--brand-muted)]">
               Access is invite-only. Enter your email to receive a one-time
-              sign-in link.
+              sign-in link. Links expire after a short window—check your spam
+              folder if it doesn&apos;t arrive within a minute.
             </p>
             <LoginForm initialError={params.error} />
           </div>

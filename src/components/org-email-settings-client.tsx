@@ -6,6 +6,7 @@ import type {
   OrgEmailSettingsData,
 } from "@/lib/email/email-settings-data";
 import type { EditableTemplateKey } from "@/lib/email/template-renderer";
+import { formatTimezoneLabel } from "@/lib/ui/format";
 
 interface OrgEmailSettingsClientProps {
   orgSlug: string;
@@ -290,7 +291,7 @@ export function OrgEmailSettingsClient({
             >
               Private contact email settings are not configured yet for this
               organization. Ask an admin to save a{" "}
-              <code className="font-mono">contact_email</code> in General
+              <strong>contact email</strong> in General
               Settings before enabling automated follow-ups or digests.
             </div>
           ) : (
@@ -371,9 +372,9 @@ export function OrgEmailSettingsClient({
                       Weekly Coordinator Digest
                     </span>
                     <span className="mt-0.5 block text-xs text-[var(--brand-muted)]">
-                      Sends every Monday at 8:00 AM ({orgTimezone}) to{" "}
+                      Sends every Monday at 8:00 AM ({formatTimezoneLabel(orgTimezone)}) to{" "}
                       <code className="font-mono">
-                        {settings.contactEmail || "contact_email"}
+                        {settings.contactEmail || "your workspace contact email"}
                       </code>{" "}
                       and stops 7 days after Election Day (enabling mid-week
                       sends this week&apos;s digest on the next scheduled run).
@@ -446,8 +447,8 @@ export function OrgEmailSettingsClient({
             })}
 
             <div className="mt-4 rounded-xl border border-dashed border-[var(--brand-border)] bg-[var(--brand-canvas)] p-3 text-[11px] leading-relaxed text-[var(--brand-muted)]">
-              RSVP resend (<code className="font-mono">confirm_resend</code>),
-              shift changes, and cancellation notices always use standard system
+              RSVP confirmation resends,
+              shift changes, and cancelation notices always use standard system
               copy so logistics stay reliable.
             </div>
           </aside>
@@ -460,8 +461,7 @@ export function OrgEmailSettingsClient({
                   {selected.label}
                 </h3>
                 <p className="text-xs text-[var(--brand-muted)]">
-                  Template key:{" "}
-                  <code className="font-mono">{selected.key}</code>
+                  {selected.category}
                 </p>
               </div>
               <span

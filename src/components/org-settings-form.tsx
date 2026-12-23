@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { COMMON_TIMEZONES, formatTimezoneLabel } from "@/lib/ui/format";
 
 interface OrgSettingsFormProps {
   orgSlug: string;
@@ -59,7 +60,7 @@ export function OrgSettingsForm({
         setError(data.error ?? "Failed to update settings.");
         return;
       }
-      setFeedback("Organization settings saved.");
+      setFeedback("Workspace settings saved.");
     } catch {
       setError("Network error while saving settings.");
     } finally {
@@ -74,7 +75,7 @@ export function OrgSettingsForm({
     >
       <div>
         <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-          Organization Name
+          Workspace Name
         </label>
         <input
           required
@@ -106,15 +107,24 @@ export function OrgSettingsForm({
       </div>
       <div>
         <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-          IANA Timezone
+          Time Zone
         </label>
-        <input
+        <select
           required
           disabled={isSuspended}
           value={timezone}
           onChange={(e) => setTimezone(e.target.value)}
           className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
-        />
+        >
+          {!COMMON_TIMEZONES.some((tz) => tz.value === timezone) ? (
+            <option value={timezone}>{formatTimezoneLabel(timezone)}</option>
+          ) : null}
+          {COMMON_TIMEZONES.map((tz) => (
+            <option key={tz.value} value={tz.value}>
+              {tz.label}
+            </option>
+          ))}
+        </select>
       </div>
       <div>
         <label className="block text-xs font-semibold text-[var(--brand-ink)]">

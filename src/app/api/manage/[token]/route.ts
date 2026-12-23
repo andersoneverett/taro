@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { humanizeZodError, mapPostgresError } from "@/lib/api/errors";
 import { drainSingleOutboxRow } from "@/lib/email/outbox";
 import { getServerEnv } from "@/lib/env";
 import { resolveManageTokenContext } from "@/lib/manage-token";
@@ -88,7 +89,7 @@ export async function PATCH(
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: "Invalid JSON body" },
+      { error: "Invalid request body." },
       { status: 400, headers: TOKEN_HEADERS },
     );
   }
@@ -96,7 +97,7 @@ export async function PATCH(
   const parsed = changeRsvpShiftsSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid shift selection" },
+      { error: humanizeZodError(parsed.error, "Please select a valid shift.") },
       { status: 400, headers: TOKEN_HEADERS },
     );
   }
@@ -110,17 +111,35 @@ export async function PATCH(
   });
 
   if (error) {
-    const status = error.code === "P0002" ? 404 : error.code === "23514" ? 410 : 400;
+    const mapped = mapPostgresError(error, {
+      route: "PATCH /api/manage/[token]",
+      fallbackMessage: "We couldn't update your shift right now. Please try again.",
+    });
+    if (error.code === "23514") {
+      return NextResponse.json(
+        {
+          error: "This manage link is no longer active or the shift can no longer be changed.",
+          code: "link_inactive",
+        },
+        { status: 410, headers: TOKEN_HEADERS },
+      );
+    }
+    if (error.code === "P0002") {
+      return NextResponse.json(
+        { error: "That shift or manage link could not be found.", code: "not_found" },
+        { status: 404, headers: TOKEN_HEADERS },
+      );
+    }
     return NextResponse.json(
-      { error: error.message },
-      { status, headers: TOKEN_HEADERS },
+      { error: mapped.error, code: mapped.code },
+      { status: mapped.status, headers: TOKEN_HEADERS },
     );
   }
 
   const row = rows?.[0];
   if (row?.outcome === "shift_full") {
     return NextResponse.json(
-      { error: "Shift full", code: "shift_full" },
+      { error: "That shift is already full.", code: "shift_full" },
       { status: 409, headers: TOKEN_HEADERS },
     );
   }
@@ -154,7 +173,7 @@ export async function DELETE(
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: "Invalid JSON body" },
+      { error: "Invalid request body." },
       { status: 400, headers: TOKEN_HEADERS },
     );
   }
@@ -162,7 +181,7 @@ export async function DELETE(
   const parsed = cancelRsvpSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid shift_id" },
+      { error: humanizeZodError(parsed.error, "Please choose a valid shift to cancel.") },
       { status: 400, headers: TOKEN_HEADERS },
     );
   }
@@ -176,10 +195,28 @@ export async function DELETE(
   });
 
   if (error) {
-    const status = error.code === "P0002" ? 404 : error.code === "23514" ? 410 : 400;
+    const mapped = mapPostgresError(error, {
+      route: "DELETE /api/manage/[token]",
+      fallbackMessage: "We couldn't cancel your shift right now. Please try again.",
+    });
+    if (error.code === "23514") {
+      return NextResponse.json(
+        {
+          error: "This manage link is no longer active or the shift can no longer be canceled.",
+          code: "link_inactive",
+        },
+        { status: 410, headers: TOKEN_HEADERS },
+      );
+    }
+    if (error.code === "P0002") {
+      return NextResponse.json(
+        { error: "That shift or manage link could not be found.", code: "not_found" },
+        { status: 404, headers: TOKEN_HEADERS },
+      );
+    }
     return NextResponse.json(
-      { error: error.message },
-      { status, headers: TOKEN_HEADERS },
+      { error: mapped.error, code: mapped.code },
+      { status: mapped.status, headers: TOKEN_HEADERS },
     );
   }
 

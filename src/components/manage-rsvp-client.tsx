@@ -42,7 +42,7 @@ const RSVP_BADGE: Record<string, { label: string; className: string }> = {
     className: "border-amber-300 bg-amber-100 text-amber-950",
   },
   cancelled: {
-    label: "Cancelled",
+    label: "Canceled",
     className: "border-neutral-300 bg-neutral-100 text-neutral-700",
   },
 };
@@ -100,7 +100,7 @@ export function ManageRsvpClient({
         return;
       }
       setConfirmCancelId(null);
-      setFeedback("Shift cancelled. A confirmation email is on its way.");
+      setFeedback("Shift canceled. A confirmation email is on its way.");
       await refresh();
     } catch {
       setError("Network error while cancelling shift.");
@@ -244,7 +244,7 @@ export function ManageRsvpClient({
                     )}
                     {isCancelled ? (
                       <span className="inline-flex rounded-full bg-neutral-200 px-2.5 py-0.5 text-xs font-semibold text-neutral-700">
-                        Shift cancelled
+                        Shift canceled
                       </span>
                     ) : null}
                   </div>

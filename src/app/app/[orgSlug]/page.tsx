@@ -13,7 +13,7 @@ import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
 } from "@/lib/supabase/server";
-import { formatShiftTimeRange } from "@/lib/ui/format";
+import { formatOrgStatusLabel, formatShiftTimeRange, formatTimezoneLabel } from "@/lib/ui/format";
 import type { LiveRateWarning, PaceHealthStatus } from "@/lib/win-plan";
 import { loadWinPlanDashboardData } from "@/lib/win-plan-data";
 
@@ -145,7 +145,7 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
     {
       label: "Upcoming Active Shifts",
       value: upcomingShiftCount ?? 0,
-      hint: `In ${org.timezone}`,
+      hint: `In ${formatTimezoneLabel(org.timezone)}`,
     },
     {
       label: "Active RSVPs",
@@ -178,7 +178,7 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
                 /{org.slug}
               </code>
               <span>·</span>
-              <span>{org.timezone}</span>
+              <span>{formatTimezoneLabel(org.timezone)}</span>
               <span>·</span>
               <span
                 className={`inline-flex rounded-full border px-2 py-0.5 font-semibold capitalize ${
@@ -187,7 +187,7 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
                     : "border-amber-300 bg-amber-100 text-amber-950"
                 }`}
               >
-                {org.status}
+                {formatOrgStatusLabel(org.status)}
               </span>
             </div>
           </div>
@@ -285,7 +285,7 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
                 role="alert"
                 className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
               >
-                <p className="font-bold">Live rate fallback active:</p>
+                <p className="font-bold">Using plan benchmarks for pacing:</p>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4">
                   {winPlan.summary.liveRateWarnings.map((warning) => (
                     <li key={warning}>{WARNING_LABELS[warning]}</li>
@@ -335,7 +335,7 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
                       {winPlan.summary.requiredAttendancesPerWeek}
                     </p>
                     <p className="mt-1 text-xs text-[var(--brand-muted)]">
-                      volunteer attendances/wk (rolling 14d, excludes other)
+                      volunteer check-ins per week (past 14 days, field shifts only)
                     </p>
                   </>
                 ) : (
@@ -449,11 +449,11 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
               )}
             </div>
 
-            {/* Captain Candidates */}
+            {/* Future Shift Captains */}
             <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-[var(--brand-ink)]">
-                  Captain Candidates
+                  Future Shift Captains
                 </h3>
                 <span className="inline-flex rounded-full bg-[var(--brand-surface)] px-2 py-0.5 text-xs font-bold text-[var(--brand-primary)]">
                   {winPlan.captainCandidateCount}
@@ -561,7 +561,7 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
                 className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 transition-colors hover:bg-[var(--brand-surface)]"
               >
                 <p className="text-sm font-bold text-[var(--brand-ink)]">
-                  Organization Settings →
+                  Workspace Settings →
                 </p>
                 <p className="mt-1 text-xs text-[var(--brand-muted)]">
                   Update brand color, timezone, logo, and donate link.

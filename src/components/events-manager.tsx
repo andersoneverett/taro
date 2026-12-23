@@ -154,7 +154,7 @@ export function EventsManager({
         setError(data.error ?? "Failed to duplicate event.");
         return;
       }
-      setFeedback(`Event duplicated as a draft (+${dayOffset} days, DST-safe in ${orgTimezone}).`);
+      setFeedback(`Event duplicated as a draft (+${dayOffset} days).`);
       await reloadEvents();
     } catch {
       setError("Network error while duplicating event.");
@@ -180,7 +180,7 @@ export function EventsManager({
         setError(data.error ?? "Failed to cancel event.");
         return;
       }
-      setFeedback("Event cancelled.");
+      setFeedback("Event canceled.");
       await reloadEvents();
     } catch {
       setError("Network error while cancelling event.");
@@ -547,7 +547,7 @@ export function EventsManager({
                   onClick={() => handleDuplicate(ev.id, 7)}
                   className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-border)]/40 disabled:opacity-50"
                 >
-                  Duplicate +7d
+                  Duplicate next week
                 </button>
                 {ev.status !== "cancelled" ? (
                   <button

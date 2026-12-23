@@ -91,7 +91,7 @@ export default async function LiveCallPage({ params }: LiveCallPageProps) {
             Two-factor verification required
           </h1>
           <p className="mt-1 text-sm text-amber-900">
-            Candidate Call Time sessions require TOTP MFA (aal2). Verify your identity to open this session.
+            Candidate Call Time sessions require an authenticator app (2FA). Verify your identity to open this session.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link
@@ -101,7 +101,7 @@ export default async function LiveCallPage({ params }: LiveCallPageProps) {
               )}
               className="inline-flex min-h-[40px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
             >
-              Verify with TOTP →
+              Verify with authenticator app →
             </Link>
             <Link
               href={`/app/${org.slug}/calling`}

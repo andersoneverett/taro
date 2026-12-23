@@ -3,6 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { TaroLogo } from "@/components/brand";
+import {
+  COMMON_TIMEZONES,
+  formatOrgStatusLabel,
+  formatTimezoneLabel,
+  pluralize,
+} from "@/lib/ui/format";
 
 export interface AdminOrgMemberSummary {
   user_id: string;
@@ -137,12 +143,13 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
         setError(data.error ?? "Failed to reset admin MFA.");
         return;
       }
+      const removedCount = data.removedFactorCount ?? 0;
       setFeedback(
-        `MFA reset completed (${data.removedFactorCount ?? 0} factor(s) removed) and recorded in audit_log.`,
+        `Two-factor authentication reset (${removedCount} authenticator ${pluralize(removedCount, "app")} removed) and logged.`,
       );
       await refreshOrgs();
     } catch {
-      setError("Network error while resetting MFA.");
+      setError("Network error while resetting two-factor authentication.");
     } finally {
       setBusyId(null);
     }
@@ -169,7 +176,7 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
         return;
       }
       setFeedback(
-        `Organization "${deleteTarget.slug}" deleted and recorded in audit_log.`,
+        `Organization "${deleteTarget.slug}" deleted and logged.`,
       );
       setDeleteTarget(null);
       setConfirmSlug("");
@@ -206,7 +213,7 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
             <p className="mt-1 text-sm text-[var(--brand-muted)]">
               Signed in as <span className="font-medium text-[var(--brand-ink)]">{operatorEmail}</span>{" "}
               <span className="ml-1 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
-                TOTP AAL2 verified
+                Authenticator app (2FA) verified
               </span>
             </p>
           </div>
@@ -295,15 +302,20 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
           </div>
           <div>
             <label className="block text-sm font-medium text-[var(--brand-ink)]">
-              IANA Timezone
+              Time Zone
             </label>
-            <input
+            <select
               required
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
-              placeholder="America/New_York"
               className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm"
-            />
+            >
+              {COMMON_TIMEZONES.map((tz) => (
+                <option key={tz.value} value={tz.value}>
+                  {tz.label}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="block text-sm font-medium text-[var(--brand-ink)]">
@@ -377,12 +389,12 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
                         : "bg-amber-100 text-amber-900"
                     }`}
                   >
-                    {org.status}
+                    {formatOrgStatusLabel(org.status)}
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-[var(--brand-muted)]">
                   Slug: <code className="font-mono">{org.slug}</code> ·{" "}
-                  {org.timezone} · Contact: {org.contact_email || "—"}
+                  {formatTimezoneLabel(org.timezone)} · Contact: {org.contact_email || "—"}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -427,7 +439,7 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
                           {adm.email}
                         </span>
                         <span className="ml-2 text-xs text-[var(--brand-muted)]">
-                          TOTP factors: {adm.verified_totp_count}
+                          Authenticator apps: {adm.verified_totp_count}
                           {adm.is_banned ? " · banned" : ""}
                           {adm.is_deleted ? " · deleted" : ""}
                         </span>
@@ -438,7 +450,7 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
                         onClick={() => handleResetMfa(org, adm.user_id)}
                         className="rounded border border-[var(--brand-border)] bg-white px-2.5 py-1 text-xs font-medium text-[var(--brand-primary)] hover:bg-[var(--brand-surface)] disabled:opacity-60"
                       >
-                        Reset MFA
+                        Reset 2FA
                       </button>
                     </li>
                   ))}
@@ -463,8 +475,8 @@ export function AdminConsole({ initialOrgs, operatorEmail }: AdminConsoleProps) 
               Delete &ldquo;{deleteTarget.name}&rdquo;?
             </h3>
             <p className="mt-2 text-sm text-[var(--brand-muted)]">
-              This permanently deletes the organization and its data. Audit log
-              entries are preserved with <code>org_id = NULL</code>. Type{" "}
+              This permanently deletes the organization and its data. Activity
+              audit history is preserved for compliance. Type{" "}
               <code className="font-mono font-semibold text-[var(--brand-ink)]">
                 {deleteTarget.slug}
               </code>{" "}

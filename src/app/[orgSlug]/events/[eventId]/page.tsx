@@ -83,7 +83,7 @@ export default async function PublicEventPage({
             </span>
             {event.status === "cancelled" ? (
               <span className="inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-900">
-                Cancelled
+                Canceled
               </span>
             ) : null}
           </div>
@@ -105,7 +105,7 @@ export default async function PublicEventPage({
             role="alert"
             className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-6 text-red-900 shadow-sm"
           >
-            <h2 className="text-lg font-bold">This event has been cancelled</h2>
+            <h2 className="text-lg font-bold">This event has been canceled</h2>
             <p className="mt-1 text-sm leading-relaxed">
               Thank you for your interest. RSVPs are closed for this event.
             </p>

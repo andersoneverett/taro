@@ -72,7 +72,8 @@ export const e164PhoneSchema = z
     return trimmed === "" ? null : trimmed;
   })
   .refine((value) => value === null || E164_PHONE_REGEX.test(value), {
-    message: "Phone must be in E.164 format (e.g. +12025550123) or left blank",
+    message:
+      "Enter a phone number with country code like +12025550123, or leave it blank.",
   });
 
 const uniqueShiftIdArraySchema = z

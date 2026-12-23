@@ -48,9 +48,9 @@ export const brandColorSchema = z
 export const timezoneSchema = z
   .string()
   .trim()
-  .min(1, "Timezone is required")
+  .min(1, "Time zone is required")
   .refine((tz) => VALID_TIMEZONES.has(tz), {
-    message: "Timezone must be a valid IANA timezone identifier (e.g. America/New_York)",
+    message: "Please choose a valid time zone (for example, Eastern Time).",
   });
 
 export const optionalHttpsUrlSchema = z

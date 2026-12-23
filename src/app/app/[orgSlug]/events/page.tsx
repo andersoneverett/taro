@@ -75,7 +75,7 @@ export default async function OrgEventsPage({ params }: OrgEventsPageProps) {
           Events &amp; Shifts
         </h1>
         <p className="mt-1 text-sm text-[var(--brand-muted)]">
-          Create, publish, duplicate (DST-safe), edit shift times, or cancel
+          Create, publish, duplicate for next week, edit shift times, or cancel
           events for <strong>{org.name}</strong>.
         </p>
       </div>
