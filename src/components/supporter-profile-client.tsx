@@ -4,13 +4,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import { InlineConfirmButton } from "@/components/inline-confirm-button";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import type {
   OrgStaffOwnerOption,
   StaffPersonProjection,
   SupporterEngagementSummary,
   SupporterReliabilitySummary,
 } from "@/lib/crm/supporter-data";
-import { formatShiftTimeRange } from "@/lib/ui/format";
+import {
+  formatPipelineStageLabel,
+  formatRsvpStatusLabel,
+  formatShiftTimeRange,
+  formatShowRateDisplay,
+  resolveEffectivePipelineStage,
+} from "@/lib/ui/format";
 
 export interface ProfileRsvpItem {
   id: string;
@@ -319,6 +326,47 @@ export function SupporterProfileClient({
     ? ["van", "action_network", "actblue", "ngp"]
     : ["van", "action_network"];
 
+  const effectivePipelineStage = resolveEffectivePipelineStage(
+    person.pipeline_stage,
+    reliability.attended_count,
+  );
+  const showRateDisplay = formatShowRateDisplay(
+    reliability.attended_count,
+    reliability.no_show_count,
+  );
+
+  const isContactDirty =
+    canWrite &&
+    editingContact &&
+    (firstName !== person.first_name ||
+      lastName !== person.last_name ||
+      phone !== (person.phone ?? ""));
+
+  const isContactPrefsDirty =
+    canWrite &&
+    (doNotCall !== contactability.do_not_call ||
+      doNotContact !== contactability.do_not_contact ||
+      badEmail !== contactability.bad_email ||
+      badPhone !== contactability.bad_phone ||
+      preferredContactMethod !== (contactability.preferred_contact_method ?? ""));
+
+  const isFieldsDirty =
+    canWrite &&
+    (pipelineStage !== (person.pipeline_stage ?? "prospect") ||
+      ownerPersonId !== (person.owner_person_id ?? "") ||
+      nextActionAt !== (person.next_action_at ?? "") ||
+      wardPrecinct !== (person.ward_precinct ?? "") ||
+      preferredLanguage !== (person.preferred_language ?? "") ||
+      skillsText !== (person.skills ?? []).join(", ") ||
+      availabilityText !== (person.availability ?? []).join(", ") ||
+      interestsText !== (person.interests ?? []).join(", "));
+
+  const isNotesDirty = canWrite && !isSuspended && notes !== person.notes;
+
+  useUnsavedChangesWarning(
+    isContactDirty || isContactPrefsDirty || isFieldsDirty || isNotesDirty,
+  );
+
   async function refreshProfile() {
     const res = await fetch(`/api/orgs/${orgSlug}/people/${person.id}`, {
       cache: "no-store",
@@ -372,8 +420,8 @@ export function SupporterProfileClient({
     setActivitiesPage(data.activities_pagination);
   }
 
-  async function savePersonDetails(e?: FormEvent<HTMLFormElement>) {
-    if (e) e.preventDefault();
+  async function saveContactInfo(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
     if (!canWrite) return;
     setSavingProfile(true);
     setError(null);
@@ -386,19 +434,49 @@ export function SupporterProfileClient({
           first_name: firstName,
           last_name: lastName,
           phone: phone.trim() || null,
+          notes: person.notes,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to save contact info.");
+        return;
+      }
+      setEditingContact(false);
+      setFeedback("Contact info saved.");
+      await refreshProfile();
+    } catch {
+      setError("Network error while saving contact info.");
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function saveNotes() {
+    if (!canWrite || isSuspended) return;
+    setSavingProfile(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/orgs/${orgSlug}/people/${person.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          first_name: person.first_name,
+          last_name: person.last_name,
+          phone: person.phone,
           notes,
         }),
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setError(data.error ?? "Failed to save supporter details.");
+        setError(data.error ?? "Failed to save notes.");
         return;
       }
-      setEditingContact(false);
-      setFeedback("Supporter profile saved.");
+      setFeedback("Internal staff notes saved.");
       await refreshProfile();
     } catch {
-      setError("Network error while saving profile.");
+      setError("Network error while saving notes.");
     } finally {
       setSavingProfile(false);
     }
@@ -968,7 +1046,7 @@ export function SupporterProfileClient({
                 {person.first_name} {person.last_name}
               </h1>
               <span className="inline-flex rounded-full border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--brand-muted)] uppercase">
-                {person.pipeline_stage ?? "prospect"}
+                {formatPipelineStageLabel(effectivePipelineStage)}
               </span>
               {reliability.is_repeat_volunteer ? (
                 <span className="inline-flex rounded-full border border-[var(--brand-primary)]/35 bg-[var(--brand-surface)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--brand-primary-hover)] uppercase">
@@ -1081,10 +1159,11 @@ export function SupporterProfileClient({
               Show Rate
             </dt>
             <dd className="mt-0.5 text-sm font-bold text-[var(--brand-ink)]">
-              {reliability.show_rate !== null
-                ? `${Math.round(reliability.show_rate * 100)}%`
-                : "—"}
+              {showRateDisplay ? showRateDisplay.value : "—"}
             </dd>
+            <p className="text-[10px] text-[var(--brand-muted)]">
+              {showRateDisplay ? showRateDisplay.detail : "No completed shifts yet"}
+            </p>
           </div>
           <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 py-2.5">
             <dt className="text-[11px] font-medium text-[var(--brand-muted)]">
@@ -1112,23 +1191,25 @@ export function SupporterProfileClient({
           </div>
           <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 py-2.5">
             <dt className="text-[11px] font-medium text-[var(--brand-muted)]">
-              Status
+              Engagement
             </dt>
             <dd className="mt-0.5 text-sm font-bold text-[var(--brand-ink)]">
               {contactability.do_not_contact
                 ? "Do not contact"
                 : engagement.has_upcoming_confirmed_rsvp
-                  ? "Upcoming"
+                  ? "Upcoming shift"
                   : engagement.is_lapsed
-                    ? "Lapsed"
-                    : "Active"}
+                    ? "Needs follow-up"
+                    : reliability.attended_count > 0 || activities.length > 0
+                      ? "Engaged"
+                      : "New"}
             </dd>
           </div>
         </dl>
 
         {editingContact && canWrite ? (
           <form
-            onSubmit={savePersonDetails}
+            onSubmit={saveContactInfo}
             className="mt-5 grid gap-3 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 sm:grid-cols-3"
           >
             <div>
@@ -1164,10 +1245,17 @@ export function SupporterProfileClient({
                 className="mt-1 min-h-[40px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 text-sm"
               />
             </div>
-            <div className="sm:col-span-3 flex justify-end">
+            <div className="sm:col-span-3 flex flex-wrap items-center justify-end gap-3">
+              {isContactDirty ? (
+                <span className="text-xs font-semibold text-amber-900">
+                  Unsaved contact changes
+                </span>
+              ) : (
+                <span className="text-xs text-[var(--brand-muted)]">Saved</span>
+              )}
               <button
                 type="submit"
-                disabled={savingProfile}
+                disabled={savingProfile || !isContactDirty}
                 className="min-h-[40px] rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
               >
                 {savingProfile ? "Saving..." : "Save Contact Info"}
@@ -1288,13 +1376,18 @@ export function SupporterProfileClient({
               </select>
             </div>
             {canWrite ? (
-              <button
-                type="submit"
-                disabled={savingProfile}
-                className="min-h-[38px] rounded-xl bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
-              >
-                Save Contact Preferences
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={savingProfile || !isContactPrefsDirty}
+                  className="min-h-[38px] rounded-xl bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+                >
+                  Save Contact Preferences
+                </button>
+                <span className="text-xs text-[var(--brand-muted)]">
+                  {isContactPrefsDirty ? "Unsaved changes" : "Saved"}
+                </span>
+              </div>
             ) : null}
           </form>
         </section>
@@ -1344,70 +1437,6 @@ export function SupporterProfileClient({
                   ) : null}
                 </>
               ) : null}
-            </div>
-          </div>
-
-          <div className="border-t border-[var(--brand-border)] pt-4">
-            <h3 className="text-sm font-bold text-[var(--brand-ink)]">
-              External System IDs
-            </h3>
-            {needsFinancialMfaStepUp ? (
-              <p className="mt-1.5 text-xs text-amber-950">
-                Verify 2FA to view or edit <strong>ActBlue</strong> and{" "}
-                <strong>NGP</strong> IDs.
-              </p>
-            ) : null}
-            <div className="mt-2.5 space-y-2">
-              {visibleExternalSystems.map((sys) => {
-                const stored = externalIds.find((e) => e.system === sys);
-                return (
-                  <div
-                    key={sys}
-                    className="flex flex-wrap items-center gap-2 text-xs"
-                  >
-                    <label className="w-32 font-semibold text-[var(--brand-ink)]">
-                      {EXTERNAL_SYSTEM_LABELS[sys] ?? sys}
-                    </label>
-                    <input
-                      disabled={!canWrite}
-                      value={extDrafts[sys] ?? ""}
-                      onChange={(e) =>
-                        setExtDrafts((prev) => ({
-                          ...prev,
-                          [sys]: e.target.value,
-                        }))
-                      }
-                      placeholder="Not set"
-                      className="min-h-[34px] min-w-[140px] flex-1 rounded-lg border border-[var(--brand-border)] px-2.5 text-xs disabled:bg-neutral-100"
-                    />
-                    {canWrite ? (
-                      <>
-                        <button
-                          type="button"
-                          disabled={
-                            extBusySystem === sys ||
-                            !(extDrafts[sys] ?? "").trim()
-                          }
-                          onClick={() => void handleSaveExternalId(sys)}
-                          className="min-h-[36px] rounded-lg bg-[var(--brand-primary)] px-3 font-semibold text-white disabled:opacity-40"
-                        >
-                          Save ID
-                        </button>
-                        {stored ? (
-                          <InlineConfirmButton
-                            label="Remove ID"
-                            confirmLabel={`Remove ${EXTERNAL_SYSTEM_LABELS[sys] ?? sys} ID`}
-                            abortLabel="Keep ID"
-                            busyLabel="Removing..."
-                            busy={extBusySystem === sys}
-                            onConfirm={() => handleDeleteExternalId(sys)}
-                          />
-                        ) : null}
-                      </>
-                    ) : null}
-                  </div>
-                );
-              })}
             </div>
           </div>
         </section>
@@ -1568,10 +1597,13 @@ export function SupporterProfileClient({
             />
           </div>
           {canWrite ? (
-            <div className="sm:col-span-2 lg:col-span-4 flex justify-end">
+            <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-end gap-3">
+              <span className="text-xs text-[var(--brand-muted)]">
+                {isFieldsDirty ? "Unsaved changes" : "Saved"}
+              </span>
               <button
                 type="submit"
-                disabled={savingProfile}
+                disabled={savingProfile || !isFieldsDirty}
                 className="min-h-[38px] rounded-xl bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
               >
                 Save Fields &amp; Ownership
@@ -1647,14 +1679,14 @@ export function SupporterProfileClient({
             className="mt-3 w-full rounded-xl border border-[var(--brand-border)] px-3.5 py-2.5 text-sm focus:border-[var(--brand-primary)] focus:outline-none disabled:bg-neutral-100"
           />
           {canWrite ? (
-            <div className="mt-3 flex items-center justify-between">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-[var(--brand-muted)]">
-                {notes.length}/4000
+                {notes.length}/4000 · {isNotesDirty ? "Unsaved changes" : "Saved"}
               </span>
               <button
                 type="button"
-                disabled={savingProfile}
-                onClick={() => void savePersonDetails()}
+                disabled={savingProfile || !isNotesDirty}
+                onClick={() => void saveNotes()}
                 className="min-h-[38px] rounded-xl bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
               >
                 {savingProfile ? "Saving..." : "Save Notes"}
@@ -1872,7 +1904,7 @@ export function SupporterProfileClient({
                             {rsvp.event.title}
                           </span>
                           <span className="rounded-full bg-[var(--brand-canvas)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-muted)] uppercase">
-                            {rsvp.status}
+                            {formatRsvpStatusLabel(rsvp.status)}
                           </span>
                         </div>
                         <p className="mt-1 text-xs text-[var(--brand-muted)]">
@@ -2187,6 +2219,75 @@ export function SupporterProfileClient({
             ))}
           </ul>
         )}
+      </section>
+
+      {/* External System IDs (secondary integration metadata) */}
+      <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
+        <h2 className="text-base font-bold text-[var(--brand-ink)]">
+          External System IDs
+        </h2>
+        <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
+          Optional identifiers linking this supporter to external campaign tools.
+        </p>
+        {needsFinancialMfaStepUp ? (
+          <p className="mt-2 text-xs text-amber-950">
+            Verify 2FA to view or edit <strong>ActBlue</strong> and{" "}
+            <strong>NGP</strong> IDs.
+          </p>
+        ) : null}
+        <div className="mt-3 space-y-2.5">
+          {visibleExternalSystems.map((sys) => {
+            const stored = externalIds.find((e) => e.system === sys);
+            const draftValue = (extDrafts[sys] ?? "").trim();
+            const isExtDirty = draftValue !== (stored?.external_id ?? "");
+            return (
+              <div
+                key={sys}
+                className="flex flex-wrap items-center gap-2 text-xs"
+              >
+                <label className="w-36 font-semibold text-[var(--brand-ink)]">
+                  {EXTERNAL_SYSTEM_LABELS[sys] ?? sys}
+                </label>
+                <input
+                  disabled={!canWrite}
+                  value={extDrafts[sys] ?? ""}
+                  onChange={(e) =>
+                    setExtDrafts((prev) => ({
+                      ...prev,
+                      [sys]: e.target.value,
+                    }))
+                  }
+                  placeholder="Not set"
+                  className="min-h-[36px] min-w-[160px] flex-1 rounded-lg border border-[var(--brand-border)] px-2.5 text-xs disabled:bg-neutral-100"
+                />
+                {canWrite ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={
+                        extBusySystem === sys || !draftValue || !isExtDirty
+                      }
+                      onClick={() => void handleSaveExternalId(sys)}
+                      className="min-h-[36px] rounded-lg bg-[var(--brand-primary)] px-3 font-semibold text-white disabled:opacity-40"
+                    >
+                      Save ID
+                    </button>
+                    {stored ? (
+                      <InlineConfirmButton
+                        label="Remove ID"
+                        confirmLabel={`Remove ${EXTERNAL_SYSTEM_LABELS[sys] ?? sys} ID`}
+                        abortLabel="Keep ID"
+                        busyLabel="Removing..."
+                        busy={extBusySystem === sys}
+                        onConfirm={() => handleDeleteExternalId(sys)}
+                      />
+                    ) : null}
+                  </>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
       </section>
     </div>
   );

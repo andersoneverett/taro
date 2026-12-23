@@ -667,8 +667,8 @@ export function CallingHubClient({
                 </h2>
                 <p className="text-xs text-[var(--brand-muted)]">
                   {activeMode === "volunteer_recruitment"
-                    ? "Financial donor segments are strictly blocked from recruitment queues."
-                    : "Donor pledges are saved as planned staff-only activities."}
+                    ? "Recruit supporters for upcoming shifts and events. Donor financial segments are excluded from recruitment queues."
+                    : "Candidate and principal fundraising calls. Pledges logged here are saved as planned staff-only activities."}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -781,6 +781,9 @@ export function CallingHubClient({
                     }
                     className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 text-sm"
                   />
+                  <p className="mt-1 text-[11px] text-[var(--brand-muted)]">
+                    Calls per supporter before stopping (1–10).
+                  </p>
                 </div>
                 {activeMode === "volunteer_recruitment" ? (
                   <div className="sm:col-span-2">
@@ -805,14 +808,19 @@ export function CallingHubClient({
                     </select>
                   </div>
                 ) : null}
-                <div className="flex items-end gap-2">
+                <div className="flex flex-col justify-end gap-1.5">
                   <button
                     type="submit"
                     disabled={creatingSession || !newSessionTitle.trim()}
-                    className="min-h-[44px] flex-1 rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+                    className="min-h-[44px] w-full rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
                   >
                     {creatingSession ? "Creating..." : "Create Session"}
                   </button>
+                  {!newSessionTitle.trim() ? (
+                    <p className="text-[11px] text-[var(--brand-muted)]">
+                      Enter a session title to create.
+                    </p>
+                  ) : null}
                 </div>
               </form>
             ) : null}
@@ -822,7 +830,7 @@ export function CallingHubClient({
                 <p>
                   {sessionQuery
                     ? "No calling sessions match your search."
-                    : `No ${activeMode === "volunteer_recruitment" ? "volunteer recruitment" : "call time"} sessions yet.`}
+                    : `No ${activeMode === "volunteer_recruitment" ? "volunteer recruitment" : "call time"} sessions yet. Create a session to start calling from a saved segment.`}
                 </p>
                 {canWrite && !sessionQuery ? (
                   <button
@@ -1112,7 +1120,7 @@ export function CallingHubClient({
                     className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm"
                   />
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="submit"
                     disabled={
@@ -1131,6 +1139,11 @@ export function CallingHubClient({
                   >
                     Cancel
                   </button>
+                  {!newScriptTitle.trim() || !newScriptBody.trim() ? (
+                    <p className="text-xs text-[var(--brand-muted)]">
+                      Enter both a script title and body to create.
+                    </p>
+                  ) : null}
                 </div>
               </form>
             ) : null}
@@ -1140,7 +1153,7 @@ export function CallingHubClient({
                 <p>
                   {scriptQuery
                     ? "No call scripts match your search."
-                    : `No ${showArchivedScripts ? "" : "active "}scripts for this mode yet.`}
+                    : `No ${showArchivedScripts ? "" : "active "}scripts for this mode yet. Create a script so callers have talking points during live sessions.`}
                 </p>
                 {canWrite && !scriptQuery ? (
                   <button

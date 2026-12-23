@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { InlineConfirmButton } from "@/components/inline-confirm-button";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import type {
   MergedOrgEmailTemplate,
   OrgEmailSettingsData,
@@ -25,6 +26,15 @@ interface PreviewResult {
   html: string;
   text: string;
 }
+
+const TOKEN_DESCRIPTIONS: Record<string, string> = {
+  first_name: "Volunteer's first name (e.g., Jordan)",
+  org_name: "Your workspace's public display name",
+  event_title: "Title of the event",
+  location: "Event address or virtual join instructions",
+  shift_time: "Formatted shift date and time window",
+  events_url: "Link to your workspace's upcoming public events page",
+};
 
 export function OrgEmailSettingsClient({
   orgSlug,
@@ -61,41 +71,116 @@ export function OrgEmailSettingsClient({
     [templates, selectedKey],
   );
 
-  const [subjectDraft, setSubjectDraft] = useState(
-    selected.subjectTemplate,
-  );
+  const [subjectDraft, setSubjectDraft] = useState(selected.subjectTemplate);
   const [bodyDraft, setBodyDraft] = useState(selected.bodyTemplate);
   const [activeField, setActiveField] = useState<"subject" | "body">("body");
+  const [pendingSwitchKey, setPendingSwitchKey] =
+    useState<EditableTemplateKey | null>(null);
+
+  const subjectInputRef = useRef<HTMLInputElement>(null);
+  const bodyTextareaRef = useRef<HTMLTextAreaElement>(null);
+
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [resettingTemplate, setResettingTemplate] = useState(false);
   const [templateError, setTemplateError] = useState<string | null>(null);
   const [templateFeedback, setTemplateFeedback] = useState<string | null>(null);
 
-  // Preview state
+  // Preview & test-send state
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [previewMode, setPreviewMode] = useState<"html" | "text">("html");
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [sendingTest, setSendingTest] = useState(false);
+  const [testSendFeedback, setTestSendFeedback] = useState<string | null>(null);
+  const [testSendError, setTestSendError] = useState<string | null>(null);
 
-  function selectTemplate(key: EditableTemplateKey) {
+  const isSettingsDirty =
+    canEdit &&
+    settings !== null &&
+    (followupsEnabled !== settings.postShiftFollowupsEnabled ||
+      digestEnabled !== settings.weeklyDigestEnabled);
+
+  const isTemplateDirty =
+    canEdit &&
+    (subjectDraft !== selected.subjectTemplate ||
+      bodyDraft !== selected.bodyTemplate);
+
+  useUnsavedChangesWarning(isSettingsDirty || isTemplateDirty);
+
+  const pendingTemplate = pendingSwitchKey
+    ? templates.find((t) => t.key === pendingSwitchKey) ?? null
+    : null;
+
+  function applyTemplateSelection(key: EditableTemplateKey) {
     const next = templates.find((t) => t.key === key);
     if (!next) return;
     setSelectedKey(key);
     setSubjectDraft(next.subjectTemplate);
     setBodyDraft(next.bodyTemplate);
+    setPendingSwitchKey(null);
     setTemplateError(null);
     setTemplateFeedback(null);
     setPreview(null);
     setPreviewError(null);
+    setTestSendFeedback(null);
+    setTestSendError(null);
+  }
+
+  function requestTemplateSwitch(key: EditableTemplateKey) {
+    if (key === selectedKey) return;
+    if (isTemplateDirty) {
+      setPendingSwitchKey(key);
+      return;
+    }
+    applyTemplateSelection(key);
+  }
+
+  function discardTemplateEdits() {
+    setSubjectDraft(selected.subjectTemplate);
+    setBodyDraft(selected.bodyTemplate);
+    setPendingSwitchKey(null);
+    setTemplateError(null);
+    setTemplateFeedback(null);
   }
 
   function insertVariable(token: string) {
     if (!canEdit) return;
     const snippet = `{{${token}}}`;
+
     if (activeField === "subject") {
-      setSubjectDraft((prev) => `${prev}${snippet}`.slice(0, 160));
+      const el = subjectInputRef.current;
+      const start = el?.selectionStart ?? subjectDraft.length;
+      const end = el?.selectionEnd ?? subjectDraft.length;
+      const next = (
+        subjectDraft.slice(0, start) +
+        snippet +
+        subjectDraft.slice(end)
+      ).slice(0, 160);
+      setSubjectDraft(next);
+      const nextCursor = Math.min(start + snippet.length, next.length);
+      requestAnimationFrame(() => {
+        if (subjectInputRef.current) {
+          subjectInputRef.current.focus();
+          subjectInputRef.current.setSelectionRange(nextCursor, nextCursor);
+        }
+      });
     } else {
-      setBodyDraft((prev) => `${prev}${snippet}`.slice(0, 4000));
+      const el = bodyTextareaRef.current;
+      const start = el?.selectionStart ?? bodyDraft.length;
+      const end = el?.selectionEnd ?? bodyDraft.length;
+      const next = (
+        bodyDraft.slice(0, start) +
+        snippet +
+        bodyDraft.slice(end)
+      ).slice(0, 4000);
+      setBodyDraft(next);
+      const nextCursor = Math.min(start + snippet.length, next.length);
+      requestAnimationFrame(() => {
+        if (bodyTextareaRef.current) {
+          bodyTextareaRef.current.focus();
+          bodyTextareaRef.current.setSelectionRange(nextCursor, nextCursor);
+        }
+      });
     }
   }
 
@@ -172,6 +257,7 @@ export function OrgEmailSettingsClient({
         setSubjectDraft(data.template.subjectTemplate);
         setBodyDraft(data.template.bodyTemplate);
       }
+      setPendingSwitchKey(null);
       setTemplateFeedback(`Saved custom template for ${selected.label}.`);
     } catch {
       setTemplateError("Network error while saving template.");
@@ -206,6 +292,7 @@ export function OrgEmailSettingsClient({
         setSubjectDraft(data.template.subjectTemplate);
         setBodyDraft(data.template.bodyTemplate);
       }
+      setPendingSwitchKey(null);
       setPreview(null);
       setTemplateFeedback(`Reset ${selected.label} back to system default.`);
     } catch {
@@ -250,7 +337,46 @@ export function OrgEmailSettingsClient({
     }
   }
 
+  async function handleSendTestEmail() {
+    if (!canEdit) return;
+    setSendingTest(true);
+    setTestSendError(null);
+    setTestSendFeedback(null);
+
+    try {
+      const res = await fetch(
+        `/api/orgs/${orgSlug}/email-templates/test-send`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            templateKey: selected.key,
+            subjectTemplate: subjectDraft,
+            bodyTemplate: bodyDraft,
+          }),
+        },
+      );
+      const data = (await res.json()) as {
+        error?: string;
+        sentTo?: string;
+      };
+      if (!res.ok) {
+        setTestSendError(data.error ?? "Failed to send test email.");
+        return;
+      }
+      setTestSendFeedback(
+        `Test email sent to ${data.sentTo ?? settings?.contactEmail ?? "your workspace contact email"}.`,
+      );
+    } catch {
+      setTestSendError("Network error while sending test email.");
+    } finally {
+      setSendingTest(false);
+    }
+  }
+
   const missingContactEmail = !settings?.contactEmail.trim();
+  const canSendTestEmail =
+    canEdit && !missingContactEmail && !settings?.contactEmailSuppressed;
 
   return (
     <div className="space-y-6">
@@ -276,14 +402,22 @@ export function OrgEmailSettingsClient({
 
       {/* Automation Settings Card */}
       <section className="overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
-        <div className="border-b border-[var(--brand-border)] bg-[var(--brand-surface)] px-6 py-4">
-          <h2 className="text-base font-bold text-[var(--brand-ink)]">
-            Automation Settings
-          </h2>
-          <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
-            Both automations default to OFF and respect volunteer unsubscribes
-            and global suppression rules.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--brand-border)] bg-[var(--brand-surface)] px-6 py-4">
+          <div>
+            <h2 className="text-base font-bold text-[var(--brand-ink)]">
+              Automation Settings
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
+              Both automations start off. Taro automatically skips anyone who
+              unsubscribed or whose email address previously bounced or marked
+              mail as spam.
+            </p>
+          </div>
+          {isSettingsDirty ? (
+            <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-950">
+              Unsaved changes
+            </span>
+          ) : null}
         </div>
 
         <div className="space-y-4 p-6">
@@ -292,10 +426,9 @@ export function OrgEmailSettingsClient({
               role="alert"
               className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
             >
-              Private contact email settings are not configured yet for this
-              organization. Ask an admin to save a{" "}
-              <strong>contact email</strong> in General
-              Settings before enabling automated follow-ups or digests.
+              No workspace contact email is saved yet. Ask an admin to add a{" "}
+              <strong>contact email</strong> in General Settings before enabling
+              automated follow-ups or digests.
             </div>
           ) : (
             <>
@@ -304,12 +437,11 @@ export function OrgEmailSettingsClient({
                   role="alert"
                   className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
                 >
-                  <strong>Delivery warning:</strong> Your organization&apos;s
-                  contact email ({" "}
-                  <code className="font-mono">{settings.contactEmail}</code>) is
-                  currently on the global suppression list (hard bounce or spam
-                  complaint). Weekly Coordinator Digests will be skipped until
-                  an admin updates the contact email in General Settings.
+                  <strong>Delivery paused for contact email:</strong>{" "}
+                  <code className="font-mono">{settings.contactEmail}</code>{" "}
+                  previously bounced or marked an email as spam. Update your
+                  contact email in General Settings to resume Weekly Coordinator
+                  Digests and test emails.
                 </div>
               ) : null}
 
@@ -318,8 +450,8 @@ export function OrgEmailSettingsClient({
                   role="alert"
                   className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
                 >
-                  A non-empty <strong>contact email</strong> is required in
-                  General Settings to send Weekly Coordinator Digests.
+                  Add a <strong>contact email</strong> in General Settings to
+                  receive Weekly Coordinator Digests and test emails.
                 </div>
               ) : null}
 
@@ -354,10 +486,10 @@ export function OrgEmailSettingsClient({
                       Post-Shift Follow-Ups
                     </span>
                     <span className="mt-0.5 block text-xs text-[var(--brand-muted)]">
-                      Sends thank-you emails to attended volunteers and
-                      re-engagement emails to no-shows 1–72 hours after a shift
-                      ends (at most once per volunteer per event day; enabling
-                      may send for shifts ended within the last 72 hours).
+                      Automatically emails attended volunteers a thank-you and
+                      no-shows a re-engagement invite 1–72 hours after their
+                      shift ends (at most once per volunteer per day; turning
+                      this on includes shifts that ended in the last 72 hours).
                     </span>
                   </span>
                 </label>
@@ -375,24 +507,31 @@ export function OrgEmailSettingsClient({
                       Weekly Coordinator Digest
                     </span>
                     <span className="mt-0.5 block text-xs text-[var(--brand-muted)]">
-                      Sends every Monday at 8:00 AM ({formatTimezoneLabel(orgTimezone)}) to{" "}
+                      Sends a Monday 8:00 AM ({formatTimezoneLabel(orgTimezone)})
+                      summary to{" "}
                       <code className="font-mono">
                         {settings.contactEmail || "your workspace contact email"}
                       </code>{" "}
-                      and stops 7 days after Election Day (enabling mid-week
-                      sends this week&apos;s digest on the next scheduled run).
+                      and stops automatically 7 days after Election Day.
                     </span>
                   </span>
                 </label>
 
                 {canEdit ? (
-                  <button
-                    type="submit"
-                    disabled={savingSettings}
-                    className="min-h-[44px] rounded-xl bg-[var(--brand-primary)] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
-                  >
-                    {savingSettings ? "Saving..." : "Save Automation Settings"}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="submit"
+                      disabled={savingSettings || !isSettingsDirty}
+                      className="min-h-[44px] rounded-xl bg-[var(--brand-primary)] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+                    >
+                      {savingSettings ? "Saving..." : "Save Automation Settings"}
+                    </button>
+                    {!isSettingsDirty ? (
+                      <span className="text-xs text-[var(--brand-muted)]">
+                        All changes saved
+                      </span>
+                    ) : null}
+                  </div>
                 ) : null}
               </form>
             </>
@@ -407,8 +546,9 @@ export function OrgEmailSettingsClient({
             Engagement Email Templates
           </h2>
           <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
-            Plain-text paragraphs with strict variable allowlists and automatic
-            HTML escaping.
+            Write plain-text paragraphs and insert supported variables. Event
+            logistics, calendar invites, and unsubscribe links are added
+            automatically.
           </p>
         </div>
 
@@ -421,7 +561,7 @@ export function OrgEmailSettingsClient({
                 <button
                   key={tpl.key}
                   type="button"
-                  onClick={() => selectTemplate(tpl.key)}
+                  onClick={() => requestTemplateSwitch(tpl.key)}
                   className={`w-full rounded-xl border p-3 text-left transition-colors ${
                     active
                       ? "border-[var(--brand-primary)] bg-[var(--brand-surface)]"
@@ -431,6 +571,7 @@ export function OrgEmailSettingsClient({
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-sm font-semibold text-[var(--brand-ink)]">
                       {tpl.label}
+                      {active && isTemplateDirty ? " •" : ""}
                     </span>
                     <span
                       className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
@@ -450,14 +591,42 @@ export function OrgEmailSettingsClient({
             })}
 
             <div className="mt-4 rounded-xl border border-dashed border-[var(--brand-border)] bg-[var(--brand-canvas)] p-3 text-[11px] leading-relaxed text-[var(--brand-muted)]">
-              RSVP confirmation resends,
-              shift changes, and cancelation notices always use standard system
-              copy so logistics stay reliable.
+              RSVP confirmation resends, shift changes, and cancelation notices
+              always use standard system copy so logistics stay reliable.
             </div>
           </aside>
 
           {/* Right Pane: Editor & Sandboxed Preview */}
           <div className="space-y-5 p-6">
+            {pendingTemplate ? (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+              >
+                <span>
+                  You have unsaved edits to{" "}
+                  <strong>{selected.label}</strong>. Switch to{" "}
+                  <strong>{pendingTemplate.label}</strong> and discard them?
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => applyTemplateSelection(pendingTemplate.key)}
+                    className="min-h-[36px] rounded-lg bg-amber-900 px-3.5 text-xs font-semibold text-white hover:bg-amber-800"
+                  >
+                    Discard &amp; Switch
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingSwitchKey(null)}
+                    className="min-h-[36px] rounded-lg border border-amber-300 bg-white px-3.5 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+                  >
+                    Keep Editing
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-lg font-bold text-[var(--brand-ink)]">
@@ -467,15 +636,22 @@ export function OrgEmailSettingsClient({
                   {selected.category}
                 </p>
               </div>
-              <span
-                className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${
-                  selected.isCustomized
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                    : "border-[var(--brand-border)] bg-[var(--brand-canvas)] text-[var(--brand-muted)]"
-                }`}
-              >
-                {selected.isCustomized ? "Customized" : "Default"}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {isTemplateDirty ? (
+                  <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-950">
+                    Unsaved changes
+                  </span>
+                ) : null}
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${
+                    selected.isCustomized
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                      : "border-[var(--brand-border)] bg-[var(--brand-canvas)] text-[var(--brand-muted)]"
+                  }`}
+                >
+                  {selected.isCustomized ? "Customized" : "Default"}
+                </span>
+              </div>
             </div>
 
             {templateError ? (
@@ -494,6 +670,22 @@ export function OrgEmailSettingsClient({
                 {templateFeedback}
               </div>
             ) : null}
+            {testSendError ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+              >
+                {testSendError}
+              </div>
+            ) : null}
+            {testSendFeedback ? (
+              <div
+                role="status"
+                className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+              >
+                {testSendFeedback}
+              </div>
+            ) : null}
 
             <form onSubmit={handleSaveTemplate} className="space-y-4">
               <div>
@@ -509,6 +701,7 @@ export function OrgEmailSettingsClient({
                   </span>
                 </div>
                 <input
+                  ref={subjectInputRef}
                   id="tpl-subject"
                   type="text"
                   maxLength={160}
@@ -534,6 +727,7 @@ export function OrgEmailSettingsClient({
                   </span>
                 </div>
                 <textarea
+                  ref={bodyTextareaRef}
                   id="tpl-body"
                   rows={7}
                   maxLength={4000}
@@ -546,31 +740,44 @@ export function OrgEmailSettingsClient({
                 />
               </div>
 
-              <div>
+              <div className="space-y-2.5 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
                 <p className="text-xs font-semibold text-[var(--brand-ink)]">
-                  Insert Variable{" "}
+                  Insert Variable at Cursor{" "}
                   <span className="font-normal text-[var(--brand-muted)]">
                     (inserts into {activeField})
                   </span>
                 </p>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2">
                   {selected.allowedTokens.map((token) => (
                     <button
                       key={token}
                       type="button"
                       disabled={!canEdit}
                       onClick={() => insertVariable(token)}
+                      title={TOKEN_DESCRIPTIONS[token] ?? token}
                       className="rounded-full border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3 py-1 font-mono text-xs font-semibold text-[var(--brand-primary)] hover:border-[var(--brand-primary)] disabled:opacity-50"
                     >
                       {`{{${token}}}`}
                     </button>
                   ))}
                 </div>
+                <dl className="grid gap-1.5 border-t border-[var(--brand-border)] pt-2.5 text-xs sm:grid-cols-2">
+                  {selected.allowedTokens.map((token) => (
+                    <div key={token} className="flex items-baseline gap-1.5">
+                      <dt className="shrink-0 font-mono font-semibold text-[var(--brand-primary)]">
+                        {`{{${token}}}`}
+                      </dt>
+                      <dd className="text-[var(--brand-muted)]">
+                        — {TOKEN_DESCRIPTIONS[token] ?? token}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
 
               <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
                 <p className="text-xs font-bold tracking-wider text-[var(--brand-muted)] uppercase">
-                  Non-Removable System Blocks
+                  Automatically Included Blocks
                 </p>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[var(--brand-ink)]">
                   {selected.systemBlocks.map((block) => (
@@ -584,11 +791,21 @@ export function OrgEmailSettingsClient({
                   <>
                     <button
                       type="submit"
-                      disabled={savingTemplate}
+                      disabled={savingTemplate || !isTemplateDirty}
                       className="min-h-[44px] rounded-xl bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
                     >
                       {savingTemplate ? "Saving..." : "Save Template"}
                     </button>
+                    {isTemplateDirty ? (
+                      <button
+                        type="button"
+                        disabled={savingTemplate}
+                        onClick={discardTemplateEdits}
+                        className="min-h-[44px] rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-50"
+                      >
+                        Discard Changes
+                      </button>
+                    ) : null}
                     <InlineConfirmButton
                       label="Reset Template"
                       confirmLabel="Reset template — your custom copy is deleted"
@@ -611,7 +828,28 @@ export function OrgEmailSettingsClient({
                 >
                   {loadingPreview ? "Rendering..." : "Preview Email"}
                 </button>
+
+                {canEdit ? (
+                  <button
+                    type="button"
+                    disabled={sendingTest || !canSendTestEmail}
+                    onClick={() => void handleSendTestEmail()}
+                    className="min-h-[44px] rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-50"
+                  >
+                    {sendingTest ? "Sending Test..." : "Send Test Email"}
+                  </button>
+                ) : null}
               </div>
+
+              {canEdit ? (
+                <p className="text-xs text-[var(--brand-muted)]">
+                  {canSendTestEmail
+                    ? `Send Test Email delivers a sample copy to ${settings?.contactEmail}.`
+                    : missingContactEmail
+                      ? "Add a workspace contact email in General Settings to enable Send Test Email."
+                      : "Update your blocked contact email in General Settings to enable Send Test Email."}
+                </p>
+              ) : null}
             </form>
 
             {previewError ? (

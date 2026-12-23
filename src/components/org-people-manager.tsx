@@ -8,6 +8,8 @@ import {
   formatPhoneDisplay,
   formatPipelineStageLabel,
   formatShortDate,
+  formatShowRateDisplay,
+  resolveEffectivePipelineStage,
 } from "@/lib/ui/format";
 
 export interface SupporterSummaryStats {
@@ -844,14 +846,38 @@ export function OrgPeopleManager({
               {summary.pledged_donors === 1 ? "" : "s"} with planned pledges
             </p>
           </div>
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-5 py-4 shadow-sm">
-            <p className="text-xs font-bold tracking-wider text-emerald-900 uppercase">
+          <div
+            className={`rounded-2xl border px-5 py-4 shadow-sm ${
+              summary.fulfilled_total_cents > 0
+                ? "border-emerald-200 bg-emerald-50/70"
+                : "border-[var(--brand-border)] bg-white"
+            }`}
+          >
+            <p
+              className={`text-xs font-bold tracking-wider uppercase ${
+                summary.fulfilled_total_cents > 0
+                  ? "text-emerald-900"
+                  : "text-[var(--brand-muted)]"
+              }`}
+            >
               Fulfilled Pledges
             </p>
-            <p className="mt-1 text-2xl font-bold text-emerald-950">
+            <p
+              className={`mt-1 text-2xl font-bold ${
+                summary.fulfilled_total_cents > 0
+                  ? "text-emerald-950"
+                  : "text-[var(--brand-ink)]"
+              }`}
+            >
               {formatCurrency(summary.fulfilled_total_cents)}
             </p>
-            <p className="text-xs text-emerald-900">
+            <p
+              className={`text-xs ${
+                summary.fulfilled_total_cents > 0
+                  ? "text-emerald-900"
+                  : "text-[var(--brand-muted)]"
+              }`}
+            >
               {summary.fulfilled_donors ?? 0} donor
               {summary.fulfilled_donors === 1 ? "" : "s"} fulfilled
             </p>
@@ -1407,7 +1433,12 @@ export function OrgPeopleManager({
                         {person.first_name} {person.last_name}
                       </Link>
                       <span className="inline-flex rounded-full border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-muted)]">
-                        {formatPipelineStageLabel(person.pipeline_stage)}
+                        {formatPipelineStageLabel(
+                          resolveEffectivePipelineStage(
+                            person.pipeline_stage,
+                            person.attended_count,
+                          ),
+                        )}
                       </span>
                       {person.is_repeat_volunteer ? (
                         <span className="inline-flex rounded-full border border-[var(--brand-primary)]/35 bg-[var(--brand-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--brand-primary-hover)] uppercase">
@@ -1452,11 +1483,17 @@ export function OrgPeopleManager({
                       <span className="rounded-md bg-[var(--brand-canvas)] px-2 py-0.5 font-medium text-[var(--brand-ink)]">
                         Attended: {person.attended_count}
                       </span>
-                      {person.show_rate !== null ? (
-                        <span className="rounded-md bg-[var(--brand-canvas)] px-2 py-0.5 font-medium text-[var(--brand-ink)]">
-                          Show Rate: {Math.round(person.show_rate * 100)}%
-                        </span>
-                      ) : null}
+                      {(() => {
+                        const sr = formatShowRateDisplay(
+                          person.attended_count,
+                          person.no_show_count,
+                        );
+                        return sr ? (
+                          <span className="rounded-md bg-[var(--brand-canvas)] px-2 py-0.5 font-medium text-[var(--brand-ink)]">
+                            Show Rate: {sr.value} ({sr.shortDetail})
+                          </span>
+                        ) : null;
+                      })()}
                       <span className="rounded-md bg-[var(--brand-canvas)] px-2 py-0.5 font-medium text-[var(--brand-ink)]">
                         Upcoming: {person.upcoming_rsvp_count}
                       </span>

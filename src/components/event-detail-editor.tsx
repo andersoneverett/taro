@@ -8,6 +8,7 @@ import {
   type RosterRsvpItem,
 } from "@/components/event-checkin-roster";
 import { InlineConfirmButton } from "@/components/inline-confirm-button";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import {
   formatEventStatusLabel,
   formatEventTypeLabel,
@@ -128,8 +129,52 @@ export function EventDetailEditor({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [pendingTabSwitch, setPendingTabSwitch] = useState<"checkin" | null>(null);
 
   const locked = isReadOnly || eventData.status === "cancelled";
+  const savedStatus: "draft" | "published" =
+    eventData.status === "published" ? "published" : "draft";
+
+  const isDetailsDirty =
+    !locked &&
+    (title !== eventData.title ||
+      description !== eventData.description ||
+      eventType !== eventData.event_type ||
+      locationType !== eventData.location_type ||
+      addressText !== (eventData.address_text ?? "") ||
+      addressPublic !== eventData.address_public ||
+      joinUrl !== (eventData.join_url ?? "") ||
+      visibility !== eventData.visibility ||
+      status !== savedStatus ||
+      hostName !== (eventData.host_name ?? ""));
+
+  const isDirty = !locked && (isDetailsDirty || editingShiftId !== null);
+  useUnsavedChangesWarning(isDirty);
+
+  function resetEventDetailsDraft() {
+    setTitle(eventData.title);
+    setDescription(eventData.description);
+    setEventType(eventData.event_type);
+    setLocationType(eventData.location_type);
+    setAddressText(eventData.address_text ?? "");
+    setAddressPublic(eventData.address_public);
+    setJoinUrl(eventData.join_url ?? "");
+    setVisibility(eventData.visibility);
+    setStatus(savedStatus);
+    setHostName(eventData.host_name ?? "");
+    setEditingShiftId(null);
+    setPendingTabSwitch(null);
+  }
+
+  function requestTabChange(nextTab: "checkin" | "edit") {
+    if (nextTab === activeTab) return;
+    if (activeTab === "edit" && nextTab === "checkin" && isDirty) {
+      setPendingTabSwitch("checkin");
+      return;
+    }
+    setPendingTabSwitch(null);
+    setActiveTab(nextTab);
+  }
 
   async function reloadEvent() {
     const res = await fetch(`/api/orgs/${orgSlug}/events/${eventData.id}`, {
@@ -409,12 +454,12 @@ export function EventDetailEditor({
         ) : null}
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-[var(--brand-border)] pb-3" role="tablist">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--brand-border)] pb-3" role="tablist">
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === "checkin"}
-          onClick={() => setActiveTab("checkin")}
+          onClick={() => requestTabChange("checkin")}
           className={`min-h-[44px] rounded-lg px-4 text-sm font-semibold transition-colors ${
             activeTab === "checkin"
               ? "bg-[var(--brand-primary)] text-white"
@@ -427,16 +472,46 @@ export function EventDetailEditor({
           type="button"
           role="tab"
           aria-selected={activeTab === "edit"}
-          onClick={() => setActiveTab("edit")}
+          onClick={() => requestTabChange("edit")}
           className={`min-h-[44px] rounded-lg px-4 text-sm font-semibold transition-colors ${
             activeTab === "edit"
               ? "bg-[var(--brand-primary)] text-white"
               : "bg-white text-[var(--brand-ink)] border border-[var(--brand-border)] hover:bg-[var(--brand-surface)]"
           }`}
         >
-          Edit Event &amp; Shifts
+          Edit Event &amp; Shifts{isDirty ? " •" : ""}
         </button>
       </div>
+
+      {pendingTabSwitch ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+        >
+          <span>
+            You have unsaved changes on this event. Switch to Check-In &amp; Roster and discard them?
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                resetEventDetailsDraft();
+                setActiveTab(pendingTabSwitch);
+              }}
+              className="min-h-[36px] rounded-lg bg-amber-900 px-3.5 text-xs font-semibold text-white hover:bg-amber-800"
+            >
+              Discard &amp; Switch
+            </button>
+            <button
+              type="button"
+              onClick={() => setPendingTabSwitch(null)}
+              className="min-h-[36px] rounded-lg border border-amber-300 bg-white px-3.5 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+            >
+              Keep Editing
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {activeTab === "checkin" ? (
         <EventCheckInRoster
@@ -463,7 +538,14 @@ export function EventDetailEditor({
           ) : null}
 
           <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-[var(--brand-ink)]">Event Details</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-[var(--brand-ink)]">Event Details</h2>
+              {isDetailsDirty ? (
+                <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-950">
+                  Unsaved changes
+                </span>
+              ) : null}
+            </div>
             <form onSubmit={handleSave} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label className="block text-sm font-medium">Title</label>
@@ -586,14 +668,28 @@ export function EventDetailEditor({
                   className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
                 <button
                   type="submit"
-                  disabled={locked || busy === "save"}
-                  className="rounded-lg bg-[var(--brand-primary)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                  disabled={locked || busy === "save" || !isDetailsDirty}
+                  className="min-h-[44px] rounded-lg bg-[var(--brand-primary)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   {busy === "save" ? "Saving..." : "Save Event"}
                 </button>
+                {isDetailsDirty ? (
+                  <button
+                    type="button"
+                    disabled={busy === "save"}
+                    onClick={resetEventDetailsDraft}
+                    className="min-h-[44px] rounded-lg border border-[var(--brand-border)] bg-white px-4 text-sm font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-50"
+                  >
+                    Discard Changes
+                  </button>
+                ) : !locked ? (
+                  <span className="text-xs text-[var(--brand-muted)]">
+                    All changes saved
+                  </span>
+                ) : null}
               </div>
             </form>
 

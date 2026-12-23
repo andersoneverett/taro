@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import {
   computeTurnoutScenarios,
   computeWinPlanSummary,
@@ -142,6 +143,36 @@ export function WinPlanClient({
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const formEditable = canEdit && !isSuspended;
+
+  const isDirty =
+    formEditable &&
+    (electionDate !== savedSettings.electionDate ||
+      campaignStartDate !== (savedSettings.campaignStartDate ?? "") ||
+      registeredVoters !== String(savedSettings.registeredVoters) ||
+      expectedTurnoutPct !== toPctInput(savedSettings.expectedTurnoutPct) ||
+      winThresholdPct !== toPctInput(savedSettings.winThresholdPct) ||
+      baselineSupportPct !== toPctInput(savedSettings.baselineSupportPct) ||
+      targetContactRate !== toPctInput(savedSettings.targetContactRate) ||
+      targetSupportIdRate !== toPctInput(savedSettings.targetSupportIdRate) ||
+      targetContactsPerShift !== String(savedSettings.targetContactsPerShift) ||
+      supportIdBuffer !== String(savedSettings.supportIdBuffer));
+
+  useUnsavedChangesWarning(isDirty);
+
+  function handleDiscardChanges() {
+    setElectionDate(savedSettings.electionDate);
+    setCampaignStartDate(savedSettings.campaignStartDate ?? "");
+    setRegisteredVoters(String(savedSettings.registeredVoters));
+    setExpectedTurnoutPct(toPctInput(savedSettings.expectedTurnoutPct));
+    setWinThresholdPct(toPctInput(savedSettings.winThresholdPct));
+    setBaselineSupportPct(toPctInput(savedSettings.baselineSupportPct));
+    setTargetContactRate(toPctInput(savedSettings.targetContactRate));
+    setTargetSupportIdRate(toPctInput(savedSettings.targetSupportIdRate));
+    setTargetContactsPerShift(String(savedSettings.targetContactsPerShift));
+    setSupportIdBuffer(String(savedSettings.supportIdBuffer));
+    setError(null);
+    setFeedback(null);
+  }
 
   const previewSettings = useMemo<WinPlanSettingsInput>(() => {
     const voters = Math.max(
@@ -378,7 +409,7 @@ export function WinPlanClient({
           <p className="mt-1 text-xs text-[var(--brand-muted)]">
             {canEdit
               ? "Review or adjust the numbers below and click Save Win Plan to store your campaign targets."
-              : "Showing default planning benchmarks. An organization admin or platform operator can save your official Win Plan."}
+              : "Showing default planning benchmarks. A workspace admin can save your official Win Plan."}
           </p>
         </div>
       ) : null}
@@ -673,17 +704,24 @@ export function WinPlanClient({
 
       {/* Goal & Benchmark Form */}
       <section className="overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
-        <div className="border-b border-[var(--brand-border)] bg-[var(--brand-surface)] px-6 py-4">
-          <h2 className="text-base font-bold text-[var(--brand-ink)]">
-            Goal &amp; Benchmark Settings
-          </h2>
-          <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
-            {canEdit
-              ? isSuspended
-                ? "Organization is suspended — Win Plan settings are read-only."
-                : "Changes update the worksheet preview live. Click Save Win Plan to persist."
-              : "Read-only view. Organization admins and platform operators manage Win Plan settings."}
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--brand-border)] bg-[var(--brand-surface)] px-6 py-4">
+          <div>
+            <h2 className="text-base font-bold text-[var(--brand-ink)]">
+              Goal &amp; Benchmark Settings
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
+              {canEdit
+                ? isSuspended
+                  ? "Workspace is suspended — Win Plan settings are read-only."
+                  : "Changes update the worksheet preview live. Click Save Win Plan to save."
+                : "Read-only view. Workspace admins manage Win Plan settings."}
+            </p>
+          </div>
+          {isDirty ? (
+            <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-950">
+              Unsaved changes
+            </span>
+          ) : null}
         </div>
 
         <form onSubmit={handleSave} className="space-y-5 p-6">
@@ -917,11 +955,25 @@ export function WinPlanClient({
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="submit"
-                disabled={!formEditable || saving}
+                disabled={!formEditable || saving || (!isDirty && !savedIsDefault)}
                 className="min-h-[44px] rounded-xl bg-[var(--brand-primary)] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Save Win Plan"}
               </button>
+              {isDirty ? (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleDiscardChanges}
+                  className="min-h-[44px] rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-50"
+                >
+                  Discard Changes
+                </button>
+              ) : !savedIsDefault ? (
+                <span className="text-xs text-[var(--brand-muted)]">
+                  All changes saved
+                </span>
+              ) : null}
             </div>
           ) : null}
         </form>

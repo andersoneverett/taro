@@ -415,3 +415,40 @@ export function nextSensibleDaytimeShift(now: Date = new Date()): {
     ends_at: fmt(end),
   };
 }
+
+/**
+ * Ensures supporters who have already attended at least one shift are never
+ * displayed as "prospect" when their stored pipeline stage hasn't been manually
+ * promoted yet.
+ */
+export function resolveEffectivePipelineStage(
+  storedStage: string | null | undefined,
+  attendedCount: number,
+): string {
+  const normalized = (storedStage ?? "prospect").trim().toLowerCase() || "prospect";
+  if (normalized === "prospect" && attendedCount > 0) {
+    return "active";
+  }
+  return normalized;
+}
+
+/**
+ * Formats a supporter's attendance show rate with explicit denominator.
+ * Returns null at zero resolved shifts (attended + no-show === 0) so UIs
+ * never render a misleading "0%" show rate for brand-new or upcoming volunteers.
+ */
+export function formatShowRateDisplay(
+  attendedCount: number,
+  noShowCount: number,
+): { value: string; detail: string; shortDetail: string } | null {
+  const totalResolved = Math.max(0, attendedCount) + Math.max(0, noShowCount);
+  if (totalResolved === 0) {
+    return null;
+  }
+  const pct = Math.round((Math.max(0, attendedCount) / totalResolved) * 100);
+  return {
+    value: `${pct}%`,
+    detail: `${attendedCount} of ${totalResolved} ${pluralize(totalResolved, "shift")}`,
+    shortDetail: `${attendedCount}/${totalResolved}`,
+  };
+}
