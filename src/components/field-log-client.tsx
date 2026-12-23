@@ -61,7 +61,7 @@ const ACTIVITY_BADGE_CLASSES: Record<FieldLogActivityType, string> = {
   canvass: "border-emerald-300 bg-emerald-50 text-emerald-900",
   phonebank:
     "border-[var(--brand-border)] bg-[var(--brand-surface)] text-[var(--brand-primary)]",
-  textbank: "border-sky-300 bg-sky-50 text-sky-900",
+  textbank: "border-[var(--brand-border-strong)] bg-[var(--brand-surface)] text-[var(--brand-primary-hover)]",
   other: "border-neutral-300 bg-neutral-100 text-neutral-800",
 };
 

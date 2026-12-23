@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hasAccessibleBrandSurfaceContrast } from "@/lib/ui/format";
 
 export const RESERVED_ORG_SLUGS = new Set([
   "admin",
@@ -43,7 +44,11 @@ export const brandColorSchema = z
   .string()
   .trim()
   .regex(HEX_COLOR_REGEX, "Brand color must be a 6-digit hex code (e.g. #5B3E8C)")
-  .transform((value) => value.toUpperCase());
+  .transform((value) => value.toUpperCase())
+  .refine((value) => hasAccessibleBrandSurfaceContrast(value), {
+    message:
+      "Choose a darker brand color so public headers and buttons stay clearly visible against light backgrounds.",
+  });
 
 export const timezoneSchema = z
   .string()

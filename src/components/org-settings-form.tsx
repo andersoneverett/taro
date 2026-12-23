@@ -1,7 +1,13 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { COMMON_TIMEZONES, formatTimezoneLabel } from "@/lib/ui/format";
+import {
+  COMMON_TIMEZONES,
+  formatTimezoneLabel,
+  getContrastInk,
+  getContrastRatio,
+  hasAccessibleBrandSurfaceContrast,
+} from "@/lib/ui/format";
 
 interface OrgSettingsFormProps {
   orgSlug: string;
@@ -31,13 +37,26 @@ export function OrgSettingsForm({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const validHex = /^#[0-9A-Fa-f]{6}$/.test(brandColor.trim());
+  const normalizedColor = brandColor.trim().toUpperCase();
+  const validHex = /^#[0-9A-F]{6}$/.test(normalizedColor);
+  const previewColor = validHex ? normalizedColor : "#5B3E8C";
+  const previewInk = getContrastInk(previewColor);
+  const surfaceContrast = validHex ? getContrastRatio(normalizedColor, "#FFFFFF") : null;
+  const meetsContrastFloor = validHex && hasAccessibleBrandSurfaceContrast(normalizedColor);
+  const validLogoUrl = logoUrl.trim().startsWith("https://") ? logoUrl.trim() : null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSuspended) {
       return;
     }
+    if (validHex && !meetsContrastFloor) {
+      setError(
+        "Choose a darker brand color so public headers and buttons stay clearly visible against light backgrounds.",
+      );
+      return;
+    }
+
     setSaving(true);
     setError(null);
     setFeedback(null);
@@ -48,7 +67,7 @@ export function OrgSettingsForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          brand_color: brandColor,
+          brand_color: normalizedColor,
           timezone,
           contact_email: contactEmail,
           logo_url: logoUrl || null,
@@ -57,7 +76,7 @@ export function OrgSettingsForm({
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setError(data.error ?? "Failed to update settings.");
+        setError(data.error ?? "Could not save workspace settings.");
         return;
       }
       setFeedback("Workspace settings saved.");
@@ -74,47 +93,128 @@ export function OrgSettingsForm({
       className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2"
     >
       <div>
-        <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+        <label
+          htmlFor="settings-name"
+          className="block text-xs font-semibold text-[var(--brand-ink)]"
+        >
           Workspace Name
         </label>
         <input
+          id="settings-name"
           required
           disabled={isSuspended}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
+          className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
         />
       </div>
       <div>
-        <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-          Brand Color (hex)
+        <label
+          htmlFor="settings-brand-color"
+          className="block text-xs font-semibold text-[var(--brand-ink)]"
+        >
+          Brand Color
         </label>
         <div className="mt-1 flex items-center gap-2">
-          <span
-            className="h-[44px] w-[44px] shrink-0 rounded-xl border border-[var(--brand-border)] shadow-inner"
-            style={{ backgroundColor: validHex ? brandColor : "#5B3E8C" }}
-            aria-hidden="true"
+          <input
+            type="color"
+            aria-label="Pick brand color"
+            disabled={isSuspended}
+            value={previewColor}
+            onChange={(e) => setBrandColor(e.target.value.toUpperCase())}
+            className="h-[44px] w-[48px] shrink-0 cursor-pointer rounded-xl border border-[var(--brand-border-strong)] bg-white p-1 disabled:cursor-not-allowed"
           />
           <input
+            id="settings-brand-color"
             required
             disabled={isSuspended}
             value={brandColor}
             onChange={(e) => setBrandColor(e.target.value)}
             placeholder="#5B3E8C"
-            className="min-h-[44px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 font-mono text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
+            className="min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3.5 font-mono text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
           />
         </div>
+        {validHex && !meetsContrastFloor ? (
+          <p className="mt-1 text-xs font-semibold text-red-800">
+            Too light ({surfaceContrast?.toFixed(1)}:1 vs white). Choose a darker shade (at least 3.0:1).
+          </p>
+        ) : validHex ? (
+          <p className="mt-1 text-xs text-[var(--brand-muted)]">
+            Accessible contrast ({surfaceContrast?.toFixed(1)}:1 vs white).
+          </p>
+        ) : null}
       </div>
+
+      {/* Live public header & button preview */}
+      <div className="rounded-2xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 sm:col-span-2">
+        <p className="text-xs font-bold tracking-wider text-[var(--brand-muted)] uppercase">
+          Live Public Page Preview
+        </p>
+        <div className="mt-3 overflow-hidden rounded-xl border border-[var(--brand-border)] bg-white shadow-sm">
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
+            style={{ backgroundColor: previewColor, color: previewInk }}
+          >
+            <div className="flex items-center gap-3">
+              {validLogoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={validLogoUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className="h-9 w-9 shrink-0 rounded-lg border border-black/15 bg-white object-contain p-0.5"
+                />
+              ) : (
+                <span
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-current/25 text-sm font-bold"
+                  aria-hidden="true"
+                >
+                  {(name.trim() || "T").slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <div>
+                <p className="text-sm font-bold leading-tight">
+                  {name.trim() || "Your Workspace"}
+                </p>
+                <p className="text-xs opacity-85">Upcoming volunteer events</p>
+              </div>
+            </div>
+            <span
+              className="inline-flex min-h-[36px] items-center rounded-lg px-3.5 text-xs font-semibold shadow-sm"
+              style={{
+                backgroundColor: previewInk === "#FFFFFF" ? "#FFFFFF" : "#1B1426",
+                color: previewInk === "#FFFFFF" ? previewColor : "#FFFFFF",
+              }}
+            >
+              Sign Up for a Shift
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3 px-5 py-3 text-xs text-[var(--brand-muted)]">
+            <span>Public RSVP button preview</span>
+            <span
+              className="inline-flex min-h-[34px] items-center rounded-lg px-3.5 text-xs font-semibold shadow-sm"
+              style={{ backgroundColor: previewColor, color: previewInk }}
+            >
+              Confirm RSVP
+            </span>
+          </div>
+        </div>
+      </div>
+
       <div>
-        <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+        <label
+          htmlFor="settings-timezone"
+          className="block text-xs font-semibold text-[var(--brand-ink)]"
+        >
           Time Zone
         </label>
         <select
+          id="settings-timezone"
           required
           disabled={isSuspended}
           value={timezone}
           onChange={(e) => setTimezone(e.target.value)}
-          className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
+          className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
         >
           {!COMMON_TIMEZONES.some((tz) => tz.value === timezone) ? (
             <option value={timezone}>{formatTimezoneLabel(timezone)}</option>
@@ -127,49 +227,64 @@ export function OrgSettingsForm({
         </select>
       </div>
       <div>
-        <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+        <label
+          htmlFor="settings-contact-email"
+          className="block text-xs font-semibold text-[var(--brand-ink)]"
+        >
           Contact Email
         </label>
         <input
+          id="settings-contact-email"
           type="email"
           required
           disabled={isSuspended}
           value={contactEmail}
           onChange={(e) => setContactEmail(e.target.value)}
-          className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
+          className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
         />
       </div>
       <div>
-        <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+        <label
+          htmlFor="settings-logo-url"
+          className="block text-xs font-semibold text-[var(--brand-ink)]"
+        >
           Logo URL (https://)
         </label>
         <input
+          id="settings-logo-url"
           type="url"
           disabled={isSuspended}
           value={logoUrl}
           onChange={(e) => setLogoUrl(e.target.value)}
           placeholder="https://example.org/logo.png"
-          className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
+          className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
         />
+        <p className="mt-1 text-xs text-[var(--brand-muted)]">
+          Displayed in the portal header and your public event pages.
+        </p>
       </div>
       <div>
-        <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+        <label
+          htmlFor="settings-donate-url"
+          className="block text-xs font-semibold text-[var(--brand-ink)]"
+        >
           External Donate URL (https://)
         </label>
         <input
+          id="settings-donate-url"
           type="url"
           disabled={isSuspended}
           value={donateUrl}
           onChange={(e) => setDonateUrl(e.target.value)}
           placeholder="https://secure.example.org/donate"
-          className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
+          className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
         />
       </div>
 
       {error ? (
         <p
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 sm:col-span-2"
+          className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-950 sm:col-span-2"
         >
           {error}
         </p>
@@ -178,7 +293,7 @@ export function OrgSettingsForm({
       {feedback ? (
         <p
           role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950 sm:col-span-2"
+          className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-950 sm:col-span-2"
         >
           {feedback}
         </p>
@@ -187,8 +302,8 @@ export function OrgSettingsForm({
       <div className="pt-1 sm:col-span-2">
         <button
           type="submit"
-          disabled={isSuspended || saving}
-          className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+          disabled={isSuspended || saving || (validHex && !meetsContrastFloor)}
+          className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-60"
         >
           {saving ? "Saving..." : "Save Settings"}
         </button>

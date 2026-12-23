@@ -31,11 +31,11 @@ export interface InlineConfirmButtonProps {
 
 const TRIGGER_STYLES: Record<"danger" | "warning" | "neutral", string> = {
   danger:
-    "border border-red-200 bg-red-50 text-red-800 hover:bg-red-100 disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-500",
+    "border border-red-200 bg-red-50 text-red-800 hover:bg-red-100 disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-700",
   warning:
-    "border border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-500",
+    "border border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-700",
   neutral:
-    "border border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-100 disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-500",
+    "border border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-100 disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-700",
 };
 
 const CONFIRM_STYLES: Record<"danger" | "warning" | "neutral", string> = {

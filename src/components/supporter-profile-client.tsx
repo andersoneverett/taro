@@ -971,7 +971,7 @@ export function SupporterProfileClient({
                 {person.pipeline_stage ?? "prospect"}
               </span>
               {reliability.is_repeat_volunteer ? (
-                <span className="inline-flex rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-[10px] font-bold text-purple-900 uppercase">
+                <span className="inline-flex rounded-full border border-[var(--brand-primary)]/35 bg-[var(--brand-surface)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--brand-primary-hover)] uppercase">
                   Repeat Volunteer
                 </span>
               ) : null}

@@ -26,7 +26,7 @@ export default async function OrgDashboardLayout({
   const admin = createSupabaseAdminClient();
   const { data: org } = await admin
     .from("orgs")
-    .select("id, name, slug, brand_color, status")
+    .select("id, name, slug, brand_color, logo_url, status")
     .eq("slug", orgSlug.toLowerCase())
     .maybeSingle();
 
@@ -62,6 +62,7 @@ export default async function OrgDashboardLayout({
         orgSlug={org.slug}
         orgName={org.name}
         brandColor={org.brand_color}
+        logoUrl={org.logo_url}
         role={displayRole}
         isPlatformAdmin={displayRole !== "supporter" && auth.isPlatformAdmin}
       />

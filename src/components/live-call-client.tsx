@@ -765,7 +765,7 @@ export function LiveCallClient({
                         key={sh.id}
                         className={`flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-2 text-xs ${
                           isFull
-                            ? "border-neutral-200 bg-neutral-100 text-neutral-500"
+                            ? "border-neutral-300 bg-neutral-100 text-neutral-700"
                             : selectedShiftId === sh.id
                               ? "border-[var(--brand-primary)] bg-[var(--brand-surface)]"
                               : "border-[var(--brand-border)]"

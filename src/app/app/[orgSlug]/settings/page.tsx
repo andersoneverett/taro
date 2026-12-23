@@ -72,13 +72,26 @@ export default async function OrgSettingsPage({
       </nav>
 
       <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-8 shadow-sm">
-        <h1 className="text-2xl font-bold text-[var(--brand-ink)]">
-          Organization Settings
-        </h1>
-        <p className="mt-1 text-sm text-[var(--brand-muted)]">
-          Update branding, timezone, and private contact email for{" "}
-          <strong>{org.name}</strong>.
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-[var(--brand-ink)]">
+              Workspace Settings
+            </h1>
+            <p className="mt-1 text-sm text-[var(--brand-muted)]">
+              Update branding, time zone, and private contact email for{" "}
+              <strong>{org.name}</strong>.
+            </p>
+          </div>
+          {org.status === "active" ? (
+            <Link
+              href={`/${org.slug}`}
+              target="_blank"
+              className="inline-flex min-h-[42px] items-center rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+            >
+              Preview Public Page ↗
+            </Link>
+          ) : null}
+        </div>
         <OrgSettingsForm
           orgSlug={org.slug}
           isSuspended={org.status !== "active"}

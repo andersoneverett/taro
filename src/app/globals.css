@@ -1,26 +1,37 @@
 @import "tailwindcss";
 
 :root {
-  /* Taro WCAG 2.1 AA/AAA Brand Palette */
+  /* Taro WCAG 2.1 AA/AAA Brand Palette (single token vocabulary) */
   --brand-primary: #5B3E8C;
   --brand-primary-hover: #472F70;
   --brand-canvas: #F7F5FA;
   --brand-surface: #EFEAF6;
-  --brand-border: #D8CCE8;
+  --brand-border: #C2B2D8;
+  --brand-border-strong: #8D7AA8;
   --brand-ink: #1B1426;
   --brand-muted: #544A66;
   --brand-accent: #2E6F5E;
-  --brand-sage: var(--brand-accent);
 
-  /* Taro semantic palette aliases */
-  --taro-purple: var(--brand-primary);
-  --taro-plum: var(--brand-primary-hover);
-  --taro-cream: var(--brand-canvas);
-  --taro-tint: var(--brand-surface);
-  --taro-border: var(--brand-border);
-  --taro-ink: var(--brand-ink);
-  --taro-muted: var(--brand-muted);
-  --taro-sage: var(--brand-accent);
+  /* Semantic status tokens (WCAG AA+ pairings) */
+  --status-success-bg: #ECFDF5;
+  --status-success-border: #6EE7B7;
+  --status-success-ink: #064E3B;
+
+  --status-warning-bg: #FFFBEB;
+  --status-warning-border: #FCD34D;
+  --status-warning-ink: #78350F;
+
+  --status-danger-bg: #FEF2F2;
+  --status-danger-border: #FCA5A5;
+  --status-danger-ink: #7F1D1D;
+
+  --status-info-bg: #EFEAF6;
+  --status-info-border: #C2B2D8;
+  --status-info-ink: #472F70;
+
+  --status-neutral-bg: #F5F5F4;
+  --status-neutral-border: #D6D3D1;
+  --status-neutral-ink: #44403C;
 }
 
 @theme inline {
@@ -29,18 +40,10 @@
   --color-brand-canvas: var(--brand-canvas);
   --color-brand-surface: var(--brand-surface);
   --color-brand-border: var(--brand-border);
+  --color-brand-border-strong: var(--brand-border-strong);
   --color-brand-ink: var(--brand-ink);
   --color-brand-muted: var(--brand-muted);
   --color-brand-accent: var(--brand-accent);
-
-  --color-taro-purple: var(--taro-purple);
-  --color-taro-plum: var(--taro-plum);
-  --color-taro-cream: var(--taro-cream);
-  --color-taro-tint: var(--taro-tint);
-  --color-taro-border: var(--taro-border);
-  --color-taro-ink: var(--taro-ink);
-  --color-taro-muted: var(--taro-muted);
-  --color-taro-sage: var(--taro-sage);
 
   --font-sans: var(--font-nunito), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-display: var(--font-baloo-2), var(--font-nunito), ui-rounded, ui-sans-serif, system-ui, sans-serif;
@@ -61,6 +64,12 @@ h2,
 .prose-event h1,
 .prose-event h2 {
   font-family: var(--font-display);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--brand-muted);
+  opacity: 0.9;
 }
 
 ::selection {
@@ -149,7 +158,7 @@ h2,
 }
 
 .prose-event blockquote {
-  border-left: 3px solid var(--brand-border);
+  border-left: 3px solid var(--brand-border-strong);
   padding-left: 1rem;
   color: var(--brand-muted);
   font-style: italic;

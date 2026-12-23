@@ -8,28 +8,62 @@ function linearizeChannel(srgb: number): number {
   return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 }
 
-/**
- * Returns WCAG-accessible foreground text color ("#FFFFFF" or "#1B1426")
- * for a given #RRGGBB background color.
- */
-export function getContrastInk(hexColor: string): "#FFFFFF" | "#1B1426" {
+export function getRelativeLuminance(hexColor: string): number | null {
   const match = /^#?([0-9a-fA-F]{6})$/.exec(hexColor.trim());
   if (!match || !match[1]) {
-    return "#FFFFFF";
+    return null;
   }
   const hex = match[1];
   const r = Number.parseInt(hex.slice(0, 2), 16);
   const g = Number.parseInt(hex.slice(2, 4), 16);
   const b = Number.parseInt(hex.slice(4, 6), 16);
 
-  const luminance =
+  return (
     0.2126 * linearizeChannel(r) +
     0.7152 * linearizeChannel(g) +
-    0.0722 * linearizeChannel(b);
+    0.0722 * linearizeChannel(b)
+  );
+}
+
+/**
+ * Computes WCAG 2.1 contrast ratio (1..21) between two #RRGGBB colors.
+ */
+export function getContrastRatio(hexA: string, hexB: string): number {
+  const lumA = getRelativeLuminance(hexA);
+  const lumB = getRelativeLuminance(hexB);
+  if (lumA === null || lumB === null) {
+    return 1;
+  }
+  const lighter = Math.max(lumA, lumB);
+  const darker = Math.min(lumA, lumB);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/**
+ * Returns WCAG-accessible foreground text color ("#FFFFFF" or "#1B1426")
+ * for a given #RRGGBB background color.
+ */
+export function getContrastInk(hexColor: string): "#FFFFFF" | "#1B1426" {
+  const luminance = getRelativeLuminance(hexColor);
+  if (luminance === null) {
+    return "#FFFFFF";
+  }
 
   const contrastWithWhite = 1.05 / (luminance + 0.05);
   const contrastWithInk = (luminance + 0.05) / (0.008568 + 0.05);
   return contrastWithWhite >= contrastWithInk ? "#FFFFFF" : "#1B1426";
+}
+
+/**
+ * Ensures an organization's brand color has at least 3:1 non-text contrast
+ * against white (#FFFFFF) and 4.5:1 text contrast against its paired ink
+ * so headers, badges, and buttons are never pale or invisible.
+ */
+export function hasAccessibleBrandSurfaceContrast(hexColor: string): boolean {
+  const surfaceContrast = getContrastRatio(hexColor, "#FFFFFF");
+  const ink = getContrastInk(hexColor);
+  const textContrast = getContrastRatio(hexColor, ink);
+  return surfaceContrast >= 3.0 && textContrast >= 4.5;
 }
 
 function titleizeFallback(value: string): string {

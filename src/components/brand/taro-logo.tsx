@@ -12,26 +12,26 @@ const LOGO_ASSETS: Record<
 > = {
   horizontal: {
     src: "/brand/taro-logo-horizontal.svg",
-    width: 520,
-    height: 180,
+    width: 336,
+    height: 140,
     defaultHeight: 36,
   },
   "horizontal-reversed": {
     src: "/brand/taro-logo-horizontal-reversed.svg",
-    width: 520,
-    height: 180,
+    width: 336,
+    height: 140,
     defaultHeight: 36,
   },
   stacked: {
     src: "/brand/taro-logo-stacked.svg",
-    width: 360,
-    height: 420,
+    width: 188,
+    height: 228,
     defaultHeight: 96,
   },
   "stacked-reversed": {
     src: "/brand/taro-logo-stacked-reversed.svg",
-    width: 360,
-    height: 420,
+    width: 188,
+    height: 228,
     defaultHeight: 96,
   },
 };

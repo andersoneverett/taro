@@ -4,8 +4,7 @@ export type TaroMarkVariant =
   | "primary"
   | "plum"
   | "reversed"
-  | "two-color"
-  | "root";
+  | "two-color";
 
 const MARK_ASSETS: Record<
   TaroMarkVariant,
@@ -30,11 +29,6 @@ const MARK_ASSETS: Record<
     src: "/brand/taro-mark-two-color.svg",
     width: 120,
     height: 140,
-  },
-  root: {
-    src: "/brand/taro-root-mark.svg",
-    width: 120,
-    height: 120,
   },
 };
 

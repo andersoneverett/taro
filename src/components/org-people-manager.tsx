@@ -1067,7 +1067,7 @@ export function OrgPeopleManager({
           const active = !activeSegmentId && activeFilter === pill.key;
           const classes = active
             ? pill.highlight
-              ? "border-amber-600 bg-amber-600 text-white shadow-sm"
+              ? "border-amber-800 bg-amber-800 text-white shadow-sm"
               : "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white shadow-sm"
             : pill.highlight
               ? "border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100"
@@ -1327,7 +1327,7 @@ export function OrgPeopleManager({
                         {person.pipeline_stage}
                       </span>
                       {person.is_repeat_volunteer ? (
-                        <span className="inline-flex rounded-full border border-purple-200 bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-900 uppercase">
+                        <span className="inline-flex rounded-full border border-[var(--brand-primary)]/35 bg-[var(--brand-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--brand-primary-hover)] uppercase">
                           Repeat
                         </span>
                       ) : null}

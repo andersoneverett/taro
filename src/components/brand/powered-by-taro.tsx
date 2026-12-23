@@ -8,20 +8,20 @@ const BADGE_ASSETS: Record<
 > = {
   horizontal: {
     src: "/brand/powered-by-taro-horizontal.svg",
-    width: 720,
-    height: 180,
+    width: 468,
+    height: 104,
     defaultHeight: 28,
   },
   stacked: {
     src: "/brand/powered-by-taro-stacked.svg",
-    width: 420,
-    height: 500,
+    width: 200,
+    height: 260,
     defaultHeight: 64,
   },
   reversed: {
     src: "/brand/powered-by-taro-reversed.svg",
-    width: 720,
-    height: 180,
+    width: 468,
+    height: 104,
     defaultHeight: 28,
   },
 };

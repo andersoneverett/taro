@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { TaroMark } from "@/components/brand";
+import { getContrastInk } from "@/lib/ui/format";
 
 interface OrgShellNavProps {
   orgSlug: string;
   orgName: string;
   brandColor: string;
+  logoUrl?: string | null;
   role: "admin" | "organizer" | "platform_admin" | "supporter";
   isPlatformAdmin: boolean;
 }
@@ -16,6 +18,7 @@ export function OrgShellNav({
   orgSlug,
   orgName,
   brandColor,
+  logoUrl,
   role,
   isPlatformAdmin,
 }: OrgShellNavProps) {
@@ -30,6 +33,7 @@ export function OrgShellNav({
 
   const isSupporter = role === "supporter";
   const overviewHref = isSupporter ? `/app/${orgSlug}/me` : `/app/${orgSlug}`;
+  const badgeInk = getContrastInk(brandColor);
   const links = isSupporter
     ? [
         { href: `/app/${orgSlug}/me`, label: "Your Impact" },
@@ -63,13 +67,23 @@ export function OrgShellNav({
     <header className="sticky top-0 z-20 border-b border-[var(--brand-border)] bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
         <div className="flex items-center gap-3">
-          <span
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-black/10 text-xs font-bold text-white shadow-sm"
-            style={{ backgroundColor: brandColor }}
-            aria-hidden="true"
-          >
-            {orgName.slice(0, 1).toUpperCase()}
-          </span>
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoUrl}
+              alt=""
+              aria-hidden="true"
+              className="h-8 w-8 shrink-0 rounded-lg border border-[var(--brand-border)] bg-white object-contain p-0.5 shadow-sm"
+            />
+          ) : (
+            <span
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-black/15 text-xs font-bold shadow-sm"
+              style={{ backgroundColor: brandColor, color: badgeInk }}
+              aria-hidden="true"
+            >
+              {orgName.slice(0, 1).toUpperCase()}
+            </span>
+          )}
           <div className="min-w-0">
             <Link
               href={overviewHref}
@@ -80,7 +94,7 @@ export function OrgShellNav({
             <div className="flex items-center gap-1.5 text-xs text-[var(--brand-muted)]">
               <span className="truncate font-mono">/{orgSlug}</span>
               <span>·</span>
-              <span className="inline-flex rounded-full bg-[var(--brand-surface)] px-2 py-0.5 text-[10px] font-bold tracking-wide text-[var(--brand-primary)] uppercase">
+              <span className="inline-flex rounded-full bg-[var(--brand-surface)] px-2 py-0.5 text-[10px] font-bold tracking-wide text-[var(--brand-primary-hover)] uppercase">
                 {roleLabel}
               </span>
             </div>
@@ -116,11 +130,10 @@ export function OrgShellNav({
           {!isSupporter ? (
             <Link
               href="/app"
-              aria-label="Taro workspaces"
-              title="All workspaces"
-              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-transparent px-1.5 hover:border-[var(--brand-border)] hover:bg-[var(--brand-surface)]"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-semibold text-[var(--brand-primary-hover)] hover:border-[var(--brand-border)] hover:bg-[var(--brand-surface)]"
             >
-              <TaroMark variant="primary" height={22} decorative />
+              <TaroMark variant="primary" height={20} decorative />
+              <span>Workspaces</span>
             </Link>
           ) : null}
           {isPlatformAdmin ? (
@@ -128,7 +141,7 @@ export function OrgShellNav({
               href="/admin"
               className="inline-flex min-h-[36px] items-center rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-surface)]"
             >
-              /admin
+              Platform Admin
             </Link>
           ) : null}
           <button

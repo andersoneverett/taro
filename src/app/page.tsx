@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PoweredByTaro, TaroLogo, TaroMark } from "@/components/brand";
+import { TaroLogo, TaroMark } from "@/components/brand";
 
 const WORKFLOW = [
   {
@@ -363,15 +363,13 @@ export default function HomePage() {
               }}
               aria-hidden="true"
             />
-            <TaroMark
-              className="relative h-64 w-[13.7rem] drop-shadow-[0_12px_0_rgba(27,20,38,0.35)] sm:h-72 sm:w-[15.4rem]"
-              height={288}
-              alt="Taro bubble-tea cup"
+            <TaroLogo
+              variant="stacked-reversed"
+              height={220}
+              className="relative drop-shadow-[0_10px_0_rgba(27,20,38,0.3)]"
+              alt="Taro"
             />
-            <p className="font-display relative mt-2 text-5xl font-extrabold lowercase text-[var(--brand-canvas)]">
-              taro
-            </p>
-            <p className="relative mt-3 max-w-sm font-bold text-[var(--brand-surface)]">
+            <p className="relative mt-4 max-w-sm font-bold text-[var(--brand-surface)]">
               Tell a neighbor. Fill the shift.
             </p>
           </div>
@@ -409,10 +407,7 @@ export default function HomePage() {
             </article>
 
             <article className="rounded-[1.75rem] bg-[var(--brand-primary)] p-7 text-white shadow-[0_8px_0_var(--brand-primary-hover)]">
-              <div className="flex items-center justify-between gap-4">
-                <h3 className="text-2xl font-extrabold">The Taro way</h3>
-                <TaroMark className="h-14 w-12 shrink-0" />
-              </div>
+              <h3 className="text-2xl font-extrabold">The Taro way</h3>
               <ul className="mt-4 space-y-3 font-semibold text-[var(--brand-surface)]">
                 <li>One link from publish to check-in</li>
                 <li>Email reminders and rosters handled for you</li>
@@ -433,8 +428,7 @@ export default function HomePage() {
             aria-hidden="true"
           />
           <div className="relative mx-auto max-w-3xl">
-            <TaroMark className="mx-auto h-28 w-24" />
-            <h2 className="mt-4 text-4xl leading-tight font-extrabold sm:text-6xl">
+            <h2 className="text-4xl leading-tight font-extrabold sm:text-6xl">
               Your next shift should not depend on a spreadsheet.
             </h2>
             <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed font-semibold text-[var(--brand-surface)]">
@@ -462,7 +456,6 @@ export default function HomePage() {
           <p className="text-sm font-bold text-[var(--brand-muted)]">
             Volunteer events and shifts for local campaigns.
           </p>
-          <PoweredByTaro />
         </div>
       </footer>
     </div>

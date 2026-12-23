@@ -29,7 +29,7 @@ const PACE_BADGE_CLASSES: Record<PaceHealthStatus, string> = {
   Watch: "border-amber-300 bg-amber-50 text-amber-950",
   "Behind Pace": "border-red-300 bg-red-50 text-red-900",
   "No Recent Activity": "border-neutral-300 bg-neutral-100 text-neutral-800",
-  "Election Day": "border-purple-300 bg-purple-50 text-purple-950",
+  "Election Day": "border-[var(--brand-primary)]/40 bg-[var(--brand-surface)] text-[var(--brand-primary-hover)]",
   "Election Ended": "border-neutral-300 bg-neutral-100 text-neutral-700",
   "No Target": "border-neutral-300 bg-neutral-100 text-neutral-700",
 };
