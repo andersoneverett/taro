@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import type { NextRequest, NextResponse } from "next/server";
 import { getServerEnv } from "@/lib/env";
 import type { Database } from "@/lib/supabase/database.types";
@@ -48,8 +49,9 @@ export function createSupabaseEphemeralAnonClient(): SupabaseClient<Database> {
 
 /**
  * Cookie-backed Supabase client for Server Components.
+ * Deduplicated per request via React cache() so layout + page share one client.
  */
-export async function createSupabaseServerClient() {
+export const createSupabaseServerClient = cache(async () => {
   const env = getServerEnv();
   const cookieStore = await cookies();
   return createServerClient<Database>(
@@ -72,7 +74,7 @@ export async function createSupabaseServerClient() {
       },
     },
   );
-}
+});
 
 /**
  * Cookie-backed Supabase client for Route Handlers.

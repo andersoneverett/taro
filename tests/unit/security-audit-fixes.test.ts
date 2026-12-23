@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import nextConfig from "../../next.config";
 import * as cronRoute from "@/app/api/cron/reminders/route";
@@ -83,6 +85,47 @@ describe("Security & efficiency audit fixes", () => {
         expect(res.errorCodes).toEqual(["timeout"]);
       } finally {
         globalThis.fetch = originalFetch;
+      }
+    });
+  });
+
+  describe("E1 & E6: Auth per-request caching, lazy MFA factors, and non-blocking outbox drain", () => {
+    const root = resolve(__dirname, "../..");
+
+    it("caches createSupabaseServerClient & resolveAuthState and gates listFactors() on MFA-requiring roles", () => {
+      const serverSrc = readFileSync(
+        resolve(root, "src/lib/supabase/server.ts"),
+        "utf8",
+      );
+      expect(serverSrc).toContain(
+        "export const createSupabaseServerClient = cache(",
+      );
+
+      const guardsSrc = readFileSync(
+        resolve(root, "src/lib/auth/guards.ts"),
+        "utf8",
+      );
+      expect(guardsSrc).toContain("export const resolveAuthState = cache(");
+      expect(guardsSrc).toContain(
+        'if (aal !== "aal2" && mayRequireMfaStepUp)',
+      );
+    });
+
+    it("defers drainSingleOutboxRow into Next.js after() across RSVP, manage, and calling routes", () => {
+      const routes = [
+        "src/app/api/public/[orgSlug]/events/[eventId]/rsvp/route.ts",
+        "src/app/api/manage/[token]/route.ts",
+        "src/app/api/orgs/[orgSlug]/calling/queue-items/[queueItemId]/result/route.ts",
+      ];
+      for (const rel of routes) {
+        const src = readFileSync(resolve(root, rel), "utf8");
+        expect(src, `${rel} must import after from next/server`).toContain(
+          "after,",
+        );
+        expect(
+          src,
+          `${rel} must schedule drainSingleOutboxRow inside after()`,
+        ).toContain("after(async () => {");
       }
     });
   });

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { drainSingleOutboxRow } from "@/lib/email/outbox";
 import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -211,11 +211,14 @@ export async function POST(
   }
 
   if (row?.outbox_id) {
-    try {
-      await drainSingleOutboxRow(row.outbox_id);
-    } catch {
-      // Best-effort immediate drain; cron retries any undelivered row.
-    }
+    const outboxId = row.outbox_id;
+    after(async () => {
+      try {
+        await drainSingleOutboxRow(outboxId);
+      } catch {
+        // Best-effort post-response drain; cron retries any undelivered row.
+      }
+    });
   }
 
   const priv = Array.isArray(event.event_private_details)

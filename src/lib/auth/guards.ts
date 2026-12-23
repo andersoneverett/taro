@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { cache } from "react";
 import { logger, scrubPii } from "@/lib/logger";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import {
@@ -109,96 +110,103 @@ async function resolveOrgSummaryBySlug(
   return orgRow ? toOrgSummary(orgRow) : null;
 }
 
-export async function resolveAuthState(
-  supabase: SupabaseClient<Database>,
-): Promise<AuthState | null> {
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
+/**
+ * Resolves the authenticated user's roles, memberships, and MFA state.
+ * Wrapped in React cache() so RSC layout + page share one auth resolution per request.
+ * Lazily calls listFactors() only when an aal1 user actually needs MFA (admin, platform_admin, or can_call_time).
+ */
+export const resolveAuthState = cache(
+  async (supabase: SupabaseClient<Database>): Promise<AuthState | null> => {
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
 
-  if (userError || !user) {
-    return null;
-  }
+    if (userError || !user) {
+      return null;
+    }
 
-  const admin = createSupabaseAdminClient();
+    const admin = createSupabaseAdminClient();
 
-  const [
-    { data: aalData },
-    { data: platformRow },
-    { data: membershipRows },
-    { data: personAccountRows },
-  ] = await Promise.all([
-    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-    admin
-      .from("platform_admins")
-      .select("user_id")
-      .eq("user_id", user.id)
-      .maybeSingle(),
-    admin
-      .from("memberships")
-      .select(`id, role, can_call_time, orgs!inner(${ORG_SUMMARY_SELECT})`)
-      .eq("user_id", user.id),
-    admin
-      .from("person_accounts")
-      .select(`id, person_id, orgs!inner(${ORG_SUMMARY_SELECT})`)
-      .eq("user_id", user.id),
-  ]);
+    const [
+      { data: aalData },
+      { data: platformRow },
+      { data: membershipRows },
+      { data: personAccountRows },
+    ] = await Promise.all([
+      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+      admin
+        .from("platform_admins")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .maybeSingle(),
+      admin
+        .from("memberships")
+        .select(`id, role, can_call_time, orgs!inner(${ORG_SUMMARY_SELECT})`)
+        .eq("user_id", user.id),
+      admin
+        .from("person_accounts")
+        .select(`id, person_id, orgs!inner(${ORG_SUMMARY_SELECT})`)
+        .eq("user_id", user.id),
+    ]);
 
-  const currentLevel = aalData?.currentLevel;
-  const aal: "aal1" | "aal2" | null =
-    currentLevel === "aal2" ? "aal2" : currentLevel === "aal1" ? "aal1" : null;
+    const currentLevel = aalData?.currentLevel;
+    const aal: "aal1" | "aal2" | null =
+      currentLevel === "aal2" ? "aal2" : currentLevel === "aal1" ? "aal1" : null;
 
-  // Only list MFA factors when the session is not already at aal2.
-  let verifiedTotpFactorIds: string[] = [];
-  let hasVerifiedTotp = aal === "aal2";
-  if (aal !== "aal2") {
-    const { data: factorsData } = await supabase.auth.mfa.listFactors();
-    verifiedTotpFactorIds = (factorsData?.totp ?? [])
-      .filter((factor) => factor.status === "verified")
-      .map((factor) => factor.id);
-    hasVerifiedTotp = verifiedTotpFactorIds.length > 0;
-  }
+    const isPlatformAdmin = Boolean(platformRow);
 
-  const isPlatformAdmin = Boolean(platformRow);
-
-  const memberships: MembershipWithOrg[] = (membershipRows ?? []).map((row) => {
-    const orgRecord = Array.isArray(row.orgs) ? row.orgs[0]! : row.orgs;
-    return {
-      membershipId: row.id,
-      role: row.role as OrgRole,
-      canCallTime: Boolean(row.can_call_time),
-      org: toOrgSummary(orgRecord),
-    };
-  });
-
-  const personAccounts: PersonAccountWithOrg[] = (personAccountRows ?? []).map(
-    (row) => {
+    const memberships: MembershipWithOrg[] = (membershipRows ?? []).map((row) => {
       const orgRecord = Array.isArray(row.orgs) ? row.orgs[0]! : row.orgs;
       return {
-        personAccountId: row.id,
-        personId: row.person_id,
+        membershipId: row.id,
+        role: row.role as OrgRole,
+        canCallTime: Boolean(row.can_call_time),
         org: toOrgSummary(orgRecord),
       };
-    },
-  );
+    });
 
-  // Per-org financial MFA is enforced on financial surfaces, NOT globally for organizers.
-  const requiresMfa =
-    isPlatformAdmin || memberships.some((m) => m.role === "admin");
+    const personAccounts: PersonAccountWithOrg[] = (personAccountRows ?? []).map(
+      (row) => {
+        const orgRecord = Array.isArray(row.orgs) ? row.orgs[0]! : row.orgs;
+        return {
+          personAccountId: row.id,
+          personId: row.person_id,
+          org: toOrgSummary(orgRecord),
+        };
+      },
+    );
 
-  return {
-    userId: user.id,
-    email: user.email ?? "",
-    aal,
-    hasVerifiedTotp,
-    verifiedTotpFactorIds,
-    isPlatformAdmin,
-    memberships,
-    personAccounts,
-    requiresMfa,
-  };
-}
+    // Per-org financial MFA is enforced on financial surfaces, NOT globally for organizers.
+    const requiresMfa =
+      isPlatformAdmin || memberships.some((m) => m.role === "admin");
+    const mayRequireMfaStepUp =
+      requiresMfa || memberships.some((m) => m.canCallTime);
+
+    // Only list MFA factors when the session is not already at aal2 AND the user may require MFA.
+    let verifiedTotpFactorIds: string[] = [];
+    let hasVerifiedTotp = aal === "aal2";
+    if (aal !== "aal2" && mayRequireMfaStepUp) {
+      const { data: factorsData } = await supabase.auth.mfa.listFactors();
+      verifiedTotpFactorIds = (factorsData?.totp ?? [])
+        .filter((factor) => factor.status === "verified")
+        .map((factor) => factor.id);
+      hasVerifiedTotp = verifiedTotpFactorIds.length > 0;
+    }
+
+    return {
+      userId: user.id,
+      email: user.email ?? "",
+      aal,
+      hasVerifiedTotp,
+      verifiedTotpFactorIds,
+      isPlatformAdmin,
+      memberships,
+      personAccounts,
+      requiresMfa,
+    };
+  },
+);
 
 export function mfaRedirectPath(
   state: AuthState,

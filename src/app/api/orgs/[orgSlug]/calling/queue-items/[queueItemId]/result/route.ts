@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { requireOrgFinancialAccess, requireOrgRole } from "@/lib/auth/guards";
 import { drainSingleOutboxRow } from "@/lib/email/outbox";
@@ -195,11 +195,14 @@ export async function POST(
   };
 
   if (payload.status === "recorded" && payload.outbox_id) {
-    try {
-      await drainSingleOutboxRow(payload.outbox_id);
-    } catch {
-      // Best-effort immediate drain; cron retries any undelivered row.
-    }
+    const outboxId = payload.outbox_id;
+    after(async () => {
+      try {
+        await drainSingleOutboxRow(outboxId);
+      } catch {
+        // Best-effort post-response drain; cron retries any undelivered row.
+      }
+    });
   }
 
   return guard.applyCookies(
