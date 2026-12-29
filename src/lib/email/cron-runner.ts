@@ -16,6 +16,10 @@ import {
   type ProcessRemindersSummary,
 } from "@/lib/email/reminders";
 import {
+  processBroadcastSends,
+  type ProcessBroadcastsSummary,
+} from "@/lib/email/broadcast";
+import {
   DEFAULT_DIGEST_BATCH_SIZE,
   processDueWeeklyDigests,
   type ProcessWeeklyDigestsSummary,
@@ -41,6 +45,10 @@ export interface CronJobResult {
     status: PhaseStatus;
     error?: string;
   };
+  broadcasts: ProcessBroadcastsSummary & {
+    status: PhaseStatus;
+    error?: string;
+  };
 }
 
 export interface CronJobDependencies {
@@ -50,6 +58,7 @@ export interface CronJobDependencies {
   processReminders?: () => Promise<ProcessRemindersSummary>;
   processFollowups?: () => Promise<ProcessFollowupsSummary>;
   processWeeklyDigests?: () => Promise<ProcessWeeklyDigestsSummary>;
+  processBroadcasts?: () => Promise<ProcessBroadcastsSummary>;
 }
 
 function classifyPhaseStatus(params: {
@@ -110,6 +119,8 @@ export async function runScheduledCronJob(
   const processWeeklyDigests =
     deps.processWeeklyDigests ??
     (() => processDueWeeklyDigests(DEFAULT_DIGEST_BATCH_SIZE));
+  const processBroadcasts =
+    deps.processBroadcasts ?? (() => processBroadcastSends());
 
   // Phase 1: Prune expired rate limits and >25h sent email payloads.
   let prunedRateLimits = 0;
@@ -225,6 +236,31 @@ export async function runScheduledCronJob(
     };
   }
 
+  // Phase 6: Broadcast emails drain.
+  let broadcasts: CronJobResult["broadcasts"];
+  try {
+    const res = await processBroadcasts();
+    broadcasts = {
+      ...res,
+      status: classifyPhaseStatus(res),
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? scrubPiiString(err.message) : "unknown";
+    logger.error("Cron phase failed: broadcasts", { err: msg });
+    broadcasts = {
+      claimed: 0,
+      sent: 0,
+      failed: 0,
+      unknown: 0,
+      suppressed: 0,
+      cancelled: 0,
+      deferred: 0,
+      budgetExceeded: false,
+      status: "failed",
+      error: msg,
+    };
+  }
+
   const result: CronJobResult = {
     ok: true,
     pruned_rate_limits: prunedRateLimits,
@@ -233,15 +269,17 @@ export async function runScheduledCronJob(
     reminders,
     followups,
     weekly_digests: weeklyDigests,
+    broadcasts,
   };
 
-  logger.info("Completed scheduled reminders, follow-ups, digest & outbox cron", {
+  logger.info("Completed scheduled reminders, follow-ups, digest, broadcasts & outbox cron", {
     pruned_rate_limits: result.pruned_rate_limits,
     pruned_email_payloads: result.pruned_email_payloads,
     outbox: result.outbox,
     reminders: result.reminders,
     followups: result.followups,
     weekly_digests: result.weekly_digests,
+    broadcasts: result.broadcasts,
   });
 
   return result;

@@ -15,6 +15,7 @@ export interface ResendEmailInput {
   text: string;
   reply_to?: string;
   headers?: Record<string, string>;
+  tags?: Array<{ name: string; value: string }>;
   attachments?: IcsAttachment[];
 }
 

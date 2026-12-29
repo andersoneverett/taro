@@ -12,7 +12,8 @@ export type QueueTableName =
   | "email_outbox"
   | "reminder_sends"
   | "followup_sends"
-  | "weekly_digest_sends";
+  | "weekly_digest_sends"
+  | "broadcast_sends";
 
 export type FreezePayloadResult =
   | {

@@ -167,3 +167,99 @@ export function extractSuppressionsFromWebhookEvent(
 
   return [];
 }
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface BroadcastWebhookAttribution {
+  eventType: SuppressionReason;
+  providerMessageId: string | null;
+  broadcastSendId: string | null;
+}
+
+function extractTagValue(
+  tags: unknown,
+  targetName: string,
+): string | null {
+  if (!tags) return null;
+  if (Array.isArray(tags)) {
+    for (const entry of tags) {
+      if (
+        entry &&
+        typeof entry === "object" &&
+        !Array.isArray(entry) &&
+        (entry as Record<string, unknown>).name === targetName &&
+        typeof (entry as Record<string, unknown>).value === "string"
+      ) {
+        const val = ((entry as Record<string, unknown>).value as string).trim();
+        return val.length > 0 ? val : null;
+      }
+    }
+    return null;
+  }
+  if (typeof tags === "object") {
+    const val = (tags as Record<string, unknown>)[targetName];
+    if (typeof val === "string") {
+      const trimmed = val.trim();
+      return trimmed.length > 0 ? trimmed : null;
+    }
+  }
+  return null;
+}
+
+export function extractBroadcastAttributionFromWebhookEvent(
+  payload: unknown,
+): BroadcastWebhookAttribution | null {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return null;
+  }
+  const event = payload as Record<string, unknown>;
+  const type = typeof event.type === "string" ? event.type : "";
+  const data =
+    event.data && typeof event.data === "object" && !Array.isArray(event.data)
+      ? (event.data as Record<string, unknown>)
+      : null;
+
+  if (!data) {
+    return null;
+  }
+
+  let eventType: SuppressionReason | null = null;
+  if (type === "email.complained") {
+    eventType = "complaint";
+  } else if (type === "email.bounced") {
+    const bounce =
+      data.bounce &&
+      typeof data.bounce === "object" &&
+      !Array.isArray(data.bounce)
+        ? (data.bounce as Record<string, unknown>)
+        : null;
+    const bounceType =
+      typeof bounce?.type === "string" ? bounce.type.trim().toLowerCase() : "";
+    if (bounceType !== "transient") {
+      eventType = "hard_bounce";
+    }
+  }
+
+  if (!eventType) {
+    return null;
+  }
+
+  const rawMsgId =
+    typeof data.email_id === "string"
+      ? data.email_id
+      : typeof data.id === "string"
+        ? data.id
+        : "";
+  const providerMessageId = rawMsgId.trim() || null;
+
+  const rawSendId = extractTagValue(data.tags, "broadcast_send_id");
+  const broadcastSendId =
+    rawSendId && UUID_RE.test(rawSendId) ? rawSendId : null;
+
+  if (!providerMessageId && !broadcastSendId) {
+    return null;
+  }
+
+  return { eventType, providerMessageId, broadcastSendId };
+}

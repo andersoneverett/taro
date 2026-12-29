@@ -249,38 +249,42 @@ export async function POST(
   }
 
   const admin = createSupabaseAdminClient();
-  const updatePayload =
-    scope === "broadcast"
-      ? {
-          broadcast_opt_out: true,
-          broadcast_opt_out_at: new Date().toISOString(),
-        }
-      : { reminders_opt_out: true };
+  const shouldSkipUpdate = scope === "broadcast" && person.broadcast_opt_out;
 
-  const { error: updateError } = await admin
-    .from("people")
-    .update(updatePayload)
-    .eq("id", person.id);
+  if (!shouldSkipUpdate) {
+    const updatePayload =
+      scope === "broadcast"
+        ? {
+            broadcast_opt_out: true,
+            broadcast_opt_out_at: new Date().toISOString(),
+          }
+        : { reminders_opt_out: true };
 
-  if (updateError) {
-    if (wantsJson) {
-      return NextResponse.json(
-        { error: "Failed to update preference" },
-        {
-          status: 500,
-          headers: {
-            "Referrer-Policy": "no-referrer",
-            "Cache-Control": "no-store",
+    const { error: updateError } = await admin
+      .from("people")
+      .update(updatePayload)
+      .eq("id", person.id);
+
+    if (updateError) {
+      if (wantsJson) {
+        return NextResponse.json(
+          { error: "Failed to update preference" },
+          {
+            status: 500,
+            headers: {
+              "Referrer-Policy": "no-referrer",
+              "Cache-Control": "no-store",
+            },
           },
-        },
+        );
+      }
+      return new NextResponse(
+        renderPage(
+          `<h1 style="margin:0 0 12px;font-size:22px;">Unable to update preference</h1>`,
+        ),
+        { status: 500, headers: TOKEN_HEADERS },
       );
     }
-    return new NextResponse(
-      renderPage(
-        `<h1 style="margin:0 0 12px;font-size:22px;">Unable to update preference</h1>`,
-      ),
-      { status: 500, headers: TOKEN_HEADERS },
-    );
   }
 
   if (wantsJson) {
