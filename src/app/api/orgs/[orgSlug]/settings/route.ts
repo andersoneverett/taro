@@ -71,12 +71,37 @@ export async function PATCH(
     );
   }
 
-  const { error: settingsError } = await admin
+  const privateSettingsUpsert: {
+    org_id: string;
+    contact_email: string;
+    paid_for_by?: string | null;
+    mailing_address?: string | null;
+  } = {
+    org_id: guard.org.id,
+    contact_email: parsed.data.contact_email,
+  };
+  const updatedFields = [
+    "name",
+    "brand_color",
+    "timezone",
+    "logo_url",
+    "external_donate_url",
+    "contact_email",
+  ];
+  if (parsed.data.paid_for_by !== undefined) {
+    privateSettingsUpsert.paid_for_by = parsed.data.paid_for_by;
+    updatedFields.push("paid_for_by");
+  }
+  if (parsed.data.mailing_address !== undefined) {
+    privateSettingsUpsert.mailing_address = parsed.data.mailing_address;
+    updatedFields.push("mailing_address");
+  }
+
+  const { data: savedSettings, error: settingsError } = await admin
     .from("org_private_settings")
-    .upsert({
-      org_id: guard.org.id,
-      contact_email: parsed.data.contact_email,
-    });
+    .upsert(privateSettingsUpsert)
+    .select("contact_email, paid_for_by, mailing_address")
+    .single();
 
   if (settingsError) {
     return guard.applyCookies(
@@ -95,20 +120,20 @@ export async function PATCH(
     targetId: guard.org.id,
     metadata: {
       slug: guard.org.slug,
-      updated_fields: [
-        "name",
-        "brand_color",
-        "timezone",
-        "logo_url",
-        "external_donate_url",
-        "contact_email",
-      ],
+      updated_fields: updatedFields,
     },
   });
 
   return guard.applyCookies(
     NextResponse.json(
-      { org: { ...updatedOrg, contact_email: parsed.data.contact_email } },
+      {
+        org: {
+          ...updatedOrg,
+          contact_email: savedSettings?.contact_email ?? parsed.data.contact_email,
+          paid_for_by: savedSettings?.paid_for_by ?? null,
+          mailing_address: savedSettings?.mailing_address ?? null,
+        },
+      },
       { status: 200 },
     ),
   );

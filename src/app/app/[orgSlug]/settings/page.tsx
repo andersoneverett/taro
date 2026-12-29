@@ -30,7 +30,7 @@ export default async function OrgSettingsPage({
   const { data: org } = await admin
     .from("orgs")
     .select(
-      "id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, org_private_settings(contact_email)",
+      "id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, org_private_settings(contact_email, mailing_address, paid_for_by)",
     )
     .eq("slug", orgSlug.toLowerCase())
     .maybeSingle();
@@ -109,6 +109,8 @@ export default async function OrgSettingsPage({
             contact_email: settings?.contact_email ?? "",
             logo_url: org.logo_url,
             external_donate_url: org.external_donate_url,
+            paid_for_by: settings?.paid_for_by ?? null,
+            mailing_address: settings?.mailing_address ?? null,
           }}
         />
       </section>

@@ -46,6 +46,7 @@ export function OrgShellNav({
         { href: `/app/${orgSlug}/events`, label: "Events" },
         { href: `/app/${orgSlug}/calling`, label: "Calling" },
         { href: `/app/${orgSlug}/people`, label: "People" },
+        { href: `/app/${orgSlug}/broadcasts`, label: "Broadcasts" },
         { href: `/app/${orgSlug}/settings/emails`, label: "Emails" },
         ...(role === "admin" || role === "platform_admin"
           ? [

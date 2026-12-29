@@ -7,6 +7,10 @@ export const metadata: Metadata = {
 };
 import { PoweredByTaro } from "@/components/brand";
 import { QueryErrorState } from "@/components/query-error-state";
+import {
+  SupporterMeSelfService,
+  type PortalUpcomingRsvpItem,
+} from "@/components/supporter-me-self-service";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import { logger } from "@/lib/logger";
 import { formatOrgLocalDate } from "@/lib/crm/supporter-data";
@@ -115,7 +119,10 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
   }
 
   const personId = personAccount.personId;
-  const orgToday = formatOrgLocalDate(new Date(), org.timezone);
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const nowMs = now.getTime();
+  const orgToday = formatOrgLocalDate(now, org.timezone);
 
   const [
     profileRes,
@@ -127,7 +134,9 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
   ] = await Promise.all([
     admin
       .from("people")
-      .select("id, first_name, last_name, email, reminders_opt_out, created_at")
+      .select(
+        "id, first_name, last_name, email, phone, preferred_language, availability, interests, preferred_contact_method, reminders_opt_out, broadcast_opt_out, created_at",
+      )
       .eq("id", personId)
       .eq("org_id", org.id)
       .maybeSingle(),
@@ -208,12 +217,98 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
     })
     .filter(
       (row) =>
+        row.event.status === "published" &&
         row.shift.status === "active" &&
-        formatOrgLocalDate(row.shift.starts_at, org.timezone) >= orgToday,
+        Date.parse(row.shift.starts_at) > nowMs,
     )
     .sort((a, b) => a.shift.starts_at.localeCompare(b.shift.starts_at));
 
-  const upcomingShifts = upcomingList.length;
+  const upcomingEventIds = [...new Set(upcomingList.map((r) => r.event.id))];
+  const personActiveShiftIds = new Set(
+    (rsvpsSliceRes.data ?? [])
+      .filter((r) => r.status !== "cancelled")
+      .map((r) => r.shift_id),
+  );
+  for (const u of upcomingList) {
+    personActiveShiftIds.add(u.shift.id);
+  }
+
+  const siblingShiftsByEvent = new Map<
+    string,
+    PortalUpcomingRsvpItem["available_shifts"]
+  >();
+
+  if (upcomingEventIds.length > 0) {
+    const { data: siblingShifts } = await admin
+      .from("shifts")
+      .select("id, event_id, starts_at, ends_at, capacity")
+      .eq("org_id", org.id)
+      .in("event_id", upcomingEventIds)
+      .eq("status", "active")
+      .gt("starts_at", nowIso)
+      .order("starts_at", { ascending: true });
+
+    const shiftIds = (siblingShifts ?? []).map((s) => s.id);
+    const activeCountByShift = new Map<string, number>();
+    if (shiftIds.length > 0) {
+      const { data: activeRsvps } = await admin
+        .from("rsvps")
+        .select("shift_id")
+        .eq("org_id", org.id)
+        .in("shift_id", shiftIds)
+        .in("status", ["confirmed", "attended", "no_show"]);
+      for (const ar of activeRsvps ?? []) {
+        activeCountByShift.set(
+          ar.shift_id,
+          (activeCountByShift.get(ar.shift_id) ?? 0) + 1,
+        );
+      }
+    }
+    for (const s of siblingShifts ?? []) {
+      const count = activeCountByShift.get(s.id) ?? 0;
+      const list = siblingShiftsByEvent.get(s.event_id) ?? [];
+      list.push({
+        id: s.id,
+        starts_at: s.starts_at,
+        ends_at: s.ends_at,
+        capacity: s.capacity,
+        active_rsvp_count: count,
+        is_full: s.capacity !== null && count >= s.capacity,
+      });
+      siblingShiftsByEvent.set(s.event_id, list);
+    }
+  }
+
+  const upcomingForPortal: PortalUpcomingRsvpItem[] = upcomingList.map((u) => ({
+    id: u.id,
+    shift_id: u.shift.id,
+    event_id: u.event.id,
+    shift: {
+      id: u.shift.id,
+      starts_at: u.shift.starts_at,
+      ends_at: u.shift.ends_at,
+      status: u.shift.status,
+    },
+    event: {
+      id: u.event.id,
+      title: u.event.title,
+      status: u.event.status,
+    },
+    available_shifts: (siblingShiftsByEvent.get(u.event.id) ?? []).filter(
+      (s) => s.id !== u.shift.id && !personActiveShiftIds.has(s.id),
+    ),
+  }));
+
+  const upcomingShifts = (confirmedForUpcomingRes.data ?? [])
+    .map((row) => {
+      const shift = Array.isArray(row.shifts) ? row.shifts[0]! : row.shifts;
+      return shift;
+    })
+    .filter(
+      (shift) =>
+        shift.status === "active" &&
+        formatOrgLocalDate(shift.starts_at, org.timezone) >= orgToday,
+    ).length;
   const attendedShifts = attendedCountRes.count ?? 0;
   const totalActivities = visibleActivitiesCountRes.count ?? 0;
   const totalRsvpCount = rsvpsSliceRes.count ?? (rsvpsSliceRes.data ?? []).length;
@@ -313,50 +408,27 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
         </div>
       </section>
 
-      {/* Upcoming Shifts */}
-      <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-bold text-[var(--brand-ink)]">
-          Upcoming Shifts
-        </h2>
-        {upcomingList.length === 0 ? (
-          <p className="mt-3 text-sm text-[var(--brand-muted)]">
-            No upcoming shifts yet.{" "}
-            <Link
-              href={`/${org.slug}`}
-              className="font-semibold underline"
-              style={{ color: org.brand_color }}
-            >
-              Browse upcoming events
-            </Link>
-            .
-          </p>
-        ) : (
-          <ul className="mt-4 divide-y divide-[var(--brand-border)]">
-            {upcomingList.map((row) => (
-              <li
-                key={row.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-3.5"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-[var(--brand-ink)]">
-                    {row.event.title}
-                  </p>
-                  <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
-                    {formatShiftTimeRange(
-                      row.shift.starts_at,
-                      row.shift.ends_at,
-                      org.timezone,
-                    )}
-                  </p>
-                </div>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-900 uppercase">
-                  Confirmed
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {/* Upcoming Shifts + Editable Profile & Preferences */}
+      <SupporterMeSelfService
+        orgSlug={org.slug}
+        orgTimezone={org.timezone}
+        orgStatus={org.status === "active" ? "active" : "suspended"}
+        brandColor={org.brand_color}
+        initialProfile={{
+          id: profile.id,
+          first_name: profile.first_name,
+          last_name: profile.last_name,
+          email: profile.email,
+          phone: profile.phone,
+          preferred_language: profile.preferred_language,
+          availability: profile.availability ?? [],
+          interests: profile.interests ?? [],
+          preferred_contact_method: profile.preferred_contact_method,
+          reminders_opt_out: profile.reminders_opt_out,
+          broadcast_opt_out: profile.broadcast_opt_out,
+        }}
+        initialUpcomingRsvps={upcomingForPortal}
+      />
 
       {/* Recent & Past Shifts */}
       {pastList.length > 0 ? (

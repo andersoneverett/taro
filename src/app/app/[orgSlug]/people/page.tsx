@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 export const metadata: Metadata = {
@@ -178,7 +179,34 @@ export default async function OrgPeoplePage({ params }: OrgPeoplePageProps) {
   }));
 
   return (
-    <OrgPeopleManager
+    <div className="space-y-4">
+      <nav
+        aria-label="People sections"
+        className="flex flex-wrap items-center gap-2 border-b border-[var(--brand-border)] pb-3"
+      >
+        <Link
+          href={`/app/${org.slug}/people`}
+          aria-current="page"
+          className="inline-flex min-h-[38px] items-center rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white shadow-sm"
+        >
+          Directory
+        </Link>
+        <Link
+          href={`/app/${org.slug}/people/import`}
+          className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-4 text-sm font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+        >
+          Import People
+        </Link>
+        {effectiveRole === "admin" ? (
+          <Link
+            href={`/app/${org.slug}/people/duplicates`}
+            className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-4 text-sm font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+          >
+            Duplicates
+          </Link>
+        ) : null}
+      </nav>
+      <OrgPeopleManager
       orgSlug={org.slug}
       isSuspended={org.status !== "active"}
       isReadOnlyPlatformAdmin={effectiveRole === "platform_admin"}
@@ -201,5 +229,6 @@ export default async function OrgPeoplePage({ params }: OrgPeoplePageProps) {
       initialTags={initialTags}
       staffOwners={staffOwners}
     />
+    </div>
   );
 }

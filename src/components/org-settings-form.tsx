@@ -20,6 +20,8 @@ interface OrgSettingsFormProps {
     contact_email: string;
     logo_url: string | null;
     external_donate_url: string | null;
+    paid_for_by?: string | null;
+    mailing_address?: string | null;
   };
 }
 
@@ -36,6 +38,10 @@ export function OrgSettingsForm({
   const [contactEmail, setContactEmail] = useState(initial.contact_email);
   const [logoUrl, setLogoUrl] = useState(initial.logo_url ?? "");
   const [donateUrl, setDonateUrl] = useState(initial.external_donate_url ?? "");
+  const [paidForBy, setPaidForBy] = useState(initial.paid_for_by ?? "");
+  const [mailingAddress, setMailingAddress] = useState(
+    initial.mailing_address ?? "",
+  );
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +81,8 @@ export function OrgSettingsForm({
           contact_email: contactEmail,
           logo_url: logoUrl || null,
           external_donate_url: donateUrl || null,
+          paid_for_by: paidForBy.trim() || null,
+          mailing_address: mailingAddress.trim() || null,
         }),
       });
       const data = (await res.json()) as { error?: string };
@@ -282,6 +290,51 @@ export function OrgSettingsForm({
           placeholder="https://secure.example.org/donate"
           className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
         />
+      </div>
+
+      <div className="rounded-2xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 sm:col-span-2">
+        <p className="text-xs font-bold tracking-wider text-[var(--brand-muted)] uppercase">
+          Broadcast Email Disclosures
+        </p>
+        <p className="mt-1 text-xs text-[var(--brand-muted)]">
+          Included in the footer of broadcast email updates alongside the one-click unsubscribe link.
+        </p>
+        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="settings-paid-for-by"
+              className="block text-xs font-semibold text-[var(--brand-ink)]"
+            >
+              Paid For By Disclosure
+            </label>
+            <input
+              id="settings-paid-for-by"
+              maxLength={200}
+              disabled={isReadOnly}
+              value={paidForBy}
+              onChange={(e) => setPaidForBy(e.target.value)}
+              placeholder="Paid for by Neighbors for Transit"
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-white px-3.5 text-sm focus:border-[var(--brand-primary)] focus:outline-none disabled:bg-neutral-100"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="settings-mailing-address"
+              className="block text-xs font-semibold text-[var(--brand-ink)]"
+            >
+              Mailing Address
+            </label>
+            <input
+              id="settings-mailing-address"
+              maxLength={300}
+              disabled={isReadOnly}
+              value={mailingAddress}
+              onChange={(e) => setMailingAddress(e.target.value)}
+              placeholder="PO Box 123, Any City, ST 01234"
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-white px-3.5 text-sm focus:border-[var(--brand-primary)] focus:outline-none disabled:bg-neutral-100"
+            />
+          </div>
+        </div>
       </div>
 
       {error ? (

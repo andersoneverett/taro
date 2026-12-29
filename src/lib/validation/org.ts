@@ -118,6 +118,30 @@ export const updateOrgSettingsSchema = z.object({
   contact_email: emailSchema,
   logo_url: optionalHttpsUrlSchema.optional().default(null),
   external_donate_url: optionalHttpsUrlSchema.optional().default(null),
+  paid_for_by: z
+    .union([z.string(), z.null()])
+    .optional()
+    .transform((val) => {
+      if (val === undefined) return undefined;
+      if (val === null) return null;
+      const trimmed = val.trim();
+      return trimmed === "" ? null : trimmed;
+    })
+    .refine((val) => val === undefined || val === null || val.length <= 200, {
+      message: "Paid for by disclosure must be 200 characters or fewer.",
+    }),
+  mailing_address: z
+    .union([z.string(), z.null()])
+    .optional()
+    .transform((val) => {
+      if (val === undefined) return undefined;
+      if (val === null) return null;
+      const trimmed = val.trim();
+      return trimmed === "" ? null : trimmed;
+    })
+    .refine((val) => val === undefined || val === null || val.length <= 300, {
+      message: "Mailing address must be 300 characters or fewer.",
+    }),
 });
 
 export const inviteMemberSchema = z.object({

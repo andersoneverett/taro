@@ -1148,11 +1148,17 @@ describe("Batch C1.5 Stage C1.5-5: Final Acceptance & Regression Suite", () => {
     };
     expect(json.linked).toBe(true);
     expect(Object.keys(json.profile).sort()).toEqual([
+      "availability",
+      "broadcast_opt_out",
       "created_at",
       "email",
       "first_name",
       "id",
+      "interests",
       "last_name",
+      "phone",
+      "preferred_contact_method",
+      "preferred_language",
       "reminders_opt_out",
     ]);
     expect(json.activities).toHaveLength(1);
