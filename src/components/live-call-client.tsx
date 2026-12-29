@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatShiftTimeRange } from "@/lib/ui/format";
+import {
+  formatActivityStatusLabel,
+  formatPipelineStageLabel,
+  formatSessionStatusLabel,
+  formatShiftTimeRange,
+  pluralize,
+} from "@/lib/ui/format";
 import {
   CALL_DISPOSITIONS,
   type CallDisposition,
@@ -457,15 +463,15 @@ export function LiveCallClient({
 
       {isSuspended ? (
         <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          This organization is suspended. Live calling is disabled.
+          This workspace is suspended. Live calling is disabled.
         </div>
       ) : isReadOnlyPlatformAdmin ? (
         <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] px-4 py-3 text-sm text-[var(--brand-ink)]">
-          Platform Admin view is read-only; live call claiming is disabled.
+          Viewing in read-only Platform Admin mode — live call claiming is disabled.
         </div>
       ) : session.status !== "active" ? (
         <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          This session is currently <strong>{session.status}</strong>. Activate it from the Calling Hub to claim calls.
+          This session is currently <strong>{formatSessionStatusLabel(session.status)}</strong>. Activate it from the Calling Hub to claim calls.
         </div>
       ) : null}
 
@@ -561,8 +567,8 @@ export function LiveCallClient({
                       </span>
                     ) : null}
                     {claimed.person.pipeline_stage ? (
-                      <span className="rounded-full bg-[var(--brand-surface)] px-2.5 py-0.5 font-semibold text-[var(--brand-primary)] uppercase">
-                        {claimed.person.pipeline_stage}
+                      <span className="rounded-full bg-[var(--brand-surface)] px-2.5 py-0.5 font-semibold text-[var(--brand-primary)]">
+                        {formatPipelineStageLabel(claimed.person.pipeline_stage)}
                       </span>
                     ) : null}
                     <span className="rounded-full border border-[var(--brand-border)] px-2.5 py-0.5 font-mono text-[var(--brand-muted)]">
@@ -670,7 +676,7 @@ export function LiveCallClient({
                         {a.title}
                       </span>{" "}
                       <span className="text-[var(--brand-muted)]">
-                        · {a.occurred_on} ({a.status})
+                        · {a.occurred_on} ({formatActivityStatusLabel(a.status)})
                       </span>
                       {a.amount_cents ? (
                         <span className="font-semibold text-[var(--brand-accent)]">
@@ -797,7 +803,7 @@ export function LiveCallClient({
                                 ? "Unlimited spots"
                                 : isFull
                                   ? "Full"
-                                  : `${sh.remaining_spots} spot(s) left`}
+                                  : `${sh.remaining_spots} ${pluralize(sh.remaining_spots, "spot")} left`}
                           </span>
                         </span>
                       </label>

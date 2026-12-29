@@ -1,10 +1,12 @@
 # Taro Roadmap
 
-> **North Star:** A campaign has two true objectives—**(1) get votes**, and **(2) raise money to build capacity for getting votes**. Taro turns campaign spreadsheets into tracked field operations, a unified supporter capacity pool, and honest operational & causal insights—without bloating into payment processing or FEC/state compliance filing.
+> **Positioning:** Supporter relationship management for grassroots electoral and issue campaigns.
+> **North Star:** A campaign has two true objectives—**(1) get votes**, and **(2) raise money to build capacity for getting votes**. Taro turns campaign spreadsheets into tracked field operations, a unified supporter capacity pool, and honest operational & causal insights—without bloating into campaign donation processing or FEC/state compliance filing.
+> **Business Model:** Free for everyone · **$50/mo Supported** (human support via Stripe) · **Consulting** as the higher-level add-on. One core codebase—all campaign surfaces stay intact.
 
 ---
 
-## Shipped on `main` (58/58 Test Files · 185/185 Tests · 13 Migrations)
+## Shipped on `main` (15 Migrations · 38 Public Tables · 77 `SECURITY DEFINER` RPCs · 31 Unit Test Files)
 
 ### V0.1 — Multi-Tenant Foundation (Complete)
 - Multi-tenant Next.js + Supabase Postgres architecture with strict RLS, zero client-side DB writes (`service_role`-only `SECURITY DEFINER` RPCs), and immutable `audit_log`.
@@ -22,7 +24,7 @@
 - Automated post-shift follow-ups (default OFF, `1h–72h` window, `30m` check-in buffer, SMS-ready `channel` dedupe constraint) and Monday 8:00 AM org-local Weekly Coordinator Digest (zero volunteer PII, scanner-safe signed RFC 8058 unsubscribe).
 - Governing spec: [`docs/batch-d-email-templates-and-followups-spec.md`](docs/batch-d-email-templates-and-followups-spec.md)
 
-### Batch C1 — Supporter CRM, Unified Profile & Progressive Supporter Access (Complete — `9eedbe3`)
+### Batch C1 — Supporter CRM, Unified Profile & Progressive Supporter Access (Complete)
 - Unified 3-tier access model (`admin` + `aal2`, `organizer` + optional per-org `can_call_time` + `aal2`, and passwordless `supporter` via server-only `person_accounts` with zero PostgREST table exposure and zero login wall on public RSVPs).
 - `supporter_activities` (`yard_sign`, `house_party`, `donation_pledge`, `endorsement`, `outreach_touch`, `custom`, with `created_by_person_id`) with strict in-RPC financial isolation and `donation_pledge` excluded from field engagement/lapsed calculations.
 - Upgraded `/app/[orgSlug]/people` CRM directory with distinct-person breakdowns and live org-local `Lapsed (30d+)` filter, `/app/[orgSlug]/people/[personId]` unified timeline, and `/app/[orgSlug]/me` Supporter "Your Impact" portal.
@@ -42,6 +44,11 @@
 - **Structured Organizer Shift Debriefs & Zero-PII Digest:** `shift_debriefs` (`turnout_vibe`, controlled 11-tag `issue_tags[]` enum, `turf_blockers`, `standout_volunteers`, `general_notes`) feeding aggregate vibe counts, controlled issue-tag counts, and `volunteer_recruitment`-only call metrics into the Weekly Coordinator Digest.
 - Governing spec: [`docs/batch-c2-relationship-calling-and-debrief-spec.md`](docs/batch-c2-relationship-calling-and-debrief-spec.md)
 
+### Smoke-Test Fix Sweep & Security/Efficiency Audit (Complete — `d282fab`)
+- **Smoke-Test Fix Sweep (Stages 1–10):** Public Turnstile resilience and future-shift filtering, human error contract and shared label maps, two-step destructive confirmations, per-route loading/error states, Taro brand/contrast overhaul, `/request-access` homepage conversion, list-first screens with search/pagination, read-only Platform Admin mode, dirty-state save patterns and email preview/test-send, and metadata/polish sweep.
+  - Governing spec: [`docs/taro-smoke-test-fix-spec.md`](docs/taro-smoke-test-fix-spec.md)
+- **Security, Efficiency & Stack Audit (`af32250`..`d282fab`):** Upgraded to Next.js 16 (`src/proxy.ts`), Zod 4, and Vitest 5 (`0` npm audit vulnerabilities); enforced per-request nonce-based CSP, Turnstile-first rate limiting, RSC auth caching, lazy MFA factors, non-blocking outbox drain, and single-pass segment counts (migration #15).
+
 ---
 
 ## Cross-Cutting Design Principle: AI & Experiment Readiness
@@ -54,21 +61,34 @@ Every batch from C1.5 onward enforces five schema-level habits so historical dat
 
 ---
 
-## Upcoming Batches (Target: 4–5 Stages Each)
+## Active & Upcoming Batches (Strictly Linear on `main`)
 
-### Batch C3a — Data Hygiene, Broadcast & Self-Service (Chargeable-Client Threshold, Part 1 — Next After Taro Brand Refresh)
+### 1. Batch C3a — Data Hygiene, Broadcast Email & `/me` Self-Service (In Progress — Stage C3a-1 Complete)
+Governing spec: [`docs/batch-c3a-import-dedupe-broadcast-self-service-spec.md`](docs/batch-c3a-import-dedupe-broadcast-self-service-spec.md) (v1.1)
 - **CSV People Import:** Column-mapping UI, duplicate detection on email/phone/external ID, merge-or-skip resolution per row, source code applied to import, and import summary report.
-- **Admin Dedupe / Merge Tool:** Merge two `people` rows, atomically repointing `rsvps`, `supporter_activities`, `person_accounts`, `person_tags`, and `call_results` with full `audit_log`.
-- **Broadcast Email:** Send to a C1.5 Saved Segment or event attendee list via Batch D's template/outbox engine, respecting opt-outs and `email_suppressions`, with test-send and per-send delivery/bounce counts.
+- **Admin Dedupe / Merge Tool:** Merge two `people` rows, atomically repointing all 15 FKs plus unsubscribe and referral alias tables with full `audit_log`.
+- **Broadcast Email:** Opted-in org updates only, sent to a C1.5 Saved Segment or event attendee list via the cron Phase 4 drain, honoring `broadcast_opt_out`, `email_suppressions`, RFC 8058 one-click unsubscribe, and `paid_for_by` / `mailing_address` disclosures where applicable, with test-send and per-send delivery/bounce/complaint counts.
 - **Supporter Self-Service (`/me`):** Allow supporters to update phone, availability, interests, language, and contact preferences, plus cancel/reschedule upcoming RSVPs.
+- **Remaining stages:** C3a-2 (Import & Dedupe APIs) → C3a-3 (Broadcast APIs, Cron Phase 4, Unsubscribe Scope & Webhook) → C3a-4 (`/me` APIs & all C3a UI) → C3a-5 (Acceptance & Closeout).
 
-### Batch C3b — Events Power Pack, Relational Share Kit & Funnel Reporting (Chargeable-Client Threshold, Part 2)
+### 2. Launch Essentials (Next After C3a — Pre-Pilot Gate)
+- **Self-Serve Signup & Workspace Onboarding:** Campaign self-signup flow, initial workspace setup, and guided first-run checklist.
+- **Stripe Billing for Supported ($50/mo):** Subscription checkout, customer portal, and webhook sync strictly for Taro's optional $50/mo human-support tier (core product remains free for everyone).
+- **Legal & Pricing Copy:** Final `/privacy`, `/terms`, and transparent Free / $50/mo Supported / Consulting pricing copy on the marketing site.
+- **Workspace Lifecycle Controls:** Full workspace data export, pause/archive, and self-service delete with safety guards.
+
+### 3. Pilot & Public Launch
+- **Invite-Only Beta:** Onboard **5–10 real grassroots electoral and issue campaigns** right after Launch Essentials; tighten UX and reliability from live usage.
+- **Public Launch:** Open self-serve signup publicly on `main` (GitHub backup + Vercel production deployment).
+
+### 4. Batch C3b — Events Power Pack, Relational Share Kit, Funnel Reporting & Action Network Import
 - **Duplicate & Recurring Events:** Duplicate an event with shifts; recurring event series with per-instance edit/cancel and series-level RSVP reporting.
 - **Shift Waitlist:** Waitlist signup when a shift hits capacity, ordered auto-promotion when a spot opens, confirmation email, and expiry window.
 - **Host Flow & Personal Share Kit (`/me`):** Supporter-submitted event/host request with admin approval, house-party guests linked to host `people` row, plus a web-native **Personal Share Kit** on `/me` giving every supporter their `referral_code` link, campaign-written `sms:` / Web Share templates, and friend-RSVP conversion counts.
 - **Funnel Reporting:** RSVP → attended → repeat → captain/donor conversion by source, referral, event, and organizer; shift fill rate and show rate by event type.
+- **Action Network CSV Import:** First-class Action Network export mapping preset and field normalization built on C3a's import pipeline.
 
-### Batch B — Voter Outreach (Phonebank-First) & Experiment Seam
+### 5. Batch B — Voter Outreach (Phonebank-First) & Experiment Seam (Post-Launch)
 - **Separate Voter Universe Tables:** Voter records never live in `people`; conversion (volunteer, donor, yard sign, endorsement) links/creates a `people` row and writes a `supporter_activities` record.
 - **VAN Round-Trip & Retention Compliance:** CSV voter-file ingestion with column mapping, license attestation, hard-deletion date per import, VANID preservation, and VAN-append export with survey-question mapping.
 - **Universe, Householding & Queue Controls:** Address householding (one-contact-per-household default), precinct/ward/party/vote history, phone quality, suppression (moved, deceased, DNC, already-voted), voter-timezone calling hours, and turf assignment.
@@ -82,7 +102,7 @@ Every batch from C1.5 onward enforces five schema-level habits so historical dat
 
 ## Explicitly Deferred / Out of Scope
 - **Public Event Discovery Network:** Permanently out of scope (org-branded spaces only).
-- **Payment Processing & FEC/State Compliance Filing:** Permanently out of scope; link out via `orgs.external_donate_url`.
+- **Campaign Donation Payment Processing & FEC/State Compliance Filing:** Permanently out of scope; link out via `orgs.external_donate_url` (Stripe is strictly for Taro's own Supported subscription).
 - **Built-In SMS / Telephony / Predictive Dialer:** Click-to-call (`tel:`/`sms:` deep links) and QR pairing first; SMS channel parked pending A2P 10DLC.
 - **Native Contact-Sync Relational App (Empower / Reach Style):** Deferred until after Batch B (requires native mobile app, automated voter-file matching, and contact-book privacy governance).
 - **Gamification & Custom Role/ACL Matrix:** Keep 3 access tiers + `can_call_time` and clean impact history.

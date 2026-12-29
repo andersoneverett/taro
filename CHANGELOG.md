@@ -4,6 +4,34 @@ All notable milestones shipped on `main` in chronological order (newest first).
 
 ---
 
+## Security, Efficiency & Stack Audit (2026-12-23)
+**Commits:** `4ed908b`, `af32250`..`d282fab`  
+**Verification:** `15` migrations · `38` public tables · `77` `SECURITY DEFINER` RPCs · `31/31` unit test files (`140/140` unit tests) · `0` `npm audit` vulnerabilities · zero lint errors/warnings, zero type errors.
+
+- **Security & Efficiency Pass 1 (`4ed908b`):** Hardened cron `GET` auth, global security headers, schema bounds, RSVP error allowlist, alias unsubscribe lookup, export pagination, and auth guard performance.
+- **Efficiency Pass (`af32250`, `7cee98c`):** Cached RSC auth lookups (`E1`), lazy-loaded MFA factors, made outbox draining non-blocking (`E6`), moved Turnstile ahead of rate limiting (`M2`), added prod IP fallback & RSVP 500 guard (`M3`), and shipped migration #15 for single-pass segment counts (`E2`).
+- **Stack Upgrade & Nonce CSP (`e5d6d5c`, `9a67f34`, `d282fab`):** Upgraded to `next@^16.5.3`, `eslint-config-next@^16.5.3`, `zod@^4.6.7`, and `vitest@^5.1.2`; migrated `middleware.ts` → `src/proxy.ts` and `vitest.config.mts`; enforced per-request nonce-based CSP (`M1`).
+
+---
+
+## Smoke-Test Fix Sweep — Copy, Brand, Safety & Screen Optimization (2026-12-23)
+**Spec:** [`docs/taro-smoke-test-fix-spec.md`](docs/taro-smoke-test-fix-spec.md) (v1.0)  
+**Commits:** `3cc9c79`, `bea8c64`..`060b360`
+
+- **Stages 1–4 (`3cc9c79`, `bea8c64`, `2f9308d`, `27be4b4`):** Graceful Turnstile fallback, future-shift public filtering, daytime demo seed, strict email sender enforcement; human API error contract, shared enum label maps, dev-speak sweep, US `"canceled/canceling"` spelling; shared two-step inline destructive confirms, roster-first event detail, sole-admin removal guard; per-route loading skeletons, explicit query error states, and public page fetch dedupe.
+- **Stages 5–7 (`71bd012`, `582c4e8`, `e5133c8`):** Outlined Taro brand SVGs, collapsed single token vocabulary, WCAG AA contrast fixes, org brand color contrast floor & live preview; `/request-access` pilot inquiry flow, demo RSVP notice, homepage conversion, supporter sign-in entry points, `/privacy` & `/terms` pilot notices; list-first screens, search/pagination, unified forms, and 44px accessibility targets.
+- **Stages 8–10 (`3e30931`, `1a9b7c2`, `060b360`):** Read-only Platform Admin mode across `/app/[orgSlug]` with banner and consistent Operator Console naming; dirty-state unsaved-change warnings, email template sample preview & test-send, status semantics (`show_rate`, pipeline stage); per-route `<title>` polish, font weights, manifest, light-only meta, and unified CSV/ICS wording.
+
+---
+
+## Batch C3a — Stage C3a-1: Schema, RLS & RPCs (2026-12-22)
+**Spec:** [`docs/batch-c3a-import-dedupe-broadcast-self-service-spec.md`](docs/batch-c3a-import-dedupe-broadcast-self-service-spec.md) (v1.1)  
+**Commit:** `9b97d83`
+
+- Added migration `20270101000001_batch_c3a_import_dedupe_broadcast_self_service.sql` (`people.broadcast_opt_out`, `org_private_settings` disclosure fields, `person_unsubscribe_aliases`, `person_referral_aliases`, `people_imports`, `broadcast_emails`, `broadcast_sends`, and all Batch C3a `service_role`-only `SECURITY DEFINER` RPCs), regenerated DB types, updated Stage 7 security audit (`38` tables, `77` RPCs), and added Stage C3a-1 DB/RLS/RPC tests.
+
+---
+
 ## Batch C2 — Relationship Calling Engine & Shift Debrief (2026-12-22)
 **Spec:** [`docs/batch-c2-relationship-calling-and-debrief-spec.md`](docs/batch-c2-relationship-calling-and-debrief-spec.md) (v1.1, Frozen — `b02afc5`)  
 **Verification:** `58/58` test files, `185/185` tests passed · `13` migrations · `33` public tables · `63` `SECURITY DEFINER` RPCs · zero type drift, zero lint errors/warnings, clean production build.

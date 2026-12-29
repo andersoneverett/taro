@@ -1,26 +1,27 @@
 # Taro
 
-Multi-tenant field operations, supporter CRM, and relationship calling platform built for local and down-ballot political campaigns.
+Supporter relationship management for grassroots electoral and issue campaigns.
 
-> **North Star:** Every campaign has two true objectives—**(1) get votes**, and **(2) raise money to build capacity for getting votes**. Taro turns campaign spreadsheets into tracked field operations, a unified supporter capacity pool, and honest operational insights—without bloating into payment processing or FEC/state compliance filing.
+> **North Star:** Every campaign has two true objectives—**(1) get votes**, and **(2) raise money to build capacity for getting votes**. Taro turns campaign spreadsheets into tracked field operations, a unified supporter capacity pool, and honest operational insights—without bloating into campaign donation processing or FEC/state compliance filing.
+> **Business Model:** Free for everyone · **$50/mo Supported** (human support via Stripe) · **Consulting** add-on.
 
 ## Core Capabilities
 
-- **Multi-Tenant Foundation & Security:** Strict Row Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY`), zero client-side table writes (`service_role`-only `SECURITY DEFINER` RPCs), immutable `audit_log`, and a 3-tier access model (`admin` with `aal2` TOTP MFA, `organizer` with optional `can_call_time` gated at `aal2` on financial surfaces, and passwordless `supporter` accounts via server-only `person_accounts`).
+- **Multi-Tenant Foundation & Security:** Strict Row Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY`), zero client-side table writes (`service_role`-only `SECURITY DEFINER` RPCs), per-request nonce-based CSP (`src/proxy.ts`), immutable `audit_log`, and a 3-tier access model (`admin` with `aal2` TOTP MFA, `organizer` with optional `can_call_time` gated at `aal2` on financial surfaces, and passwordless `supporter` accounts via server-only `person_accounts`).
 - **Events, Shifts & Public RSVPs:** Branded public event/shift signup pages with zero login wall, organizer check-in workflows, scanner-safe magic links (`/auth/confirm`, `/m/[token]`, `/unsubscribe/[token]`), ICS calendar invites/cancellations, and Resend email delivery with 24h/2h reminders.
 - **Win Plan & Field Log:** Goal pacing, Turnout Scenarios, Needs Attention alerts, check-in to field-log handoff, and formula-safe CSV exports.
-- **Engagement Templates & Weekly Digest:** Editable per-org email templates, automated post-shift follow-ups, 25-hour PII payload scrubbing, and a zero-PII Monday Weekly Coordinator Digest.
+- **Engagement Templates & Weekly Digest:** Editable per-workspace email templates, automated post-shift follow-ups, 25-hour PII payload scrubbing, and a zero-PII Monday Weekly Coordinator Digest.
 - **Supporter CRM:** Unified supporter profiles and timelines, first-touch source & referral attribution, tags, reusable SQL-evaluated saved segments, contactability & suppression sync, and finance-isolated external IDs (`van`, `actblue`, `action_network`, `ngp`) + pledge tracking.
 - **Relationship Calling & Shift Debriefs:** Versioned scripts, atomic 5-minute queue leases, Volunteer Recruitment calling (with inline shift RSVP), Candidate Call Time (finance-isolated with external donate link handoff), and structured organizer shift debriefs.
-- **In Progress (Batch C3a):** CSV People Import, Admin Dedupe & Atomic Merge, Broadcast Email, and `/me` Supporter Self-Service (Stage C3a-1 database schema & RPCs complete).
+- **In Progress (Batch C3a):** CSV People Import, Admin Dedupe & Atomic Merge, opted-in Broadcast Email, and `/me` Supporter Self-Service (Stage C3a-1 database schema & RPCs complete).
 
 ## Tech Stack
 
-- **Framework:** Next.js 15 (App Router, React 19, strict TypeScript)
+- **Framework:** Next.js 16 (App Router, `src/proxy.ts`, React 19, strict TypeScript)
 - **Styling:** Tailwind CSS 4
 - **Database & Auth:** Supabase Postgres, Supabase Auth, Supabase CLI migrations
-- **Validation & Email:** Zod, Resend, Unified/Remark/Rehype
-- **Testing:** Vitest (unit + live local Postgres/PostgREST integration suites)
+- **Validation & Email:** Zod 4, Resend, Unified/Remark/Rehype
+- **Testing:** Vitest 5 (unit + live local Postgres/PostgREST integration suites)
 
 ## Local Development
 

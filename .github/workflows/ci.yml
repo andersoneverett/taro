@@ -20,6 +20,7 @@ jobs:
       RATE_LIMIT_SALT: ci-rate-limit-salt-placeholder-1234
       RESEND_API_KEY: re_ci_placeholder
       EMAIL_FROM_ADDRESS: "Taro <noreply@taro.test>"
+      REQUEST_ACCESS_TO_EMAIL: "ci-founder@taro.test"
       RESEND_WEBHOOK_SECRET: whsec_ci_placeholder
       TURNSTILE_SECRET_KEY: ci-turnstile-secret-placeholder
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: ci-turnstile-site-placeholder
@@ -83,7 +84,7 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
-      - name: Run Stage 1 automated tests
+      - name: Run automated test suite
         run: npm run test
 
       - name: Build Next.js app

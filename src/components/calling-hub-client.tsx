@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { pluralize } from "@/lib/ui/format";
 import type {
   CallMode,
   CallScriptStatus,
@@ -559,7 +560,7 @@ export function CallingHubClient({
       );
       setBanner({
         kind: "success",
-        text: `Added ${data.added} supporter(s) to the call queue.`,
+        text: `Added ${data.added} ${pluralize(data.added, "supporter")} to the call queue.`,
       });
     } catch {
       setBanner({ kind: "error", text: "Network error populating queue." });
@@ -617,7 +618,7 @@ export function CallingHubClient({
 
       {isSuspended ? (
         <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          This organization is suspended. Calling scripts, sessions, and queues are read-only.
+          This workspace is suspended. Calling scripts, sessions, and queues are read-only.
         </div>
       ) : isReadOnlyPlatformAdmin ? (
         <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] px-4 py-3 text-sm text-[var(--brand-ink)]">
