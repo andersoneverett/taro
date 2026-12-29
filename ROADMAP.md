@@ -6,7 +6,7 @@
 
 ---
 
-## Shipped on `main` (15 Migrations · 38 Public Tables · 77 `SECURITY DEFINER` RPCs · 31 Unit Test Files)
+## Shipped on `main` (15 Migrations · 38 Public Tables · 77 `SECURITY DEFINER` RPCs · 76 Test Files / 293 Tests)
 
 ### V0.1 — Multi-Tenant Foundation (Complete)
 - Multi-tenant Next.js + Supabase Postgres architecture with strict RLS, zero client-side DB writes (`service_role`-only `SECURITY DEFINER` RPCs), and immutable `audit_log`.
@@ -44,6 +44,13 @@
 - **Structured Organizer Shift Debriefs & Zero-PII Digest:** `shift_debriefs` (`turnout_vibe`, controlled 11-tag `issue_tags[]` enum, `turf_blockers`, `standout_volunteers`, `general_notes`) feeding aggregate vibe counts, controlled issue-tag counts, and `volunteer_recruitment`-only call metrics into the Weekly Coordinator Digest.
 - Governing spec: [`docs/batch-c2-relationship-calling-and-debrief-spec.md`](docs/batch-c2-relationship-calling-and-debrief-spec.md)
 
+### Batch C3a — Data Hygiene, Broadcast Email & `/me` Self-Service (Complete)
+- **CSV People Import (`people_imports`):** RFC 4180 parser with UTF-8 BOM stripping, binary/control-byte rejection, 2 MiB / 2,000-row caps, column-mapping wizard, advisory dry-run preview, client `idempotency_key` replay safety, per-row savepoint isolation with closed-enum PII-free `row_errors`, one-way opt-out enforcement across all modes (including `skip_existing`), `merge_overwrite_profile` gated to `admin (aal2)`, and SQL-enforced `actblue`/`ngp` financial access gating.
+- **Admin Dedupe & Atomic 15-FK Merge (`merge_supporter_people`):** `admin (aal2)` duplicate candidate finder (`exact_phone` & `same_name_different_email`, capped at 50 pairs) + manual merge by Person ID, side-by-side Merge Drawer with strict `field_overrides` allowlist, active call-lease & portal email mismatch guards, conservative OR-merge on all opt-outs/DNC flags, and org-scoped `person_unsubscribe_aliases` / `person_referral_aliases` continuity across chained merges.
+- **Broadcast Email (`broadcast_emails`, `broadcast_sends`):** Draft CRUD & live eligible audience estimator (`saved_segments` or published `events`), safe HTML-escaped Markdown email renderer with Taro Brand Kit layout and `paid_for_by` / `mailing_address` disclosures, self-only rate-limited test-send (5/hr), `admin (aal2)` send with stale draft/segment guards, Cron Phase 4 drain (`15s` budget, `150ms` throttle, 5-min stale lease reclaim, `429` attempt-preserving retry, `23h` cutoff, `25h` PII scrub, cancel race safety), RFC 8058 one-click unsubscribe (`?scope=broadcast` + alias fallback), and idempotent Resend webhook bounce/complaint attribution.
+- **Supporter Self-Service (`/app/[orgSlug]/me`):** Allowlisted profile expansion (`phone`, `preferred_language`, `availability`, `interests`, `preferred_contact_method`, independent `reminders_opt_out` & `broadcast_opt_out` toggles with explicit consent copy), `bad_phone` reset only on actual E.164 change, and upcoming confirmed RSVP cancel / reschedule with sibling active shift picker and ICS `CANCEL` / `REQUEST` outbox delivery.
+- Governing spec: [`docs/batch-c3a-import-dedupe-broadcast-self-service-spec.md`](docs/batch-c3a-import-dedupe-broadcast-self-service-spec.md)
+
 ### Smoke-Test Fix Sweep & Security/Efficiency Audit (Complete — `d282fab`)
 - **Smoke-Test Fix Sweep (Stages 1–10):** Public Turnstile resilience and future-shift filtering, human error contract and shared label maps, two-step destructive confirmations, per-route loading/error states, Taro brand/contrast overhaul, `/request-access` homepage conversion, list-first screens with search/pagination, read-only Platform Admin mode, dirty-state save patterns and email preview/test-send, and metadata/polish sweep.
   - Governing spec: [`docs/taro-smoke-test-fix-spec.md`](docs/taro-smoke-test-fix-spec.md)
@@ -63,40 +70,18 @@ Every batch from C1.5 onward enforces five schema-level habits so historical dat
 
 ## Active & Upcoming Batches (Strictly Linear on `main`)
 
-### 1. Batch C3a — Data Hygiene, Broadcast Email & `/me` Self-Service (In Progress — Stage C3a-1 Complete)
-Governing spec: [`docs/batch-c3a-import-dedupe-broadcast-self-service-spec.md`](docs/batch-c3a-import-dedupe-broadcast-self-service-spec.md) (v1.1)
-- **CSV People Import:** Column-mapping UI, duplicate detection on email/phone/external ID, merge-or-skip resolution per row, source code applied to import, and import summary report.
-- **Admin Dedupe / Merge Tool:** Merge two `people` rows, atomically repointing all 15 FKs plus unsubscribe and referral alias tables with full `audit_log`.
-- **Broadcast Email:** Opted-in org updates only, sent to a C1.5 Saved Segment or event attendee list via the cron Phase 4 drain, honoring `broadcast_opt_out`, `email_suppressions`, RFC 8058 one-click unsubscribe, and `paid_for_by` / `mailing_address` disclosures where applicable, with test-send and per-send delivery/bounce/complaint counts.
-- **Supporter Self-Service (`/me`):** Allow supporters to update phone, availability, interests, language, and contact preferences, plus cancel/reschedule upcoming RSVPs.
-- **Remaining stages:** C3a-2 (Import & Dedupe APIs) → C3a-3 (Broadcast APIs, Cron Phase 4, Unsubscribe Scope & Webhook) → C3a-4 (`/me` APIs & all C3a UI) → C3a-5 (Acceptance & Closeout).
+### 1. Batch C3b — Mobilize/MyCampaign Parity & Free CSV Bridges (Next)
+- Recurring events, shift waitlists, volunteer host flow + Personal Share Kit (`/me`), funnel reporting, evergreen `/[orgSlug]/join` volunteer signup form, general saved-segment & event-roster CSV exports + free CSV import/export bridges for Action Network and Scale to Win (STW), lightweight organizer follow-up dates (`next_follow_up_at`), and public org event hub filters + printable/QR check-in.
 
-### 2. Launch Essentials (Next After C3a — Pre-Pilot Gate)
-- **Self-Serve Signup & Workspace Onboarding:** Campaign self-signup flow, initial workspace setup, and guided first-run checklist.
-- **Stripe Billing for Supported ($50/mo):** Subscription checkout, customer portal, and webhook sync strictly for Taro's optional $50/mo human-support tier (core product remains free for everyone).
-- **Legal & Pricing Copy:** Final `/privacy`, `/terms`, and transparent Free / $50/mo Supported / Consulting pricing copy on the marketing site.
-- **Workspace Lifecycle Controls:** Full workspace data export, pause/archive, and self-service delete with safety guards.
+### 2. Free-Beta Essentials (No Pricing Gate / No Stripe Yet)
+- Self-serve/invite signup, onboarding, final `/privacy` & `/terms`, workspace export/pause/delete, and per-workspace broadcast caps (keeping beta 100% free before turning on commercial billing).
 
-### 3. Pilot & Public Launch
-- **Invite-Only Beta:** Onboard **5–10 real grassroots electoral and issue campaigns** right after Launch Essentials; tighten UX and reliability from live usage.
-- **Public Launch:** Open self-serve signup publicly on `main` (GitHub backup + Vercel production deployment).
+### 3. Free Beta & Batch B — Voter-Universe Phonebanking & Field Experiments
+- 5–10 grassroots campaigns in free beta + voter-file phonebanking and single-blind GOTV experiment seam.
+- Separate voter universe tables (never mixed into `people`), VAN round-trip & retention compliance, address householding & suppression, branching versioned scripts & Training Mode, zero-VoIP mobile caller UX & QR pairing, vote plan / ballot chase / GOTV relational checklist, QA signals & Win Plan auto-feed, and pre-treatment `experiment_assignments` export straight into local R.
 
-### 4. Batch C3b — Events Power Pack, Relational Share Kit, Funnel Reporting & Action Network Import
-- **Duplicate & Recurring Events:** Duplicate an event with shifts; recurring event series with per-instance edit/cancel and series-level RSVP reporting.
-- **Shift Waitlist:** Waitlist signup when a shift hits capacity, ordered auto-promotion when a spot opens, confirmation email, and expiry window.
-- **Host Flow & Personal Share Kit (`/me`):** Supporter-submitted event/host request with admin approval, house-party guests linked to host `people` row, plus a web-native **Personal Share Kit** on `/me` giving every supporter their `referral_code` link, campaign-written `sms:` / Web Share templates, and friend-RSVP conversion counts.
-- **Funnel Reporting:** RSVP → attended → repeat → captain/donor conversion by source, referral, event, and organizer; shift fill rate and show rate by event type.
-- **Action Network CSV Import:** First-class Action Network export mapping preset and field normalization built on C3a's import pipeline.
-
-### 5. Batch B — Voter Outreach (Phonebank-First) & Experiment Seam (Post-Launch)
-- **Separate Voter Universe Tables:** Voter records never live in `people`; conversion (volunteer, donor, yard sign, endorsement) links/creates a `people` row and writes a `supporter_activities` record.
-- **VAN Round-Trip & Retention Compliance:** CSV voter-file ingestion with column mapping, license attestation, hard-deletion date per import, VANID preservation, and VAN-append export with survey-question mapping.
-- **Universe, Householding & Queue Controls:** Address householding (one-contact-per-household default), precinct/ward/party/vote history, phone quality, suppression (moved, deceased, DNC, already-voted), voter-timezone calling hours, and turf assignment.
-- **Branching Versioned Scripts & Training Mode:** Multi-page branching script graph (`{{field}}` substitution, coded survey responses, vote plan), immutable script versions, and Training Mode on test contacts.
-- **Zero-VoIP Caller Experience & QR Pairing:** Mobile-first caller page with `tel:`/`sms:` deep links, desktop-to-cell QR pairing, text templates, one-contact-at-a-time disclosure, expiring shift-bound caller invites, and edit/undo last result.
-- **Vote Plan, Ballot Chase & GOTV Relational Checklist:** Vote-plan capture, early/mail ballot chase lists, already-voted refresh removal, plus a private supporter **"Friends to Reach" GOTV checklist** on `/me` (never added to campaign cold-call queues unless the friend opts in).
-- **QA Signals & Win Plan Auto-Feed:** QA anomaly signals (short calls, straight-lining, contact-rate outliers) and `UNION ALL` into `get_win_plan_aggregates`.
-- **Single-Blind Experiment Seam (`platform_admin`):** Pre-treatment `experiment_assignments` (voter, household, or precinct unit), blind variant script routing, and pseudonymized CSV export straight into local R for formal causal inference.
+### 4. Full Launch & Post-Pricing
+- Stripe billing ($50/mo Supported), SMS, and API-level integrations (Action Network API, Scale to Win API, VAN round-trip, optional Google Workspace connectors).
 
 ---
 

@@ -4,6 +4,18 @@ All notable milestones shipped on `main` in chronological order (newest first).
 
 ---
 
+## Batch C3a — CSV People Import, Admin Dedupe/Merge, Broadcast Email & `/me` Self-Service (2026-12-29)
+**Spec:** [`docs/batch-c3a-import-dedupe-broadcast-self-service-spec.md`](docs/batch-c3a-import-dedupe-broadcast-self-service-spec.md) (v1.1)  
+**Verification:** `76/76` test files, `293/293` tests passed (`33/33` unit test files, `168/168` unit tests) · `15` migrations · `38` public tables · `77` `SECURITY DEFINER` RPCs · zero type drift, zero lint errors/warnings, clean production build.
+
+- **Stage C3a-1 (`9b97d83`) — Schema, RLS & RPCs:** Added migration `20270101000001_batch_c3a_import_dedupe_broadcast_self_service.sql` (`people.broadcast_opt_out`, `org_private_settings` disclosure fields, `person_unsubscribe_aliases`, `person_referral_aliases`, `people_imports`, `broadcast_emails`, `broadcast_sends`, and all Batch C3a `service_role`-only `SECURITY DEFINER` RPCs), regenerated DB types, updated Stage 7 security audit (`38` tables, `77` RPCs), and added Stage C3a-1 DB/RLS/RPC tests.
+- **Stage C3a-2 — CSV People Import & Admin Dedupe/Merge APIs:** Added `src/lib/people/csv-import.ts` (RFC 4180 parser, BOM strip, strict UTF-8 & binary rejection, 2 MiB raw-byte & 2,000-row caps, phone/array/opt-out normalization, `40P01`/`40001` retry up to 2x), 5 API routes (`people/import/preview`, `people/import`, `people/imports`, `people/duplicates`, `people/merge`), unit & integration tests, and updated Stage 7 deferred-route regex.
+- **Stage C3a-3 — Broadcast Email APIs, Cron Phase 4, Unsubscribe Scope & Resend Webhook:** Added `src/lib/email/broadcast.ts` (HTML-escaped safe Markdown renderer, Taro Brand Kit layout with disclosures, canonical Postgres `jsonb::text` SHA-256, live eligible estimator, Cron Phase 4 drain with `15s` budget / `150ms` throttle / guarded terminal updates / `429` attempt-preserving retry), 6 broadcast routes (`broadcasts`, `[broadcastId]`, `estimate`, `test-send`, `send`, `cancel`), `/unsubscribe/[token]?scope=broadcast` timestamp preservation + alias fallback, and idempotent Resend webhook bounce/complaint attribution.
+- **Stage C3a-4 — `/me` Supporter Self-Service APIs & All Batch C3a UI Surfaces:** Expanded `GET`/`PATCH /api/orgs/[orgSlug]/me`, added `/me/rsvps/[rsvpId]/cancel` and `/reschedule` (with `scheduleOutboxDrain`), wired `paid_for_by` / `mailing_address` in workspace settings, added Broadcasts & People sub-nav links, and built all 4 UI surfaces (Import Wizard, Duplicates & Merge Console with manual ID merge fallback, Broadcast Hub & Composer, and `/app/[orgSlug]/me` Self-Service Portal).
+- **Stage C3a-5 — End-to-End Acceptance Suite & Closeout:** Added `tests/integration/batch-c3a/stage-c3a-5-acceptance.test.ts` (4 end-to-end journeys covering 2,000-row import + savepoint isolation + idempotency, duplicate detection → merge → post-merge unsubscribe & referral aliases, broadcast lifecycle + cancel-during-failure race + idempotent webhook attribution, and `/me` self-service profile edit/reschedule/cancel), passed the full sequential verification gate (`db reset --no-seed`, `db:types:check`, `db:reset:demo`, `typecheck`, `lint`, `build`, `npm test`), and updated `ROADMAP.md` and `CHANGELOG.md`.
+
+---
+
 ## Security, Efficiency & Stack Audit (2026-12-23)
 **Commits:** `4ed908b`, `af32250`..`d282fab`  
 **Verification:** `15` migrations · `38` public tables · `77` `SECURITY DEFINER` RPCs · `31/31` unit test files (`140/140` unit tests) · `0` `npm audit` vulnerabilities · zero lint errors/warnings, zero type errors.
