@@ -225,18 +225,35 @@ export async function enrollAndVerifyTotp(jar: CookieJar): Promise<{
     secret: string;
   };
 
-  const code = generateTotpCode(enrolled.secret);
-  const verifyRes = await verifyPost(
-    makeRequest("/api/mfa/verify", {
-      method: "POST",
-      jar,
-      json: { factorId: enrolled.factorId, code },
-    }),
-  );
-  jar.updateFromResponse(verifyRes);
-  if (verifyRes.status !== 200) {
-    throw new Error(`MFA verify failed with status ${verifyRes.status}: ${await verifyRes.text()}`);
+  // Avoid 30s TOTP window boundary flakes and retry once on clock tick skew
+  const msIntoWindow = Date.now() % 30_000;
+  if (msIntoWindow > 28_500) {
+    await new Promise((resolve) => setTimeout(resolve, 30_000 - msIntoWindow + 100));
   }
 
-  return { factorId: enrolled.factorId, secret: enrolled.secret };
+  let verifyRes: Awaited<ReturnType<typeof verifyPost>> | undefined;
+  let lastBody = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const code = generateTotpCode(enrolled.secret);
+    verifyRes = await verifyPost(
+      makeRequest("/api/mfa/verify", {
+        method: "POST",
+        jar,
+        json: { factorId: enrolled.factorId, code },
+      }),
+    );
+    jar.updateFromResponse(verifyRes);
+    if (verifyRes.status === 200) {
+      return { factorId: enrolled.factorId, secret: enrolled.secret };
+    }
+    lastBody = await verifyRes.text();
+    if (verifyRes.status !== 400 || attempt === 1) {
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+  }
+
+  throw new Error(
+    `MFA verify failed with status ${verifyRes?.status ?? "unknown"}: ${lastBody}`,
+  );
 }
