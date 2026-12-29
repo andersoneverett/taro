@@ -151,12 +151,8 @@ describe("Stage D4 Email Templates & Settings API routes (RBAC, MFA, validation,
       expect(admAal1Res.status).toBe(403);
       expect(((await admAal1Res.json()) as { code: string }).code).toBe("mfa_required");
 
-      const platAal1Res = await settingsPut(
-        makeRequest(`/api/orgs/${orgASlug}/email-settings`, {
-          method: "PUT",
-          jar: platJar,
-          json: { postShiftFollowupsEnabled: true, weeklyDigestEnabled: false },
-        }),
+      const platAal1Res = await settingsGet(
+        makeRequest(`/api/orgs/${orgASlug}/email-settings`, { jar: platJar }),
         { params: Promise.resolve({ orgSlug: orgASlug }) },
       );
       expect(platAal1Res.status).toBe(403);
@@ -397,16 +393,38 @@ describe("Stage D4 Email Templates & Settings API routes (RBAC, MFA, validation,
       expect(setAJson.postShiftFollowupsEnabled).toBe(false);
       expect(setAJson.weeklyDigestEnabled).toBe(false);
 
-      // platform_admin aal2 onboarding save preserves contact_email & key_version = 3
-      const putSetPlat = await settingsPut(
+      // Stage 8: platform_admin aal2 without membership is read-only (CAN GET, CANNOT PUT)
+      expect(
+        (
+          await settingsGet(
+            makeRequest(`/api/orgs/${orgASlug}/email-settings`, { jar: platJar }),
+            { params: Promise.resolve({ orgSlug: orgASlug }) },
+          )
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await settingsPut(
+            makeRequest(`/api/orgs/${orgASlug}/email-settings`, {
+              method: "PUT",
+              jar: platJar,
+              json: { postShiftFollowupsEnabled: true, weeklyDigestEnabled: true },
+            }),
+            { params: Promise.resolve({ orgSlug: orgASlug }) },
+          )
+        ).status,
+      ).toBe(403);
+
+      // admin aal2 save preserves contact_email & key_version = 3
+      const putSetAdm = await settingsPut(
         makeRequest(`/api/orgs/${orgASlug}/email-settings`, {
           method: "PUT",
-          jar: platJar,
+          jar: admJar,
           json: { postShiftFollowupsEnabled: true, weeklyDigestEnabled: true },
         }),
         { params: Promise.resolve({ orgSlug: orgASlug }) },
       );
-      expect(putSetPlat.status).toBe(200);
+      expect(putSetAdm.status).toBe(200);
       const { data: opsCheck } = await admin
         .from("org_private_settings")
         .select("contact_email, digest_unsubscribe_key_version, post_shift_followups_enabled, weekly_digest_enabled")

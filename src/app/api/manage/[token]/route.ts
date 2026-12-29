@@ -1,6 +1,6 @@
-import { after, NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { humanizeZodError, mapPostgresError } from "@/lib/api/errors";
-import { drainSingleOutboxRow } from "@/lib/email/outbox";
+import { scheduleOutboxDrain } from "@/lib/email/schedule-outbox-drain";
 import { getServerEnv } from "@/lib/env";
 import { resolveManageTokenContext } from "@/lib/manage-token";
 import {
@@ -145,14 +145,7 @@ export async function PATCH(
   }
 
   if (row?.outbox_id) {
-    const outboxId = row.outbox_id;
-    after(async () => {
-      try {
-        await drainSingleOutboxRow(outboxId);
-      } catch {
-        // Best-effort post-response drain; cron retries any undelivered row.
-      }
-    });
+    scheduleOutboxDrain(row.outbox_id);
   }
 
   return NextResponse.json(
@@ -225,14 +218,7 @@ export async function DELETE(
 
   const row = rows?.[0];
   if (row?.outbox_id) {
-    const outboxId = row.outbox_id;
-    after(async () => {
-      try {
-        await drainSingleOutboxRow(outboxId);
-      } catch {
-        // Best-effort post-response drain; cron retries any undelivered row.
-      }
-    });
+    scheduleOutboxDrain(row.outbox_id);
   }
 
   return NextResponse.json(

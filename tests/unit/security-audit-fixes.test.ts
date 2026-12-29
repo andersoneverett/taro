@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import nextConfig from "../../next.config";
 import * as cronRoute from "@/app/api/cron/reminders/route";
+import { scheduleOutboxDrain } from "@/lib/email/schedule-outbox-drain";
 import { buildContentSecurityPolicy, generateCspNonce } from "@/lib/security/csp";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { emailSchema, optionalHttpsUrlSchema } from "@/lib/validation/org";
@@ -141,6 +142,15 @@ describe("Security & efficiency audit fixes", () => {
     });
 
     it("defers drainSingleOutboxRow into Next.js after() across RSVP, manage, and calling routes", () => {
+      const helperSrc = readFileSync(
+        resolve(root, "src/lib/email/schedule-outbox-drain.ts"),
+        "utf8",
+      );
+      expect(helperSrc).toContain('import { after } from "next/server"');
+      expect(helperSrc).toContain("after(async () => {");
+      expect(helperSrc).toContain("await drainSingleOutboxRow(outboxId)");
+      expect(() => scheduleOutboxDrain("00000000-0000-4000-8000-000000000001")).not.toThrow();
+
       const routes = [
         "src/app/api/public/[orgSlug]/events/[eventId]/rsvp/route.ts",
         "src/app/api/manage/[token]/route.ts",
@@ -148,13 +158,12 @@ describe("Security & efficiency audit fixes", () => {
       ];
       for (const rel of routes) {
         const src = readFileSync(resolve(root, rel), "utf8");
-        expect(src, `${rel} must import after from next/server`).toContain(
-          "after,",
+        expect(src, `${rel} must delegate outbox drain to scheduleOutboxDrain`).toContain(
+          "scheduleOutboxDrain(",
         );
-        expect(
-          src,
-          `${rel} must schedule drainSingleOutboxRow inside after()`,
-        ).toContain("after(async () => {");
+        expect(src, `${rel} must not block on drainSingleOutboxRow`).not.toContain(
+          "await drainSingleOutboxRow(",
+        );
       }
     });
   });

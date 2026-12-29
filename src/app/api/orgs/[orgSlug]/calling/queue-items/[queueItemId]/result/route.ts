@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { after, NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { requireOrgFinancialAccess, requireOrgRole } from "@/lib/auth/guards";
-import { drainSingleOutboxRow } from "@/lib/email/outbox";
+import { scheduleOutboxDrain } from "@/lib/email/schedule-outbox-drain";
 import { getServerEnv } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { deriveVersionedToken } from "@/lib/tokens";
@@ -195,14 +195,7 @@ export async function POST(
   };
 
   if (payload.status === "recorded" && payload.outbox_id) {
-    const outboxId = payload.outbox_id;
-    after(async () => {
-      try {
-        await drainSingleOutboxRow(outboxId);
-      } catch {
-        // Best-effort post-response drain; cron retries any undelivered row.
-      }
-    });
+    scheduleOutboxDrain(payload.outbox_id);
   }
 
   return guard.applyCookies(

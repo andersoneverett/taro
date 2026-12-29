@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { after, NextResponse, type NextRequest } from "next/server";
-import { drainSingleOutboxRow } from "@/lib/email/outbox";
+import { NextResponse, type NextRequest } from "next/server";
+import { scheduleOutboxDrain } from "@/lib/email/schedule-outbox-drain";
 import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import {
@@ -212,14 +212,7 @@ export async function POST(
   }
 
   if (row?.outbox_id) {
-    const outboxId = row.outbox_id;
-    after(async () => {
-      try {
-        await drainSingleOutboxRow(outboxId);
-      } catch {
-        // Best-effort post-response drain; cron retries any undelivered row.
-      }
-    });
+    scheduleOutboxDrain(row.outbox_id);
   }
 
   const priv = Array.isArray(event.event_private_details)

@@ -263,7 +263,7 @@ describe("Stage A3 Win Plan & Field Log API routes, RBAC, idempotency, scale & C
         .maybeSingle();
       expect(shouldBeNull).toBeNull();
 
-      // 2. platform_admin at aal1 MUST be rejected on PUT /win-plan (403 mfa_required).
+      // 2. aal1 admin on PUT /win-plan and aal1 platform_admin on GET /win-plan MUST get 403 mfa_required.
       const validSettings = {
         electionDate,
         campaignStartDate: null,
@@ -276,22 +276,36 @@ describe("Stage A3 Win Plan & Field Log API routes, RBAC, idempotency, scale & C
         targetContactsPerShift: 20,
         supportIdBuffer: 1.15,
       };
-      const platAal1Put = await winPlanPut(
+      const adminAal1Put = await winPlanPut(
         makeRequest(`/api/orgs/${orgASlug}/win-plan`, {
           method: "PUT",
-          jar: platJar,
+          jar: adminJar,
           json: validSettings,
         }),
         { params: Promise.resolve({ orgSlug: orgASlug }) },
       );
-      expect(platAal1Put.status).toBe(403);
-      expect(((await platAal1Put.json()) as { code: string }).code).toBe("mfa_required");
+      expect(adminAal1Put.status).toBe(403);
+      expect(((await adminAal1Put.json()) as { code: string }).code).toBe("mfa_required");
+
+      const platAal1Get = await winPlanGet(
+        makeRequest(`/api/orgs/${orgASlug}/win-plan`, { jar: platJar }),
+        { params: Promise.resolve({ orgSlug: orgASlug }) },
+      );
+      expect(platAal1Get.status).toBe(403);
+      expect(((await platAal1Get.json()) as { code: string }).code).toBe("mfa_required");
 
       // Upgrade platform_admin and org admin to aal2.
       await enrollAndVerifyTotp(platJar);
       await enrollAndVerifyTotp(adminJar);
 
-      // 3. platform_admin (aal2) WITHOUT membership CAN PUT /win-plan & see captain names!
+      // 3. Stage 8: platform_admin (aal2) WITHOUT membership is read-only (CAN GET, CANNOT PUT /win-plan);
+      // org admin (aal2) CAN PUT /win-plan & see captain names.
+      const platGetRes = await winPlanGet(
+        makeRequest(`/api/orgs/${orgASlug}/win-plan`, { jar: platJar }),
+        { params: Promise.resolve({ orgSlug: orgASlug }) },
+      );
+      expect(platGetRes.status).toBe(200);
+
       const platPutRes = await winPlanPut(
         makeRequest(`/api/orgs/${orgASlug}/win-plan`, {
           method: "PUT",
@@ -300,13 +314,23 @@ describe("Stage A3 Win Plan & Field Log API routes, RBAC, idempotency, scale & C
         }),
         { params: Promise.resolve({ orgSlug: orgASlug }) },
       );
-      expect(platPutRes.status).toBe(200);
-      const platWpBody = (await platPutRes.json()) as {
+      expect(platPutRes.status).toBe(403);
+
+      const adminPutRes = await winPlanPut(
+        makeRequest(`/api/orgs/${orgASlug}/win-plan`, {
+          method: "PUT",
+          jar: adminJar,
+          json: validSettings,
+        }),
+        { params: Promise.resolve({ orgSlug: orgASlug }) },
+      );
+      expect(adminPutRes.status).toBe(200);
+      const adminWpBody = (await adminPutRes.json()) as {
         isDefault: boolean;
         captainCandidates: Array<{ first_name: string; attended_shift_count: number }>;
       };
-      expect(platWpBody.isDefault).toBe(false);
-      expect(platWpBody.captainCandidates[0]).toMatchObject({
+      expect(adminWpBody.isDefault).toBe(false);
+      expect(adminWpBody.captainCandidates[0]).toMatchObject({
         first_name: "Ada",
         attended_shift_count: 2,
       });
@@ -317,7 +341,7 @@ describe("Stage A3 Win Plan & Field Log API routes, RBAC, idempotency, scale & C
         .eq("org_id", orgAId)
         .eq("action", "win_plan.updated")
         .single();
-      expect((wpAudit?.metadata as { actor_role: string }).actor_role).toBe("platform_admin");
+      expect((wpAudit?.metadata as { actor_role: string }).actor_role).toBe("admin");
 
       // platform_admin WITHOUT membership CANNOT POST /field-log or export CSV
       const platFlPost = await fieldLogPost(
