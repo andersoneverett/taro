@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import nextConfig from "../../next.config";
 import * as cronRoute from "@/app/api/cron/reminders/route";
+import * as outbox from "@/lib/email/outbox";
 import { scheduleOutboxDrain } from "@/lib/email/schedule-outbox-drain";
 import { buildContentSecurityPolicy, generateCspNonce } from "@/lib/security/csp";
 import { verifyTurnstileToken } from "@/lib/turnstile";
@@ -141,7 +142,7 @@ describe("Security & efficiency audit fixes", () => {
       );
     });
 
-    it("defers drainSingleOutboxRow into Next.js after() across RSVP, manage, and calling routes", () => {
+    it("defers drainSingleOutboxRow into Next.js after() across RSVP, manage, and calling routes", async () => {
       const helperSrc = readFileSync(
         resolve(root, "src/lib/email/schedule-outbox-drain.ts"),
         "utf8",
@@ -149,7 +150,26 @@ describe("Security & efficiency audit fixes", () => {
       expect(helperSrc).toContain('import { after } from "next/server"');
       expect(helperSrc).toContain("after(async () => {");
       expect(helperSrc).toContain("await drainSingleOutboxRow(outboxId)");
-      expect(() => scheduleOutboxDrain("00000000-0000-4000-8000-000000000001")).not.toThrow();
+
+      const drainSpy = vi
+        .spyOn(outbox, "drainSingleOutboxRow")
+        .mockResolvedValue({
+          claimed: 1,
+          sent: 1,
+          failed: 0,
+          unknown: 0,
+          suppressed: 0,
+        });
+      try {
+        await expect(
+          scheduleOutboxDrain("00000000-0000-4000-8000-000000000001"),
+        ).resolves.toBeUndefined();
+        expect(drainSpy).toHaveBeenCalledWith(
+          "00000000-0000-4000-8000-000000000001",
+        );
+      } finally {
+        drainSpy.mockRestore();
+      }
 
       const routes = [
         "src/app/api/public/[orgSlug]/events/[eventId]/rsvp/route.ts",

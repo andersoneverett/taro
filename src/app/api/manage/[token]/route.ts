@@ -145,7 +145,7 @@ export async function PATCH(
   }
 
   if (row?.outbox_id) {
-    scheduleOutboxDrain(row.outbox_id);
+    await scheduleOutboxDrain(row.outbox_id);
   }
 
   return NextResponse.json(
@@ -218,7 +218,7 @@ export async function DELETE(
 
   const row = rows?.[0];
   if (row?.outbox_id) {
-    scheduleOutboxDrain(row.outbox_id);
+    await scheduleOutboxDrain(row.outbox_id);
   }
 
   return NextResponse.json(

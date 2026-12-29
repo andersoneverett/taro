@@ -320,7 +320,7 @@ describe("Stage D2 Atomic Payload Freeze, Batched Templates, Batch-Key Stability
       expect(getRes.status).toBe(200);
       const getHtml = await getRes.text();
       expect(getHtml).toContain("automated shift reminders and post-shift follow-up emails");
-      expect(getHtml).toContain("essential RSVP confirmations and cancellation notices");
+      expect(getHtml).toContain("essential RSVP confirmations and cancelation notices");
 
       const postRes = await unsubscribePost(
         new NextRequest(`http://localhost:3000/unsubscribe/${rawUnsub}`, {

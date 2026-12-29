@@ -195,7 +195,7 @@ export async function POST(
   };
 
   if (payload.status === "recorded" && payload.outbox_id) {
-    scheduleOutboxDrain(payload.outbox_id);
+    await scheduleOutboxDrain(payload.outbox_id);
   }
 
   return guard.applyCookies(

@@ -212,7 +212,7 @@ export async function POST(
   }
 
   if (row?.outbox_id) {
-    scheduleOutboxDrain(row.outbox_id);
+    await scheduleOutboxDrain(row.outbox_id);
   }
 
   const priv = Array.isArray(event.event_private_details)
