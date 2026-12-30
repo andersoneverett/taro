@@ -142,7 +142,27 @@ export async function POST(
     );
   }
 
+  // M4: Persist per-activity planned due_at without overwriting people.next_follow_up_at.
+  let savedActivity = activity as Record<string, unknown>;
+  if (
+    parsed.data.status === "planned" &&
+    parsed.data.due_at &&
+    typeof savedActivity.id === "string"
+  ) {
+    const dueIso = new Date(parsed.data.due_at).toISOString();
+    const { data: withDue } = await admin
+      .from("supporter_activities")
+      .update({ due_at: dueIso })
+      .eq("id", savedActivity.id)
+      .eq("org_id", guard.org.id)
+      .select("*")
+      .maybeSingle();
+    if (withDue) {
+      savedActivity = withDue as Record<string, unknown>;
+    }
+  }
+
   return guard.applyCookies(
-    NextResponse.json({ activity }, { status: 201, headers: NO_STORE }),
+    NextResponse.json({ activity: savedActivity }, { status: 201, headers: NO_STORE }),
   );
 }

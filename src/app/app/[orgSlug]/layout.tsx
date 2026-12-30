@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { OrgShellNav } from "@/components/org-shell-nav";
+import { TaroMascotHelper } from "@/components/taro-pizzazz";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import {
   createSupabaseAdminClient,
@@ -65,6 +66,31 @@ export default async function OrgDashboardLayout({
 
   const isSidebarLayout = displayRole !== "supporter";
 
+  let dueFollowUpsCount = 0;
+  if (isSidebarLayout) {
+    const nowIso = new Date().toISOString();
+    const [peopleDueRes, actDueRes] = await Promise.all([
+      admin
+        .from("people")
+        .select("id")
+        .eq("org_id", org.id)
+        .lte("next_follow_up_at", nowIso)
+        .limit(200),
+      admin
+        .from("supporter_activities")
+        .select("person_id")
+        .eq("org_id", org.id)
+        .eq("status", "planned")
+        .not("due_at", "is", null)
+        .lte("due_at", nowIso)
+        .limit(200),
+    ]);
+    const dueIds = new Set<string>();
+    for (const r of peopleDueRes.data ?? []) dueIds.add(r.id);
+    for (const r of actDueRes.data ?? []) dueIds.add(r.person_id);
+    dueFollowUpsCount = dueIds.size;
+  }
+
   return (
     <div className="min-h-screen bg-[var(--brand-canvas)]">
       <OrgShellNav
@@ -74,6 +100,7 @@ export default async function OrgDashboardLayout({
         logoUrl={org.logo_url}
         role={displayRole}
         supporterWorkspaces={supporterWorkspaces}
+        dueFollowUpsCount={dueFollowUpsCount}
       />
 
       <div className={isSidebarLayout ? "lg:pl-[220px]" : ""}>
@@ -104,6 +131,7 @@ export default async function OrgDashboardLayout({
           {children}
         </main>
       </div>
+      {isSidebarLayout ? <TaroMascotHelper orgSlug={org.slug} /> : null}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { detectUnresolvedPlaceholders } from "@/lib/calling/script-utils";
 
 interface BroadcastDetail {
   id: string;
@@ -399,18 +400,33 @@ export function BroadcastDetailComposer({
 
         {estimate ? (
           <div className="mt-5 rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-4 py-3 text-sm text-[var(--brand-ink)]">
-            Estimated eligible recipients: <strong>{estimate.eligible_count}</strong>
+            Eligible recipients: <strong>{estimate.eligible_count}</strong>
             {estimate.exceeds_cap ? (
               <span className="ml-2 font-semibold text-red-800">
                 (Exceeds 5,000 limit)
               </span>
-            ) : (
-              <span className="ml-2 text-xs text-[var(--brand-muted)]">
-                · Estimated drain time: ~{estimate.estimated_drain_minutes} min
+            ) : estimate.eligible_count === 0 ? (
+              <span className="ml-2 text-xs font-medium text-amber-900">
+                — Choose a different segment or event with eligible supporters before sending.
               </span>
-            )}
+            ) : null}
           </div>
         ) : null}
+
+        {(() => {
+          const placeholders = detectUnresolvedPlaceholders(`${subject} ${bodyMarkdown}`);
+          if (!isDraft || placeholders.length === 0) return null;
+          return (
+            <p
+              role="alert"
+              className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+            >
+              Heads up — unresolved placeholder{placeholders.length === 1 ? "" : "s"} found:{" "}
+              <span className="font-mono font-semibold">{placeholders.join(", ")}</span>.
+              Double-check your subject and body before sending.
+            </p>
+          );
+        })()}
 
         {error ? (
           <p
@@ -523,6 +539,15 @@ export function BroadcastDetailComposer({
                   </option>
                 ))}
               </select>
+              <p className="mt-1 text-[11px] text-[var(--brand-muted)]">
+                Need a new list?{" "}
+                <a
+                  href={`/app/${orgSlug}/people`}
+                  className="font-semibold text-[var(--brand-primary)] underline"
+                >
+                  Create a saved segment in People →
+                </a>
+              </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -664,9 +689,9 @@ export function BroadcastDetailComposer({
                 ) : (
                   <button
                     type="button"
-                    disabled={busy !== null}
+                    disabled={busy !== null || estimate?.eligible_count === 0}
                     onClick={() => setConfirmSend(true)}
-                    className="inline-flex min-h-[42px] items-center rounded-xl bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-60"
+                    className="inline-flex min-h-[42px] items-center rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
                   >
                     Queue &amp; Send Broadcast
                   </button>

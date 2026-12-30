@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { TaroEmptyState } from "@/components/taro-pizzazz";
+import {
+  detectUnresolvedPlaceholders,
+  preventEnterSubmitOnSelect,
+  SCRIPT_MERGE_VARIABLES,
+  STARTER_SCRIPTS,
+} from "@/lib/calling/script-utils";
 import { pluralize } from "@/lib/ui/format";
 import type {
   CallMode,
@@ -153,6 +160,7 @@ export function CallingHubClient({
   const [newSessionEventId, setNewSessionEventId] = useState("");
   const [newSessionMaxAttempts, setNewSessionMaxAttempts] = useState(3);
   const [creatingSession, setCreatingSession] = useState(false);
+  const createSessionRequestIdRef = useRef<string | null>(null);
 
   // Session actions & populate state
   const [busySessionId, setBusySessionId] = useState<string | null>(null);
@@ -194,9 +202,34 @@ export function CallingHubClient({
   const isCallTimeLocked =
     activeMode === "call_time" && !canAccessFinancials;
 
+  function defaultTitleForMode(mode: CallMode): string {
+    const label =
+      mode === "volunteer_recruitment" ? "Volunteer Calls" : "Call Time";
+    const dateLabel = new Date().toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    });
+    return `${label} — ${dateLabel}`;
+  }
+
+  function openCreateSessionForm() {
+    if (!newSessionTitle.trim()) {
+      setNewSessionTitle(defaultTitleForMode(activeMode));
+    }
+    if (!newSessionScriptId && activeScriptsForMode.length > 0) {
+      setNewSessionScriptId(activeScriptsForMode[0]!.id);
+    }
+    createSessionRequestIdRef.current =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `call-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    setShowCreateSessionForm(true);
+  }
+
   function switchMode(mode: CallMode) {
     setActiveMode(mode);
     setBanner(null);
+    setNewSessionTitle("");
     setNewSessionScriptId("");
     setNewSessionSegmentId("");
     setNewSessionEventId("");
@@ -399,10 +432,20 @@ export function CallingHubClient({
     setCreatingSession(true);
     setBanner(null);
     try {
+      const reqId =
+        createSessionRequestIdRef.current ??
+        (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `call-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
+      createSessionRequestIdRef.current = reqId;
+
       const payload: Record<string, unknown> = {
         session_type: activeMode,
         title: newSessionTitle.trim(),
         max_attempts: Number(newSessionMaxAttempts) || 3,
+        client_request_id: reqId,
+        enqueue_on_create: Boolean(newSessionSegmentId),
+        max_queue_size: 1000,
       };
       if (newSessionScriptId) payload.script_id = newSessionScriptId;
       if (newSessionSegmentId) payload.source_segment_id = newSessionSegmentId;
@@ -418,6 +461,8 @@ export function CallingHubClient({
       const data = (await res.json()) as {
         error?: string;
         session?: Omit<HubSessionItem, "queue">;
+        enqueued_count?: number;
+        skip_reasons?: Record<string, number> | null;
       };
       if (!res.ok || !data.session) {
         setBanner({
@@ -426,27 +471,46 @@ export function CallingHubClient({
         });
         return;
       }
+      const enqueued = data.enqueued_count ?? 0;
       setSessions((prev) => [
         {
           ...data.session!,
           queue: {
-            pending: 0,
+            pending: enqueued,
             leased: 0,
             completed: 0,
             skipped: 0,
             dnc_suppressed: 0,
-            total: 0,
+            total: enqueued,
           },
         },
         ...prev,
       ]);
+      createSessionRequestIdRef.current = null;
       setNewSessionTitle("");
       setNewSessionScriptId("");
       setNewSessionSegmentId("");
       setNewSessionEventId("");
       setNewSessionMaxAttempts(3);
       setShowCreateSessionForm(false);
-      setBanner({ kind: "success", text: "Call session created." });
+      if (newSessionSegmentId && enqueued === 0) {
+        const reasons = Object.entries(data.skip_reasons ?? {})
+          .filter(([, count]) => typeof count === "number" && count > 0)
+          .map(([k, count]) => `${k.replaceAll("_", " ")}: ${count}`)
+          .join(" · ");
+        setBanner({
+          kind: "error",
+          text: `Session created, but 0 callable supporters matched.${reasons ? ` Skipped — ${reasons}.` : " Add phone numbers or choose another segment."}`,
+        });
+      } else {
+        setBanner({
+          kind: "success",
+          text:
+            enqueued > 0
+              ? `Session created — ${enqueued} supporter${enqueued === 1 ? "" : "s"} queued and ready to call!`
+              : "Calling session created.",
+        });
+      }
     } catch {
       setBanner({ kind: "error", text: "Network error creating session." });
     } finally {
@@ -690,7 +754,13 @@ export function CallingHubClient({
                 {canWrite ? (
                   <button
                     type="button"
-                    onClick={() => setShowCreateSessionForm((prev) => !prev)}
+                    onClick={() => {
+                      if (showCreateSessionForm) {
+                        setShowCreateSessionForm(false);
+                      } else {
+                        openCreateSessionForm();
+                      }
+                    }}
                     className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
                   >
                     {showCreateSessionForm ? "Close Form" : "+ New Session"}
@@ -731,6 +801,7 @@ export function CallingHubClient({
                   <select
                     id="new-session-script"
                     value={newSessionScriptId}
+                    onKeyDown={preventEnterSubmitOnSelect}
                     onChange={(e) => setNewSessionScriptId(e.target.value)}
                     className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-sm"
                   >
@@ -752,6 +823,7 @@ export function CallingHubClient({
                   <select
                     id="new-session-segment"
                     value={newSessionSegmentId}
+                    onKeyDown={preventEnterSubmitOnSelect}
                     onChange={(e) => setNewSessionSegmentId(e.target.value)}
                     className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-sm"
                   >
@@ -797,6 +869,7 @@ export function CallingHubClient({
                     <select
                       id="new-session-event"
                       value={newSessionEventId}
+                      onKeyDown={preventEnterSubmitOnSelect}
                       onChange={(e) => setNewSessionEventId(e.target.value)}
                       className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-sm"
                     >
@@ -827,22 +900,30 @@ export function CallingHubClient({
             ) : null}
 
             {displayedSessions.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[var(--brand-border)] p-6 text-center text-sm text-[var(--brand-muted)]">
-                <p>
-                  {sessionQuery
+              <TaroEmptyState
+                compact
+                title={
+                  sessionQuery
+                    ? "No matching calling sessions"
+                    : "Ready to start calling"
+                }
+                description={
+                  sessionQuery
                     ? "No calling sessions match your search."
-                    : `No ${activeMode === "volunteer_recruitment" ? "volunteer recruitment" : "call time"} sessions yet. Create a session to start calling from a saved segment.`}
-                </p>
-                {canWrite && !sessionQuery ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowCreateSessionForm(true)}
-                    className="mt-3 inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
-                  >
-                    Create a calling session
-                  </button>
-                ) : null}
-              </div>
+                    : `Create a ${activeMode === "volunteer_recruitment" ? "volunteer recruitment" : "call time"} session to queue supporters and start dialing in one screen.`
+                }
+                action={
+                  canWrite && !sessionQuery ? (
+                    <button
+                      type="button"
+                      onClick={openCreateSessionForm}
+                      className="inline-flex min-h-[40px] items-center rounded-lg bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+                    >
+                      Create a calling session
+                    </button>
+                  ) : null
+                }
+              />
             ) : (
               <>
               <ul className="space-y-3">
@@ -972,6 +1053,7 @@ export function CallingHubClient({
                           <div className="flex flex-wrap items-center gap-2">
                             <select
                               value={populateSegmentBySession[session.id] ?? ""}
+                              onKeyDown={preventEnterSubmitOnSelect}
                               onChange={(e) =>
                                 setPopulateSegmentBySession((prev) => ({
                                   ...prev,
@@ -1104,22 +1186,67 @@ export function CallingHubClient({
                   />
                 </div>
                 <div>
-                  <label
-                    htmlFor="new-script-body"
-                    className="block text-xs font-semibold text-[var(--brand-ink)]"
-                  >
-                    Script Body *
-                  </label>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="new-script-body"
+                      className="block text-xs font-semibold text-[var(--brand-ink)]"
+                    >
+                      Script Body *
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const starter = STARTER_SCRIPTS[activeMode];
+                        if (!newScriptTitle.trim()) {
+                          setNewScriptTitle(starter.title);
+                        }
+                        setNewScriptBody(starter.body);
+                      }}
+                      className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                    >
+                      Use starter script
+                    </button>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    {SCRIPT_MERGE_VARIABLES.map((v) => (
+                      <button
+                        key={v.token}
+                        type="button"
+                        onClick={() =>
+                          setNewScriptBody((prev) =>
+                            prev ? `${prev} ${v.token}` : v.token,
+                          )
+                        }
+                        className="rounded-md border border-[var(--brand-border)] bg-[var(--brand-surface)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--brand-primary-hover)] hover:border-[var(--brand-primary)]"
+                      >
+                        + {v.label}
+                      </button>
+                    ))}
+                  </div>
                   <textarea
                     id="new-script-body"
                     required
-                    rows={3}
+                    rows={4}
                     value={newScriptBody}
                     onChange={(e) => setNewScriptBody(e.target.value)}
                     placeholder="Opening, ask, and key talking points…"
                     maxLength={8000}
-                    className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm"
+                    className="mt-1.5 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm"
                   />
+                  {(() => {
+                    const unknownTokens = detectUnresolvedPlaceholders(newScriptBody).filter(
+                      (tok) => !SCRIPT_MERGE_VARIABLES.some((v) => v.token === tok),
+                    );
+                    if (unknownTokens.length === 0) return null;
+                    return (
+                      <p className="mt-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-950">
+                        Check placeholder{unknownTokens.length === 1 ? "" : "s"} before calling:{" "}
+                        <span className="font-mono font-semibold">
+                          {unknownTokens.join(", ")}
+                        </span>
+                      </p>
+                    );
+                  })()}
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <button

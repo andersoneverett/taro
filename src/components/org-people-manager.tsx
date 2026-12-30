@@ -1047,37 +1047,46 @@ export function OrgPeopleManager({
               + Add Supporter
             </button>
           ) : null}
-          {canExportPeopleCsv ? (
-            <>
-              <a
-                href={`/api/orgs/${orgSlug}/exports/people.csv?format=standard${
-                  activeSegmentId
-                    ? `&segment_id=${encodeURIComponent(activeSegmentId)}`
-                    : ""
-                }`}
-                className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
-              >
-                Export CSV
-              </a>
-              <a
-                href={`/api/orgs/${orgSlug}/exports/people.csv?format=action_network${
-                  activeSegmentId
-                    ? `&segment_id=${encodeURIComponent(activeSegmentId)}`
-                    : ""
-                }`}
-                className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
-              >
-                Export Action Network
-              </a>
-            </>
-          ) : null}
-          {canExportCsv ? (
-            <a
-              href={`/api/orgs/${orgSlug}/people/export.csv`}
-              className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
-            >
-              Export Full People + RSVPs CSV
-            </a>
+          {canExportPeopleCsv || canExportCsv ? (
+            <details className="relative">
+              <summary className="inline-flex min-h-[42px] cursor-pointer list-none items-center rounded-lg border border-[var(--brand-border-strong)] bg-white px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]">
+                Export ▾
+              </summary>
+              <div className="absolute right-0 z-20 mt-1.5 w-56 rounded-xl border border-[var(--brand-border)] bg-white p-1.5 shadow-lg">
+                {canExportPeopleCsv ? (
+                  <>
+                    <a
+                      href={`/api/orgs/${orgSlug}/exports/people.csv?format=standard${
+                        activeSegmentId
+                          ? `&segment_id=${encodeURIComponent(activeSegmentId)}`
+                          : ""
+                      }`}
+                      className="block rounded-lg px-3 py-2 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                    >
+                      Standard CSV
+                    </a>
+                    <a
+                      href={`/api/orgs/${orgSlug}/exports/people.csv?format=action_network${
+                        activeSegmentId
+                          ? `&segment_id=${encodeURIComponent(activeSegmentId)}`
+                          : ""
+                      }`}
+                      className="block rounded-lg px-3 py-2 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                    >
+                      Action Network CSV
+                    </a>
+                  </>
+                ) : null}
+                {canExportCsv ? (
+                  <a
+                    href={`/api/orgs/${orgSlug}/people/export.csv`}
+                    className="block rounded-lg px-3 py-2 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                  >
+                    Full People + RSVPs CSV
+                  </a>
+                ) : null}
+              </div>
+            </details>
           ) : null}
         </div>
       </div>
@@ -1882,7 +1891,12 @@ export function OrgPeopleManager({
 
           <button
             type="button"
-            disabled={bulkBusy}
+            disabled={
+              bulkBusy ||
+              ((bulkAction === "add_tags" || bulkAction === "remove_tags") &&
+                !bulkTagId) ||
+              (bulkAction === "set_follow_up" && !bulkFollowUpDate)
+            }
             onClick={() => void handleBulkSubmit()}
             className="min-h-[36px] rounded-lg bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
           >

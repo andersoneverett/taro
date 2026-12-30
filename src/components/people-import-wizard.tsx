@@ -309,11 +309,43 @@ export function PeopleImportWizard({
     <div className="space-y-6">
       <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm sm:p-8">
         <h1 className="text-2xl font-bold text-[var(--brand-ink)]">
-          Import People
+          Import Supporters
         </h1>
         <p className="mt-1 text-sm text-[var(--brand-muted)]">
-          Upload a UTF-8 CSV (up to 2 MiB and 2,000 rows) to add or update supporters. Every row requires an email address, and opt-out flags are always applied one-way.
+          Upload a CSV spreadsheet (up to 2 MB and 2,000 rows) to add or update supporters. Every row needs an email address, and existing opt-outs are always preserved.
         </p>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 py-3 text-xs text-[var(--brand-muted)]">
+          <div>
+            <p className="font-semibold text-[var(--brand-ink)]">
+              Recommended columns
+            </p>
+            <p className="mt-0.5 font-mono text-[11px]">
+              email, first_name, last_name, phone, ward_precinct, source_code, notes
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const csv = [
+                "email,first_name,last_name,phone,ward_precinct,source_code,notes",
+                "alex@example.com,Alex,Rivera,+12025550142,Ward 3,door_knock,Interested in weekend shifts",
+              ].join("\n");
+              const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = "taro-supporters-template.csv";
+              document.body.appendChild(link);
+              link.click();
+              link.remove();
+              URL.revokeObjectURL(url);
+            }}
+            className="inline-flex min-h-[36px] shrink-0 items-center rounded-lg border border-[var(--brand-border-strong)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+          >
+            Download CSV Template
+          </button>
+        </div>
 
         {isReadOnlyPlatformAdmin ? (
           <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
@@ -525,15 +557,15 @@ export function PeopleImportWizard({
                 onClick={handlePreview}
                 className="inline-flex min-h-[42px] items-center rounded-xl border border-[var(--brand-border-strong)] bg-white px-5 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-60"
               >
-                {busy === "preview" ? "Previewing..." : "Run Advisory Preview"}
+                {busy === "preview" ? "Previewing..." : "Preview Import"}
               </button>
               <button
                 type="button"
                 disabled={!file || !preview || busy !== null}
                 onClick={handleCommit}
-                className="inline-flex min-h-[42px] items-center rounded-xl bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-60"
+                className="inline-flex min-h-[42px] items-center rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-60"
               >
-                {busy === "commit" ? "Importing..." : "Commit Import"}
+                {busy === "commit" ? "Importing..." : "Import Supporters"}
               </button>
             </div>
 
@@ -541,7 +573,7 @@ export function PeopleImportWizard({
               <div className="space-y-3 rounded-2xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] p-5">
                 <div>
                   <h2 className="text-sm font-bold text-[var(--brand-ink)]">
-                    Advisory Preview ({preview.total_rows} rows)
+                    Import Preview ({preview.total_rows} rows)
                   </h2>
                   <p className="text-xs text-[var(--brand-muted)]">
                     Live counts may differ slightly at commit time if other updates happen concurrently.

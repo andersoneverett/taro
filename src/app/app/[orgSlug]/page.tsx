@@ -11,6 +11,7 @@ import {
 } from "@/components/captain-candidates-card";
 import { CopyPublicUrlButton } from "@/components/copy-public-url-button";
 import { QueryErrorState } from "@/components/query-error-state";
+import { ProgressPearls, TaroEmptyState } from "@/components/taro-pizzazz";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import {
   loadOrgStaffOwners,
@@ -87,7 +88,7 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
     effectiveRole === "admin" || effectiveRole === "platform_admin";
 
   const nowIso = new Date().toISOString();
-  const [publishedRes, shiftsRes, rsvpsRes, winPlanRes] = await Promise.all([
+  const [publishedRes, shiftsRes, rsvpsRes, peopleCountRes, callResultsCountRes, peopleDueRes, actDueRes, winPlanRes] = await Promise.all([
     admin
       .from("events")
       .select("id", { count: "exact", head: true })
@@ -104,6 +105,28 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
       .select("id", { count: "exact", head: true })
       .eq("org_id", org.id)
       .in("status", ["confirmed", "attended"]),
+    admin
+      .from("people")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", org.id),
+    admin
+      .from("call_results")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", org.id),
+    admin
+      .from("people")
+      .select("id")
+      .eq("org_id", org.id)
+      .lte("next_follow_up_at", nowIso)
+      .limit(200),
+    admin
+      .from("supporter_activities")
+      .select("person_id")
+      .eq("org_id", org.id)
+      .eq("status", "planned")
+      .not("due_at", "is", null)
+      .lte("due_at", nowIso)
+      .limit(200),
     loadWinPlanDashboardData(org.id, auth.userId)
       .then((data): { data: WinPlanDashboardData | null; error: unknown } => ({
         data,
@@ -130,7 +153,37 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
   const publishedEventCount = publishedRes.count;
   const upcomingShiftCount = shiftsRes.count;
   const activeRsvpCount = rsvpsRes.count;
+  const peopleCount = peopleCountRes.count ?? 0;
+  const callResultsCount = callResultsCountRes.count ?? 0;
+  const dueFollowUpIds = new Set<string>();
+  for (const r of peopleDueRes.data ?? []) dueFollowUpIds.add(r.id);
+  for (const r of actDueRes.data ?? []) dueFollowUpIds.add(r.person_id);
+  const dueFollowUpsCount = dueFollowUpIds.size;
   const winPlan = winPlanRes.data;
+
+  const firstRunSteps = [
+    {
+      done: (publishedEventCount ?? 0) > 0,
+      label: "Publish your first event",
+      href: `/app/${org.slug}/events`,
+    },
+    {
+      done: peopleCount > 0,
+      label: "Add or import supporters",
+      href: `/app/${org.slug}/people/import`,
+    },
+    {
+      done: callResultsCount > 0,
+      label: "Make your first call",
+      href: `/app/${org.slug}/calling`,
+    },
+  ];
+  const completedFirstRunSteps = firstRunSteps.filter((s) => s.done).length;
+
+  const milestones: string[] = [];
+  if ((activeRsvpCount ?? 0) >= 1) milestones.push("First RSVP unlocked");
+  if (callResultsCount >= 50) milestones.push("50 calls logged");
+  if (peopleCount >= 100) milestones.push("100+ supporters");
 
   let captainCandidateRows: CaptainCandidateRow[] = [];
   let staffOwners: OrgStaffOwnerOption[] = [];
@@ -222,10 +275,15 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
           {org.status === "active" ? (
             <div className="flex flex-wrap items-center gap-2">
               <CopyPublicUrlButton orgSlug={org.slug} />
+              <CopyPublicUrlButton
+                orgSlug={`${org.slug}/join`}
+                label="Copy Join Link"
+                copiedLabel="Join Link Copied!"
+              />
               <Link
                 href={`/${org.slug}`}
                 target="_blank"
-                className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                className="inline-flex min-h-[42px] items-center rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
               >
                 View Public Page ↗
               </Link>
@@ -235,7 +293,7 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
       </section>
 
       <section
-        className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
         aria-label="Workspace metrics"
       >
         {kpis.map((kpi) => (
@@ -253,7 +311,88 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
             <p className="mt-1 text-xs text-[var(--brand-muted)]">{kpi.hint} →</p>
           </Link>
         ))}
+        <Link
+          href={`/app/${org.slug}/people?view=follow_ups`}
+          className="group rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm transition-colors hover:border-[var(--brand-primary)] hover:bg-[var(--brand-surface)]/40"
+        >
+          <p className="text-xs font-semibold tracking-wide text-[var(--brand-muted)] uppercase">
+            Follow-Ups Due
+          </p>
+          <p className="mt-2 text-3xl font-bold tracking-tight text-[var(--brand-ink)] group-hover:text-[var(--brand-primary)]">
+            {dueFollowUpsCount}
+          </p>
+          <p className="mt-1 text-xs text-[var(--brand-muted)]">
+            {dueFollowUpsCount === 0
+              ? "All caught up"
+              : `${dueFollowUpsCount} follow-up${dueFollowUpsCount === 1 ? "" : "s"} due →`}
+          </p>
+        </Link>
       </section>
+
+      {/* 3-Step First-Run Checklist with Progress Pearls */}
+      {completedFirstRunSteps < 3 ? (
+        <section
+          aria-label="Getting started checklist"
+          className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-extrabold text-[var(--brand-primary-hover)]">
+                Getting started checklist
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
+                Three quick steps to get your campaign humming.
+              </p>
+            </div>
+            <ProgressPearls
+              total={3}
+              completed={completedFirstRunSteps}
+              label={`${completedFirstRunSteps} of 3 complete`}
+            />
+          </div>
+          <ul className="mt-4 grid gap-2 sm:grid-cols-3">
+            {firstRunSteps.map((step) => (
+              <li key={step.label}>
+                <Link
+                  href={step.href}
+                  className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-3 text-xs font-semibold transition-colors ${
+                    step.done
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+                      : "border-[var(--brand-border)] bg-[var(--brand-canvas)] text-[var(--brand-ink)] hover:border-[var(--brand-primary)]"
+                  }`}
+                >
+                  <span
+                    className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                      step.done
+                        ? "bg-emerald-600 text-white"
+                        : "border border-[var(--brand-border-strong)] bg-white text-[var(--brand-muted)]"
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {step.done ? "✓" : "○"}
+                  </span>
+                  <span>{step.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {/* Milestone Badges */}
+      {milestones.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {milestones.map((m) => (
+            <span
+              key={m}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3 py-1 text-xs font-bold text-[var(--brand-primary-hover)]"
+            >
+              <span aria-hidden="true">✦</span>
+              {m}
+            </span>
+          ))}
+        </div>
+      ) : null}
 
       {/* Pacing Snapshot Strip */}
       <section
@@ -418,8 +557,12 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
         </h2>
 
         {!hasNeedsAttention ? (
-          <div className="mt-4 rounded-xl border border-dashed border-[var(--brand-border)] bg-[var(--brand-canvas)] p-5 text-sm text-[var(--brand-muted)]">
-            No items to flag
+          <div className="mt-4">
+            <TaroEmptyState
+              compact
+              title="All clear!"
+              description="No underfilled shifts or urgent items right now. Take a breath — you're in great shape."
+            />
           </div>
         ) : (
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">

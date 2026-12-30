@@ -4,9 +4,15 @@ import { useState } from "react";
 
 interface CopyPublicUrlButtonProps {
   orgSlug: string;
+  label?: string;
+  copiedLabel?: string;
 }
 
-export function CopyPublicUrlButton({ orgSlug }: CopyPublicUrlButtonProps) {
+export function CopyPublicUrlButton({
+  orgSlug,
+  label = "Copy public URL",
+  copiedLabel = "Public URL copied",
+}: CopyPublicUrlButtonProps) {
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
@@ -27,9 +33,9 @@ export function CopyPublicUrlButton({ orgSlug }: CopyPublicUrlButtonProps) {
     <button
       type="button"
       onClick={() => void handleCopy()}
-      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-[var(--brand-border)] bg-white px-3.5 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
     >
-      <span>{copied ? "Public URL copied" : "Copy public URL"}</span>
+      <span>{copied ? copiedLabel : label}</span>
     </button>
   );
 }

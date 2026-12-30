@@ -1,7 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { QrCodeSvg } from "@/components/qr-code-svg";
+import {
+  BobaCelebrationBurst,
+  ProgressPearls,
+  TaroEmptyState,
+} from "@/components/taro-pizzazz";
+import {
+  buildFollowUpTextTemplate,
+  buildSmsHref,
+  clearCallDraft,
+  detectUnresolvedPlaceholders,
+  readCallDraft,
+  renderScriptTemplate,
+  writeCallDraft,
+} from "@/lib/calling/script-utils";
 import {
   formatActivityStatusLabel,
   formatPipelineStageLabel,
@@ -34,6 +49,16 @@ export interface SessionSummaryShape {
   total_pledged_cents: number | null;
 }
 
+interface SessionRecapShape {
+  session_id: string;
+  status: string;
+  released_count?: number;
+  total_calls?: number;
+  answered_count?: number;
+  rsvps_booked?: number | null;
+  pledges_cents?: number | null;
+}
+
 interface ClaimedPayload {
   item: {
     id: string;
@@ -53,6 +78,9 @@ interface ClaimedPayload {
     preferred_language: string | null;
     pipeline_stage: string | null;
     preferred_contact_method: string | null;
+    do_not_call?: boolean;
+    do_not_contact?: boolean;
+    bad_phone?: boolean;
   } | null;
   script: {
     id: string;
@@ -94,10 +122,13 @@ interface ClaimedPayload {
 
 interface LiveCallClientProps {
   orgSlug: string;
+  orgName?: string;
+  callerName?: string;
   orgTimezone: string;
   isSuspended: boolean;
   isReadOnlyPlatformAdmin: boolean;
   canWrite: boolean;
+  canAccessFinancials?: boolean;
   session: {
     id: string;
     session_type: CallMode;
@@ -120,6 +151,7 @@ const DISPOSITION_LABELS: Record<CallDisposition, string> = {
   do_not_call: "Do Not Call",
 };
 
+const PLEDGE_PRESETS = ["25", "50", "100", "250"] as const;
 const HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000;
 
 function formatCurrency(cents: number): string {
@@ -137,14 +169,20 @@ function makeUuid(): string {
 
 export function LiveCallClient({
   orgSlug,
+  orgName = "our campaign",
+  callerName = "a volunteer",
   orgTimezone,
   isSuspended,
   isReadOnlyPlatformAdmin,
   canWrite,
+  canAccessFinancials = false,
   session,
   initialSummary,
 }: LiveCallClientProps) {
   const [summary, setSummary] = useState<SessionSummaryShape>(initialSummary);
+  const [sessionStatus, setSessionStatus] = useState<CallSessionStatus>(
+    session.status,
+  );
   const [claimed, setClaimed] = useState<ClaimedPayload | null>(null);
   const [loadingClaim, setLoadingClaim] = useState(false);
   const [exhausted, setExhausted] = useState(false);
@@ -160,7 +198,22 @@ export function LiveCallClient({
   const [pledgeDollars, setPledgeDollars] = useState("");
   const [saving, setSaving] = useState(false);
   const [releasing, setReleasing] = useState(false);
+  const [endingStatus, setEndingStatus] = useState<"completed" | "paused" | null>(
+    null,
+  );
+  const [recap, setRecap] = useState<SessionRecapShape | null>(null);
+
+  // Dialer & helper UI state
+  const [dialerMode, setDialerMode] = useState<"tel" | "gvoice">("tel");
+  const [copiedPhone, setCopiedPhone] = useState(false);
   const [copiedDonate, setCopiedDonate] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
+  const [showMobileQr, setShowMobileQr] = useState(false);
+  const [showTextQr, setShowTextQr] = useState(false);
+  const [celebrateBurst, setCelebrateBurst] = useState(false);
+  const [companionUrl, setCompanionUrl] = useState(
+    `/app/${orgSlug}/calling/${session.id}?mobile=1`,
+  );
 
   const idempotencyKeyRef = useRef<string>(makeUuid());
   const didAutoClaimRef = useRef(false);
@@ -176,6 +229,9 @@ export function LiveCallClient({
     setSelectedShiftId("");
     setPledgeDollars("");
     setCopiedDonate(false);
+    setCopiedPhone(false);
+    setCopiedText(false);
+    setShowTextQr(false);
     rotateIdempotencyKey();
   }
 
@@ -194,9 +250,10 @@ export function LiveCallClient({
   }, [orgSlug, session.id]);
 
   const claimNext = useCallback(async () => {
-    if (!canWrite || session.status !== "active") return;
+    if (!canWrite || sessionStatus !== "active") return;
     setLoadingClaim(true);
     setExhausted(false);
+    setBanner(null);
     try {
       const res = await fetch(
         `/api/orgs/${orgSlug}/calling/sessions/${session.id}/claim`,
@@ -216,7 +273,17 @@ export function LiveCallClient({
         return;
       }
       setClaimed(data);
-      resetFormForNewClaim();
+      const savedDraft = readCallDraft(session.id, data.item.id);
+      if (savedDraft) {
+        setDisposition(savedDraft.disposition);
+        setNotes(savedDraft.notes);
+        setCallbackAt(savedDraft.callbackAt);
+        setSelectedShiftId(savedDraft.selectedShiftId);
+        setPledgeDollars(savedDraft.pledgeDollars);
+        rotateIdempotencyKey();
+      } else {
+        resetFormForNewClaim();
+      }
     } catch {
       setBanner({
         kind: "error",
@@ -226,19 +293,39 @@ export function LiveCallClient({
       setLoadingClaim(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canWrite, orgSlug, session.id, session.status]);
+  }, [canWrite, orgSlug, session.id, sessionStatus]);
 
   useEffect(() => {
-    if (canWrite && session.status === "active" && !didAutoClaimRef.current) {
+    if (canWrite && sessionStatus === "active" && !didAutoClaimRef.current) {
       didAutoClaimRef.current = true;
       void claimNext();
     }
-  }, [canWrite, session.status, claimNext]);
+  }, [canWrite, sessionStatus, claimNext]);
 
-  // 5-minute lease heartbeat while a queue item is actively leased
+  // Mid-call sessionStorage draft persistence
   const activeItemId = claimed?.item?.id ?? null;
   useEffect(() => {
-    if (!activeItemId || !canWrite || session.status !== "active") {
+    if (!activeItemId) return;
+    writeCallDraft(session.id, activeItemId, {
+      disposition,
+      notes,
+      callbackAt,
+      selectedShiftId,
+      pledgeDollars,
+    });
+  }, [
+    session.id,
+    activeItemId,
+    disposition,
+    notes,
+    callbackAt,
+    selectedShiftId,
+    pledgeDollars,
+  ]);
+
+  // 5-minute lease heartbeat
+  useEffect(() => {
+    if (!activeItemId || !canWrite || sessionStatus !== "active") {
       return;
     }
     const timer = window.setInterval(async () => {
@@ -249,6 +336,7 @@ export function LiveCallClient({
         );
         if (res.status === 409) {
           const data = (await res.json()) as { code?: string; error?: string };
+          clearCallDraft(session.id, activeItemId);
           setClaimed(null);
           if (data.code === "dnc_suppressed") {
             setBanner({
@@ -263,14 +351,14 @@ export function LiveCallClient({
           }
         }
       } catch {
-        // Silent transient network failure; next heartbeat or submit handles state.
+        // Silent transient network failure.
       }
     }, HEARTBEAT_INTERVAL_MS);
 
     return () => window.clearInterval(timer);
-  }, [activeItemId, canWrite, orgSlug, session.status]);
+  }, [activeItemId, canWrite, orgSlug, session.id, sessionStatus]);
 
-  async function handleRelease() {
+  async function handleSkip() {
     if (!activeItemId || !canWrite) return;
     setReleasing(true);
     setBanner(null);
@@ -283,35 +371,82 @@ export function LiveCallClient({
         const data = (await res.json()) as { error?: string };
         setBanner({
           kind: "error",
-          text: data.error ?? "Failed to release call.",
+          text: data.error ?? "Failed to put supporter back in queue.",
         });
         return;
       }
+      clearCallDraft(session.id, activeItemId);
       setClaimed(null);
       setBanner({
         kind: "success",
-        text: "Call released back to the queue.",
+        text: "Skipped — supporter returned to the queue.",
       });
       await refreshSummary();
     } catch {
-      setBanner({ kind: "error", text: "Network error releasing call." });
+      setBanner({ kind: "error", text: "Network error skipping call." });
     } finally {
       setReleasing(false);
     }
   }
 
-  async function handleCopyDonateUrl(url: string) {
+  async function handleEndSession(targetStatus: "completed" | "paused") {
+    if (!canWrite) return;
+    setEndingStatus(targetStatus);
+    setBanner(null);
     try {
-      await navigator.clipboard.writeText(url);
-      setCopiedDonate(true);
-      window.setTimeout(() => setCopiedDonate(false), 2000);
+      const res = await fetch(
+        `/api/orgs/${orgSlug}/calling/sessions/${session.id}/end`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: targetStatus }),
+        },
+      );
+      const data = (await res.json()) as {
+        error?: string;
+        recap?: SessionRecapShape;
+      };
+      if (!res.ok || !data.recap) {
+        setBanner({
+          kind: "error",
+          text: data.error ?? "Could not update calling session status.",
+        });
+        return;
+      }
+      if (activeItemId) {
+        clearCallDraft(session.id, activeItemId);
+      }
+      setClaimed(null);
+      setSessionStatus(targetStatus);
+      setRecap(data.recap);
+      if (targetStatus === "completed") {
+        setCelebrateBurst(true);
+      }
+      await refreshSummary();
     } catch {
-      setBanner({ kind: "error", text: "Could not copy donate link." });
+      setBanner({ kind: "error", text: "Network error ending session." });
+    } finally {
+      setEndingStatus(null);
     }
   }
 
-  async function handleSaveResult() {
-    if (!activeItemId || !disposition || !canWrite) return;
+  async function handleCopyText(
+    text: string,
+    setter: (v: boolean) => void,
+    errMsg: string,
+  ) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setter(true);
+      window.setTimeout(() => setter(false), 2000);
+    } catch {
+      setBanner({ kind: "error", text: errMsg });
+    }
+  }
+
+  async function handleSaveResult(overrideDisposition?: CallDisposition) {
+    const finalDisposition = overrideDisposition ?? disposition;
+    if (!activeItemId || !finalDisposition || !canWrite) return;
     setBanner(null);
 
     let pledgeCents: number | null = null;
@@ -328,7 +463,7 @@ export function LiveCallClient({
     }
 
     let callbackIso: string | null = null;
-    if (disposition === "callback") {
+    if (finalDisposition === "callback") {
       if (!callbackAt) {
         setBanner({
           kind: "error",
@@ -353,7 +488,7 @@ export function LiveCallClient({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             idempotency_key: idempotencyKeyRef.current,
-            disposition,
+            disposition: finalDisposition,
             notes,
             callback_at: callbackIso,
             pledge_amount_cents: pledgeCents,
@@ -372,7 +507,6 @@ export function LiveCallClient({
 
       if (!res.ok) {
         if (data.code === "shift_full") {
-          // Preserve active lease! Clear selected shift & rotate key so caller can pick another shift.
           setSelectedShiftId("");
           rotateIdempotencyKey();
           setBanner({
@@ -382,6 +516,7 @@ export function LiveCallClient({
           return;
         }
         if (data.code === "lease_lost") {
+          clearCallDraft(session.id, activeItemId);
           setClaimed(null);
           setBanner({
             kind: "lease_lost",
@@ -390,6 +525,7 @@ export function LiveCallClient({
           return;
         }
         if (data.code === "dnc_suppressed") {
+          clearCallDraft(session.id, activeItemId);
           setClaimed(null);
           setBanner({
             kind: "dnc_suppressed",
@@ -412,14 +548,10 @@ export function LiveCallClient({
         return;
       }
 
-      setBanner({
-        kind: "success",
-        text: "Call result saved. Loading next call…",
-      });
+      clearCallDraft(session.id, activeItemId);
       await refreshSummary();
       await claimNext();
     } catch {
-      // Keep the EXACT same idempotencyKeyRef so clicking Save retries safely!
       setBanner({
         kind: "error",
         text: "Network error — click Save again to retry safely without duplicating.",
@@ -429,9 +561,72 @@ export function LiveCallClient({
     }
   }
 
+  const nextShiftLabel = useMemo(() => {
+    const first = claimed?.available_shifts[0];
+    if (!first) return null;
+    return formatShiftTimeRange(first.starts_at, first.ends_at, orgTimezone);
+  }, [claimed?.available_shifts, orgTimezone]);
+
+  const renderedScript = useMemo(() => {
+    const raw = claimed?.script?.current_version?.body ?? "";
+    if (!raw) return "";
+    return renderScriptTemplate(raw, {
+      first_name: claimed?.person?.first_name,
+      last_name: claimed?.person?.last_name,
+      org_name: orgName,
+      caller_name: callerName,
+      event_title: claimed?.target_event?.title,
+      next_shift_date: nextShiftLabel,
+      donate_url: claimed?.external_donate_url,
+    });
+  }, [claimed, orgName, callerName, nextShiftLabel]);
+
+  const unresolvedScriptTokens = useMemo(
+    () => detectUnresolvedPlaceholders(renderedScript),
+    [renderedScript],
+  );
+
+  // Tightening #2: Hide/disable Text Follow-Up when no phone or do_not_contact is true.
+  const canSendTextFollowUp = Boolean(
+    claimed?.person?.phone && !claimed.person.do_not_contact,
+  );
+  const followUpText = useMemo(() => {
+    if (!claimed?.person) return "";
+    return buildFollowUpTextTemplate({
+      mode: session.session_type,
+      firstName: claimed.person.first_name,
+      orgName,
+      eventTitle: claimed.target_event?.title,
+      nextShiftDate: nextShiftLabel,
+      donateUrl: claimed.external_donate_url,
+      disposition,
+    });
+  }, [claimed, session.session_type, orgName, nextShiftLabel, disposition]);
+  const smsHref = useMemo(
+    () =>
+      canSendTextFollowUp
+        ? buildSmsHref(claimed?.person?.phone, followUpText)
+        : null,
+    [canSendTextFollowUp, claimed?.person?.phone, followUpText],
+  );
+
+  const showTextFollowUpCard =
+    canSendTextFollowUp &&
+    (disposition === null ||
+      disposition === "left_voicemail" ||
+      disposition === "no_answer" ||
+      disposition === "answered_positive");
+
+  const doneCount = summary.queue.completed + summary.queue.skipped;
+  const totalCount = summary.queue.total;
+  const willRetryOnMiss =
+    claimed?.item != null &&
+    claimed.item.attempt_count + 1 < session.max_attempts;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-5 pb-24 lg:pb-8">
+      {/* Header & Queue Progress Pearls */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <Link
             href={`/app/${orgSlug}/calling`}
@@ -439,27 +634,182 @@ export function LiveCallClient({
           >
             ← Back to Calling Hub
           </Link>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--brand-ink)]">
+          <h1 className="font-display mt-1 text-2xl font-extrabold tracking-tight text-[var(--brand-primary-hover)]">
             {session.title}
           </h1>
-          <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
-            {session.session_type === "volunteer_recruitment"
-              ? "Volunteer Recruitment"
-              : "Candidate Call Time"}{" "}
-            · Pending: <strong>{summary.queue.pending}</strong> · Completed:{" "}
-            <strong>{summary.queue.completed}</strong> · Attempts:{" "}
-            <strong>{summary.total_attempts}</strong>
+          <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-[var(--brand-muted)]">
+            <span>
+              Queue&apos;s brewing —{" "}
+              <strong className="text-[var(--brand-ink)]">
+                {summary.queue.pending}
+              </strong>{" "}
+              neighbor{summary.queue.pending === 1 ? "" : "s"} ready
+            </span>
+            {totalCount > 0 ? (
+              <ProgressPearls
+                total={Math.min(totalCount, 10)}
+                completed={Math.round(
+                  (doneCount / Math.max(1, totalCount)) * Math.min(totalCount, 10),
+                )}
+                label={`${doneCount} / ${totalCount} done`}
+              />
+            ) : null}
             {session.session_type === "volunteer_recruitment" &&
-            summary.rsvps_booked !== null
-              ? ` · Shifts booked: ${summary.rsvps_booked}`
-              : ""}
+            summary.rsvps_booked !== null ? (
+              <span>
+                Shifts booked: <strong>{summary.rsvps_booked}</strong>
+              </span>
+            ) : null}
             {session.session_type === "call_time" &&
-            summary.total_pledged_cents !== null
-              ? ` · Pledged: ${formatCurrency(summary.total_pledged_cents)}`
-              : ""}
-          </p>
+            canAccessFinancials &&
+            summary.total_pledged_cents !== null ? (
+              <span>
+                Pledged:{" "}
+                <strong>{formatCurrency(summary.total_pledged_cents)}</strong>
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (!showMobileQr && typeof window !== "undefined") {
+                setCompanionUrl(
+                  `${window.location.origin}/app/${orgSlug}/calling/${session.id}?mobile=1`,
+                );
+              }
+              setShowMobileQr((prev) => !prev);
+            }}
+            className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+          >
+            {showMobileQr ? "Hide Mobile QR" : "Mobile Companion QR"}
+          </button>
+          {canWrite && sessionStatus === "active" ? (
+            <>
+              <button
+                type="button"
+                disabled={endingStatus !== null}
+                onClick={() => void handleEndSession("paused")}
+                className="inline-flex min-h-[38px] items-center rounded-lg border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-950 hover:bg-amber-100 disabled:opacity-60"
+              >
+                {endingStatus === "paused" ? "Pausing…" : "Pause"}
+              </button>
+              <button
+                type="button"
+                disabled={endingStatus !== null}
+                onClick={() => void handleEndSession("completed")}
+                className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border-strong)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-60"
+              >
+                {endingStatus === "completed" ? "Ending…" : "End Session"}
+              </button>
+            </>
+          ) : null}
         </div>
       </div>
+
+      {/* Authenticated Mobile Companion QR (Zero bearer token in QR!) */}
+      {showMobileQr ? (
+        <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-[var(--brand-border)] bg-white p-4 shadow-sm">
+          <QrCodeSvg
+            value={companionUrl}
+            size={132}
+            label="Scan to open this calling session on your phone"
+          />
+          <div className="max-w-sm space-y-1 text-xs text-[var(--brand-muted)]">
+            <p className="font-bold text-[var(--brand-ink)]">
+              Open on your phone
+            </p>
+            <p>
+              Scan this code to continue this session on mobile with tap-to-dial
+              and Messages follow-ups. Requires your normal signed-in session —
+              no secret token is stored in the QR code.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Session-End Recap Card */}
+      {recap ? (
+        <section className="rounded-2xl border-2 border-[var(--brand-primary)] bg-white p-6 shadow-sm">
+          <div className="flex items-center gap-3">
+            <BobaCelebrationBurst
+              active={celebrateBurst}
+              label="Session complete"
+            />
+            <div>
+              <p className="text-xs font-bold tracking-wider text-[var(--brand-accent)] uppercase">
+                {recap.status === "completed"
+                  ? "Session complete"
+                  : "Session paused"}
+              </p>
+              <h2 className="font-display text-2xl font-extrabold text-[var(--brand-primary-hover)]">
+                Nice work on the phones!
+              </h2>
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-3">
+              <p className="text-[11px] font-semibold text-[var(--brand-muted)] uppercase">
+                Total Calls
+              </p>
+              <p className="mt-1 text-2xl font-bold text-[var(--brand-ink)]">
+                {recap.total_calls ?? summary.total_attempts}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-3">
+              <p className="text-[11px] font-semibold text-[var(--brand-muted)] uppercase">
+                Answered
+              </p>
+              <p className="mt-1 text-2xl font-bold text-[var(--brand-accent)]">
+                {recap.answered_count ?? 0}
+              </p>
+            </div>
+            {session.session_type === "volunteer_recruitment" ? (
+              <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-3">
+                <p className="text-[11px] font-semibold text-[var(--brand-muted)] uppercase">
+                  Shifts Booked
+                </p>
+                <p className="mt-1 text-2xl font-bold text-[var(--brand-primary)]">
+                  {recap.rsvps_booked ?? summary.rsvps_booked ?? 0}
+                </p>
+              </div>
+            ) : canAccessFinancials && recap.pledges_cents !== null && recap.pledges_cents !== undefined ? (
+              <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-3">
+                <p className="text-[11px] font-semibold text-[var(--brand-muted)] uppercase">
+                  Pledged
+                </p>
+                <p className="mt-1 text-2xl font-bold text-[var(--brand-primary)]">
+                  {formatCurrency(recap.pledges_cents)}
+                </p>
+              </div>
+            ) : null}
+            <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-3">
+              <p className="text-[11px] font-semibold text-[var(--brand-muted)] uppercase">
+                Returned to Queue
+              </p>
+              <p className="mt-1 text-2xl font-bold text-[var(--brand-ink)]">
+                {recap.released_count ?? 0}
+              </p>
+            </div>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Link
+              href={`/app/${orgSlug}/calling`}
+              className="inline-flex min-h-[40px] items-center rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+            >
+              Back to Calling Hub
+            </Link>
+            <Link
+              href={`/app/${orgSlug}/people`}
+              className="inline-flex min-h-[40px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+            >
+              Open People
+            </Link>
+          </div>
+        </section>
+      ) : null}
 
       {isSuspended ? (
         <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
@@ -469,9 +819,11 @@ export function LiveCallClient({
         <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] px-4 py-3 text-sm text-[var(--brand-ink)]">
           Viewing in read-only Platform Admin mode — live call claiming is disabled.
         </div>
-      ) : session.status !== "active" ? (
+      ) : !recap && sessionStatus !== "active" ? (
         <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          This session is currently <strong>{formatSessionStatusLabel(session.status)}</strong>. Activate it from the Calling Hub to claim calls.
+          This session is currently{" "}
+          <strong>{formatSessionStatusLabel(sessionStatus)}</strong>. Activate
+          it from the Calling Hub to claim calls.
         </div>
       ) : null}
 
@@ -498,7 +850,7 @@ export function LiveCallClient({
           {(banner.kind === "lease_lost" ||
             banner.kind === "dnc_suppressed") &&
           canWrite &&
-          session.status === "active" ? (
+          sessionStatus === "active" ? (
             <button
               type="button"
               onClick={() => {
@@ -513,46 +865,85 @@ export function LiveCallClient({
         </div>
       ) : null}
 
-      {loadingClaim ? (
+      {recap ? null : loadingClaim ? (
         <div className="rounded-2xl border border-[var(--brand-border)] bg-white p-10 text-center text-sm text-[var(--brand-muted)] shadow-sm">
           Claiming next eligible supporter…
         </div>
       ) : exhausted ? (
-        <div className="rounded-2xl border border-[var(--brand-border)] bg-white p-10 text-center shadow-sm">
-          <h2 className="text-lg font-bold text-[var(--brand-ink)]">
-            Queue complete for now
-          </h2>
-          <p className="mt-1 text-sm text-[var(--brand-muted)]">
-            No eligible contacts are available to claim in this session right now.
-          </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
+        <TaroEmptyState
+          title="Queue's all caught up!"
+          description="No callable supporters are waiting in this session right now. Add more supporters from People or return to the Calling Hub."
+          action={
+            <Link
+              href={`/app/${orgSlug}/people`}
+              className="inline-flex min-h-[40px] items-center rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+            >
+              Add people
+            </Link>
+          }
+          secondaryAction={
             <button
               type="button"
               onClick={() => void claimNext()}
-              className="min-h-[40px] rounded-xl border border-[var(--brand-border)] px-4 text-sm font-semibold hover:bg-[var(--brand-surface)]"
+              className="inline-flex min-h-[40px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
             >
-              Check Again
+              Check again
             </button>
-            <Link
-              href={`/app/${orgSlug}/calling`}
-              className="inline-flex min-h-[40px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white"
-            >
-              Back to Calling Hub
-            </Link>
-          </div>
-        </div>
+          }
+        />
       ) : claimed?.person && claimed.item ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {/* Left: Supporter & Script */}
-          <div className="space-y-5 lg:col-span-2">
-            <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          {/* Left column: Always-visible script + history */}
+          <div className="space-y-4 lg:col-span-5">
+            {claimed.script?.current_version ? (
+              <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm lg:sticky lg:top-6">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-xs font-bold tracking-wider text-[var(--brand-muted)] uppercase">
+                    Script: {claimed.script.title}
+                  </h2>
+                  <span className="font-mono text-xs font-bold text-[var(--brand-primary)]">
+                    v{claimed.script.current_version_number}
+                  </span>
+                </div>
+                {unresolvedScriptTokens.length > 0 ? (
+                  <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-950">
+                    Unresolved placeholder:{" "}
+                    <span className="font-mono font-semibold">
+                      {unresolvedScriptTokens.join(", ")}
+                    </span>
+                  </p>
+                ) : null}
+                <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed text-[var(--brand-ink)]">
+                  {renderedScript}
+                </p>
+              </section>
+            ) : (
+              <section className="rounded-2xl border border-dashed border-[var(--brand-border)] bg-white p-5 text-xs text-[var(--brand-muted)]">
+                No script attached to this session. You can attach or create a
+                starter script from the Calling Hub.
+              </section>
+            )}
+          </div>
+
+          {/* Right column: Supporter, Dialer, 2-step Text, Quick Actions, History, Sticky Disposition */}
+          <div className="space-y-4 lg:col-span-7">
+            <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-2xl font-bold text-[var(--brand-ink)]">
-                    {claimed.person.first_name} {claimed.person.last_name}
-                  </h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-2xl font-bold text-[var(--brand-ink)]">
+                      {claimed.person.first_name} {claimed.person.last_name}
+                    </h2>
+                    <Link
+                      href={`/app/${orgSlug}/people/${claimed.person.id}`}
+                      target="_blank"
+                      className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                    >
+                      Open profile ↗
+                    </Link>
+                  </div>
                   <p className="mt-0.5 text-sm text-[var(--brand-muted)]">
-                    {claimed.person.phone ?? "No phone"} ·{" "}
+                    {claimed.person.phone ?? "No phone on file"} ·{" "}
                     {claimed.person.email}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
@@ -572,33 +963,79 @@ export function LiveCallClient({
                       </span>
                     ) : null}
                     <span className="rounded-full border border-[var(--brand-border)] px-2.5 py-0.5 font-mono text-[var(--brand-muted)]">
-                      Attempt {claimed.item.attempt_count + 1} /{" "}
-                      {session.max_attempts}
+                      {willRetryOnMiss
+                        ? `will retry — attempt ${claimed.item.attempt_count + 1} of ${session.max_attempts}`
+                        : `final attempt ${claimed.item.attempt_count + 1} of ${session.max_attempts}`}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
-                  {claimed.person.tel_href ? (
-                    <a
-                      href={claimed.person.tel_href}
-                      className="inline-flex min-h-[48px] items-center rounded-xl bg-[var(--brand-accent)] px-5 text-sm font-bold text-white shadow-sm hover:opacity-95"
+                {/* Dialer Toggle + Call/Copy + Skip */}
+                <div className="flex flex-col items-end gap-2">
+                  <div className="inline-flex rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-0.5 text-[11px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setDialerMode("tel")}
+                      className={`rounded-md px-2.5 py-1 ${
+                        dialerMode === "tel"
+                          ? "bg-white text-[var(--brand-ink)] shadow-sm"
+                          : "text-[var(--brand-muted)]"
+                      }`}
                     >
-                      Call {claimed.person.phone}
-                    </a>
-                  ) : (
-                    <span className="inline-flex min-h-[48px] items-center rounded-xl border border-amber-300 bg-amber-50 px-4 text-xs font-semibold text-amber-950">
-                      No callable phone link
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    disabled={releasing || saving}
-                    onClick={() => void handleRelease()}
-                    className="min-h-[48px] rounded-xl border border-[var(--brand-border)] bg-white px-4 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-50"
-                  >
-                    {releasing ? "Releasing..." : "Release"}
-                  </button>
+                      Phone (tel:)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDialerMode("gvoice")}
+                      className={`rounded-md px-2.5 py-1 ${
+                        dialerMode === "gvoice"
+                          ? "bg-white text-[var(--brand-ink)] shadow-sm"
+                          : "text-[var(--brand-muted)]"
+                      }`}
+                    >
+                      Google Voice
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {claimed.person.phone ? (
+                      dialerMode === "tel" && claimed.person.tel_href ? (
+                        <a
+                          href={claimed.person.tel_href}
+                          className="inline-flex min-h-[42px] items-center rounded-lg bg-[var(--brand-accent)] px-4 text-sm font-bold text-white shadow-sm hover:opacity-95"
+                        >
+                          Call {claimed.person.phone}
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleCopyText(
+                              claimed.person!.phone!,
+                              setCopiedPhone,
+                              "Could not copy phone number.",
+                            )
+                          }
+                          className="inline-flex min-h-[42px] items-center rounded-lg bg-[var(--brand-accent)] px-4 text-sm font-bold text-white shadow-sm hover:opacity-95"
+                        >
+                          {copiedPhone
+                            ? "Number copied ✓"
+                            : `Copy ${claimed.person.phone}`}
+                        </button>
+                      )
+                    ) : (
+                      <span className="inline-flex min-h-[42px] items-center rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 text-xs font-medium text-[var(--brand-muted)]">
+                        No phone on file
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={releasing || saving}
+                      onClick={() => void handleSkip()}
+                      className="min-h-[42px] rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-50"
+                    >
+                      {releasing ? "Skipping…" : "Skip / put back in queue"}
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -614,91 +1051,77 @@ export function LiveCallClient({
               ) : null}
             </section>
 
-            {claimed.script?.current_version ? (
-              <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold tracking-wide text-[var(--brand-muted)] uppercase">
-                    Script: {claimed.script.title}
+            {/* 2-Step Text Follow-Up (CallPage pattern; hidden if no phone or do_not_contact) */}
+            {showTextFollowUpCard && smsHref ? (
+              <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-[var(--brand-ink)]">
+                    Text Follow-Up
                   </h3>
-                  <span className="font-mono text-xs font-bold text-[var(--brand-primary)]">
-                    v{claimed.script.current_version_number}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowTextQr((prev) => !prev)}
+                    className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                  >
+                    {showTextQr ? "Hide SMS QR" : "Show SMS QR"}
+                  </button>
                 </div>
-                <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed text-[var(--brand-ink)]">
-                  {claimed.script.current_version.body}
+                <p className="mt-2 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-3 text-xs leading-relaxed text-[var(--brand-ink)]">
+                  {followUpText}
                 </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <a
+                    href={smsHref}
+                    className="inline-flex min-h-[38px] items-center rounded-lg bg-[var(--brand-accent)] px-3.5 text-xs font-semibold text-white hover:opacity-95"
+                  >
+                    1. Open Messages to Send Text
+                  </a>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() =>
+                      void handleSaveResult(disposition ?? "left_voicemail")
+                    }
+                    className="inline-flex min-h-[38px] items-center rounded-lg bg-[var(--brand-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+                  >
+                    2. Mark Text Sent &amp; Next Supporter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopyText(
+                        followUpText,
+                        setCopiedText,
+                        "Could not copy follow-up text.",
+                      )
+                    }
+                    className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                  >
+                    {copiedText ? "Copied ✓" : "Copy text"}
+                  </button>
+                </div>
+                {showTextQr ? (
+                  <div className="mt-3 inline-flex flex-col items-center gap-1 rounded-xl border border-[var(--brand-border)] bg-white p-3">
+                    <QrCodeSvg
+                      value={smsHref}
+                      size={132}
+                      label="Scan to open pre-filled text message"
+                    />
+                    <span className="text-[11px] text-[var(--brand-muted)]">
+                      Scan from your phone camera
+                    </span>
+                  </div>
+                ) : null}
               </section>
             ) : null}
 
-            {/* Recent history context */}
-            <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
-              <h3 className="text-sm font-bold tracking-wide text-[var(--brand-muted)] uppercase">
-                Recent Calls &amp; Activity
-              </h3>
-              {claimed.recent_calls.length === 0 &&
-              claimed.recent_activities.length === 0 ? (
-                <p className="mt-2 text-xs text-[var(--brand-muted)]">
-                  No prior calls or logged activities for this supporter.
-                </p>
-              ) : (
-                <ul className="mt-3 space-y-2 text-xs">
-                  {claimed.recent_calls.map((c) => (
-                    <li
-                      key={c.id}
-                      className="rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 py-2"
-                    >
-                      <span className="font-bold text-[var(--brand-primary)]">
-                        {DISPOSITION_LABELS[c.disposition as CallDisposition] ??
-                          c.disposition}
-                      </span>{" "}
-                      <span className="text-[var(--brand-muted)]">
-                        · {new Date(c.created_at).toLocaleDateString()}
-                      </span>
-                      {c.pledge_amount_cents ? (
-                        <span className="font-semibold text-[var(--brand-accent)]">
-                          {" "}
-                          · {formatCurrency(c.pledge_amount_cents)}
-                        </span>
-                      ) : null}
-                      {c.notes ? (
-                        <p className="mt-0.5 text-[var(--brand-ink)]">
-                          {c.notes}
-                        </p>
-                      ) : null}
-                    </li>
-                  ))}
-                  {claimed.recent_activities.map((a) => (
-                    <li
-                      key={a.id}
-                      className="rounded-lg border border-[var(--brand-border)] px-3 py-2"
-                    >
-                      <span className="font-semibold text-[var(--brand-ink)]">
-                        {a.title}
-                      </span>{" "}
-                      <span className="text-[var(--brand-muted)]">
-                        · {a.occurred_on} ({formatActivityStatusLabel(a.status)})
-                      </span>
-                      {a.amount_cents ? (
-                        <span className="font-semibold text-[var(--brand-accent)]">
-                          {" "}
-                          · {formatCurrency(a.amount_cents)}
-                        </span>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
-
-          {/* Right: Disposition & Action Form */}
-          <aside className="space-y-4">
+            {/* Always-Visible Quick Actions & Dispositions */}
             <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm">
               <h3 className="text-base font-bold text-[var(--brand-ink)]">
                 Log Call Result
               </h3>
 
-              <div className="mt-3 grid grid-cols-1 gap-2">
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {CALL_DISPOSITIONS.map((d) => {
                   const selected = disposition === d;
                   return (
@@ -710,7 +1133,7 @@ export function LiveCallClient({
                         if (d !== "callback") setCallbackAt("");
                         rotateIdempotencyKey();
                       }}
-                      className={`min-h-[42px] rounded-xl border px-3 text-left text-sm font-semibold transition-colors ${
+                      className={`min-h-[42px] rounded-lg border px-3 text-left text-sm font-semibold transition-colors ${
                         selected
                           ? d === "do_not_call"
                             ? "border-red-600 bg-red-600 text-white"
@@ -729,7 +1152,7 @@ export function LiveCallClient({
               {disposition === "callback" ? (
                 <div className="mt-4">
                   <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-                    Callback Date &amp; Time (next 30 days)
+                    Follow-Up / Callback Date &amp; Time
                   </label>
                   <input
                     type="datetime-local"
@@ -747,7 +1170,7 @@ export function LiveCallClient({
               claimed.available_shifts.length > 0 ? (
                 <div className="mt-4 space-y-2">
                   <p className="text-xs font-bold text-[var(--brand-ink)]">
-                    Optional inline RSVP — {claimed.target_event?.title}
+                    Book a Shift — {claimed.target_event?.title}
                   </p>
                   <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--brand-border)] px-2.5 py-2 text-xs">
                     <input
@@ -812,32 +1235,53 @@ export function LiveCallClient({
                 </div>
               ) : null}
 
-              {session.session_type === "call_time" ? (
-                <div className="mt-4 space-y-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-                      Pledge Amount (USD, optional)
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      step="0.01"
-                      placeholder="250.00"
-                      value={pledgeDollars}
-                      onChange={(e) => {
-                        setPledgeDollars(e.target.value);
-                        rotateIdempotencyKey();
-                      }}
-                      className="mt-1 min-h-[40px] w-full rounded-lg border border-[var(--brand-border)] px-3 text-sm"
-                    />
+              {session.session_type === "call_time" && canAccessFinancials ? (
+                <div className="mt-4 space-y-2.5">
+                  <p className="text-xs font-semibold text-[var(--brand-ink)]">
+                    Pledge Amount (USD, optional)
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {PLEDGE_PRESETS.map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => {
+                          setPledgeDollars(amt);
+                          rotateIdempotencyKey();
+                        }}
+                        className={`min-h-[34px] rounded-lg border px-3 text-xs font-semibold ${
+                          pledgeDollars === amt
+                            ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white"
+                            : "border-[var(--brand-border)] bg-[var(--brand-canvas)] text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                        }`}
+                      >
+                        ${amt}
+                      </button>
+                    ))}
                   </div>
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    placeholder="Custom amount"
+                    value={pledgeDollars}
+                    onChange={(e) => {
+                      setPledgeDollars(e.target.value);
+                      rotateIdempotencyKey();
+                    }}
+                    className="min-h-[40px] w-full rounded-lg border border-[var(--brand-border)] px-3 text-sm"
+                  />
                   {claimed.external_donate_url ? (
                     <button
                       type="button"
                       onClick={() =>
-                        void handleCopyDonateUrl(claimed.external_donate_url!)
+                        void handleCopyText(
+                          claimed.external_donate_url!,
+                          setCopiedDonate,
+                          "Could not copy donate link.",
+                        )
                       }
-                      className="min-h-[38px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-surface)]"
+                      className="min-h-[38px] w-full rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-surface)]"
                     >
                       {copiedDonate ? "Donate Link Copied!" : "Copy Donate Link"}
                     </button>
@@ -847,7 +1291,7 @@ export function LiveCallClient({
 
               <div className="mt-4">
                 <label className="block text-xs font-semibold text-[var(--brand-ink)]">
-                  Call Notes (optional)
+                  Call Notes (auto-saved draft)
                 </label>
                 <textarea
                   rows={3}
@@ -862,18 +1306,90 @@ export function LiveCallClient({
                 />
               </div>
 
-              <button
-                type="button"
-                disabled={!disposition || saving}
-                onClick={() => void handleSaveResult()}
-                className="mt-4 min-h-[46px] w-full rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-bold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
-              >
-                {saving ? "Saving…" : "Save Result & Next Call"}
-              </button>
+              {/* Sticky disposition bar on mobile */}
+              <div className="sticky bottom-0 mt-4 -mx-5 border-t border-[var(--brand-border)] bg-white/95 px-5 py-3 backdrop-blur lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0">
+                <button
+                  type="button"
+                  disabled={!disposition || saving}
+                  onClick={() => void handleSaveResult()}
+                  className="min-h-[46px] w-full rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-bold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+                >
+                  {saving ? "Saving…" : "Save Result & Next Call"}
+                </button>
+              </div>
             </section>
-          </aside>
+
+            {/* Complete Scrollable Supporter History */}
+            <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold tracking-wide text-[var(--brand-muted)] uppercase">
+                  Supporter History
+                </h3>
+                <Link
+                  href={`/app/${orgSlug}/people/${claimed.person.id}`}
+                  target="_blank"
+                  className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                >
+                  Full profile ↗
+                </Link>
+              </div>
+              {claimed.recent_calls.length === 0 &&
+              claimed.recent_activities.length === 0 ? (
+                <p className="mt-2 text-xs text-[var(--brand-muted)]">
+                  No prior calls or logged activities yet.
+                </p>
+              ) : (
+                <ul className="mt-3 max-h-64 space-y-2 overflow-y-auto pr-1 text-xs">
+                  {claimed.recent_calls.map((c) => (
+                    <li
+                      key={c.id}
+                      className="rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 py-2"
+                    >
+                      <span className="font-bold text-[var(--brand-primary)]">
+                        {DISPOSITION_LABELS[c.disposition as CallDisposition] ??
+                          c.disposition}
+                      </span>{" "}
+                      <span className="text-[var(--brand-muted)]">
+                        · {new Date(c.created_at).toLocaleDateString()}
+                      </span>
+                      {canAccessFinancials && c.pledge_amount_cents ? (
+                        <span className="font-semibold text-[var(--brand-accent)]">
+                          {" "}
+                          · {formatCurrency(c.pledge_amount_cents)}
+                        </span>
+                      ) : null}
+                      {c.notes ? (
+                        <p className="mt-0.5 text-[var(--brand-ink)]">
+                          {c.notes}
+                        </p>
+                      ) : null}
+                    </li>
+                  ))}
+                  {claimed.recent_activities.map((a) => (
+                    <li
+                      key={a.id}
+                      className="rounded-lg border border-[var(--brand-border)] px-3 py-2"
+                    >
+                      <span className="font-semibold text-[var(--brand-ink)]">
+                        {a.title}
+                      </span>{" "}
+                      <span className="text-[var(--brand-muted)]">
+                        · {a.occurred_on} ({formatActivityStatusLabel(a.status)})
+                      </span>
+                      {canAccessFinancials && a.amount_cents ? (
+                        <span className="font-semibold text-[var(--brand-accent)]">
+                          {" "}
+                          · {formatCurrency(a.amount_cents)}
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
         </div>
-      ) : canWrite && session.status === "active" ? (
+      ) : canWrite && sessionStatus === "active" ? (
         <div className="rounded-2xl border border-[var(--brand-border)] bg-white p-10 text-center shadow-sm">
           <button
             type="button"
@@ -881,7 +1397,7 @@ export function LiveCallClient({
               setBanner(null);
               void claimNext();
             }}
-            className="min-h-[44px] rounded-xl bg-[var(--brand-primary)] px-5 text-sm font-bold text-white hover:bg-[var(--brand-primary-hover)]"
+            className="min-h-[44px] rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-bold text-white hover:bg-[var(--brand-primary-hover)]"
           >
             Claim Next Call
           </button>

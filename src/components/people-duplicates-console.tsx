@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { TaroEmptyState } from "@/components/taro-pizzazz";
 
 export interface DuplicatePersonSummary {
   id: string;
@@ -83,10 +84,42 @@ export function PeopleDuplicatesConsole({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Manual merge by Person ID fallback
+  // Manual merge by name/email search OR Person ID fallback
   const [manualPrimaryId, setManualPrimaryId] = useState("");
   const [manualSecondaryId, setManualSecondaryId] = useState("");
   const [manualMerging, setManualMerging] = useState(false);
+  const [pickerSearch, setPickerSearch] = useState("");
+  const [pickerResults, setPickerResults] = useState<
+    Array<{ id: string; first_name: string; last_name: string; email: string }>
+  >([]);
+  const [pickerLoading, setPickerLoading] = useState(false);
+
+  async function runPickerSearch() {
+    const q = pickerSearch.trim();
+    if (q.length < 2) {
+      setPickerResults([]);
+      return;
+    }
+    setPickerLoading(true);
+    try {
+      const res = await fetch(
+        `/api/orgs/${encodeURIComponent(orgSlug)}/people?search=${encodeURIComponent(q)}&page_size=10`,
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          people?: Array<{
+            id: string;
+            first_name: string;
+            last_name: string;
+            email: string;
+          }>;
+        };
+        setPickerResults(data.people ?? []);
+      }
+    } finally {
+      setPickerLoading(false);
+    }
+  }
 
   async function refreshPairs() {
     const res = await fetch(`/api/orgs/${orgSlug}/people/duplicates?limit=50`);
@@ -254,9 +287,13 @@ export function PeopleDuplicatesConsole({
         ) : null}
 
         {pairs.length === 0 ? (
-          <p className="mt-6 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-5 text-sm text-[var(--brand-muted)]">
-            No duplicate supporter candidates were detected.
-          </p>
+          <div className="mt-5">
+            <TaroEmptyState
+              compact
+              title="No duplicates spotted!"
+              description="Your supporter directory looks spotless right now. You can still search below if you want to merge two specific records."
+            />
+          </div>
         ) : (
           <ul className="mt-5 space-y-3">
             {pairs.map((pair) => (
@@ -469,14 +506,81 @@ export function PeopleDuplicatesConsole({
         </div>
       ) : null}
 
-      {/* Manual Merge by Person ID Fallback */}
+      {/* Search & Manual Merge Fallback */}
       <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
         <h2 className="text-base font-bold text-[var(--brand-ink)]">
-          Merge by Person ID
+          Find &amp; Merge Two Supporters
         </h2>
         <p className="mt-1 text-xs text-[var(--brand-muted)]">
-          Manually merge two supporter UUIDs when a pair does not appear in the candidate list above.
+          Search by name or email to pick the primary and duplicate records without copying IDs.
         </p>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={pickerSearch}
+            onChange={(e) => setPickerSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void runPickerSearch();
+              }
+            }}
+            placeholder="Search supporters by name or email…"
+            className="min-h-[40px] flex-1 rounded-lg border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none"
+          />
+          <button
+            type="button"
+            disabled={pickerLoading || pickerSearch.trim().length < 2}
+            onClick={() => void runPickerSearch()}
+            className="inline-flex min-h-[40px] items-center rounded-lg border border-[var(--brand-border-strong)] bg-white px-4 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-50"
+          >
+            {pickerLoading ? "Searching…" : "Search"}
+          </button>
+        </div>
+
+        {pickerResults.length > 0 ? (
+          <ul className="mt-3 divide-y divide-[var(--brand-border)] rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)]">
+            {pickerResults.map((p) => (
+              <li
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+              >
+                <div>
+                  <span className="font-semibold text-[var(--brand-ink)]">
+                    {p.first_name} {p.last_name}
+                  </span>{" "}
+                  <span className="text-[var(--brand-muted)]">· {p.email}</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setManualPrimaryId(p.id)}
+                    className={`rounded-md border px-2 py-1 font-semibold ${
+                      manualPrimaryId === p.id
+                        ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white"
+                        : "border-[var(--brand-border)] bg-white text-[var(--brand-ink)]"
+                    }`}
+                  >
+                    Primary
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setManualSecondaryId(p.id)}
+                    className={`rounded-md border px-2 py-1 font-semibold ${
+                      manualSecondaryId === p.id
+                        ? "border-amber-600 bg-amber-600 text-white"
+                        : "border-[var(--brand-border)] bg-white text-[var(--brand-ink)]"
+                    }`}
+                  >
+                    Duplicate
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
         <form
           onSubmit={handleManualMerge}
           className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end"

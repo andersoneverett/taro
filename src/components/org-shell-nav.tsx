@@ -19,6 +19,7 @@ interface OrgShellNavProps {
   logoUrl?: string | null;
   role: "admin" | "organizer" | "platform_admin" | "supporter";
   supporterWorkspaces?: SupporterWorkspaceOption[];
+  dueFollowUpsCount?: number;
 }
 
 interface NavItem {
@@ -34,6 +35,7 @@ export function OrgShellNav({
   logoUrl,
   role,
   supporterWorkspaces = [],
+  dueFollowUpsCount = 0,
 }: OrgShellNavProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -236,13 +238,25 @@ export function OrgShellNav({
                   href={item.href}
                   onClick={() => setDrawerOpen(false)}
                   aria-current={active ? "page" : undefined}
-                  className={`flex min-h-[38px] items-center rounded-lg px-3 text-sm font-medium transition-colors ${
+                  className={`flex min-h-[38px] items-center justify-between gap-2 rounded-lg px-3 text-sm font-medium transition-colors ${
                     active
                       ? "bg-[var(--brand-primary)] font-semibold text-white shadow-sm"
                       : "text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
                   }`}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  {item.label === "People" && dueFollowUpsCount > 0 ? (
+                    <span
+                      className={`inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                        active
+                          ? "bg-white/25 text-white"
+                          : "bg-amber-100 text-amber-950"
+                      }`}
+                      title={`${dueFollowUpsCount} follow-up${dueFollowUpsCount === 1 ? "" : "s"} due`}
+                    >
+                      {dueFollowUpsCount > 99 ? "99+" : dueFollowUpsCount}
+                    </span>
+                  ) : null}
                 </Link>
               </li>
             );

@@ -9,7 +9,9 @@ import {
 } from "@/components/event-checkin-roster";
 import { EventHostManager } from "@/components/event-host-manager";
 import { InlineConfirmButton } from "@/components/inline-confirm-button";
+import { QrCodeSvg } from "@/components/qr-code-svg";
 import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
+import { preventEnterSubmitOnSelect } from "@/lib/calling/script-utils";
 import {
   ACCESSIBILITY_FLAG_LABELS,
   ACCESSIBILITY_FLAGS,
@@ -114,6 +116,8 @@ export function EventDetailEditor({
   const [eventTagsText, setEventTagsText] = useState(
     (initialEvent.event_tags ?? []).join(", "),
   );
+  const [showShareQr, setShowShareQr] = useState(false);
+  const [copiedPublicLink, setCopiedPublicLink] = useState(false);
   const [dayOffset, setDayOffset] = useState(7);
 
   const confirmedVolunteerCount = useMemo(() => {
@@ -683,6 +687,36 @@ export function EventDetailEditor({
 
         {!isReadOnlyPlatformAdmin ? (
           <div className="flex flex-wrap items-center gap-2">
+            {eventData.status === "published" ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url =
+                      typeof window !== "undefined"
+                        ? `${window.location.origin}/${orgSlug}/events/${eventData.id}`
+                        : `/${orgSlug}/events/${eventData.id}`;
+                    void navigator.clipboard
+                      ?.writeText(url)
+                      .then(() => {
+                        setCopiedPublicLink(true);
+                        window.setTimeout(() => setCopiedPublicLink(false), 2000);
+                      })
+                      .catch(() => undefined);
+                  }}
+                  className="inline-flex min-h-[36px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                >
+                  {copiedPublicLink ? "RSVP link copied ✓" : "Copy RSVP link"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowShareQr((prev) => !prev)}
+                  className="inline-flex min-h-[36px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                >
+                  {showShareQr ? "Hide QR" : "Share QR"}
+                </button>
+              </>
+            ) : null}
             <a
               href={`/api/orgs/${orgSlug}/events/${eventData.id}/roster.csv`}
               className="inline-flex min-h-[36px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
@@ -854,6 +888,26 @@ export function EventDetailEditor({
         </button>
       </div>
 
+      {showShareQr && eventData.status === "published" ? (
+        <div className="inline-flex items-center gap-4 rounded-2xl border border-[var(--brand-border)] bg-white p-4 shadow-sm">
+          <QrCodeSvg
+            value={
+              typeof window !== "undefined"
+                ? `${window.location.origin}/${orgSlug}/events/${eventData.id}`
+                : `/${orgSlug}/events/${eventData.id}`
+            }
+            size={128}
+            label={`QR code for ${eventData.title}`}
+          />
+          <div className="max-w-xs text-xs text-[var(--brand-muted)]">
+            <p className="font-bold text-[var(--brand-ink)]">Share RSVP link</p>
+            <p className="mt-1">
+              Scan to open the public event page and RSVP without an account.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       {pendingTabSwitch ? (
         <div
           role="alert"
@@ -941,6 +995,7 @@ export function EventDetailEditor({
                 <select
                   disabled={locked}
                   value={eventType}
+                  onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) => setEventType(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
                 >
@@ -958,6 +1013,7 @@ export function EventDetailEditor({
                 <select
                   disabled={locked}
                   value={locationType}
+                  onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) =>
                     setLocationType(e.target.value as "in_person" | "virtual" | "hybrid")
                   }
@@ -1003,6 +1059,7 @@ export function EventDetailEditor({
                 <select
                   disabled={locked}
                   value={visibility}
+                  onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) => setVisibility(e.target.value as "public" | "unlisted")}
                   className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
                 >
@@ -1018,6 +1075,7 @@ export function EventDetailEditor({
                 <select
                   disabled={locked}
                   value={status}
+                  onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) => setStatus(e.target.value as "draft" | "published")}
                   className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
                 >

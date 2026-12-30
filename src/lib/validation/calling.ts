@@ -136,6 +136,21 @@ export const createCallSessionSchema = z
       .max(10, "max_attempts must be at most 10")
       .optional()
       .default(3),
+    client_request_id: z
+      .string()
+      .trim()
+      .min(8, "Request ID is too short")
+      .max(128, "Request ID is too long")
+      .optional(),
+    enqueue_on_create: z.boolean().optional().default(false),
+    max_queue_size: z
+      .number()
+      .int()
+      .min(1)
+      .max(1000)
+      .optional()
+      .default(1000),
+    person_ids: z.array(z.string().uuid()).max(1000).optional(),
   })
   .strict()
   .superRefine((val, ctx) => {

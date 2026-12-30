@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { TaroEmptyState } from "@/components/taro-pizzazz";
 
 export interface BroadcastListItem {
   id: string;
@@ -123,7 +124,7 @@ export function BroadcastsHub({
               Broadcast Emails
             </h1>
             <p className="mt-1 text-sm text-[var(--brand-muted)]">
-              Send targeted campaign updates to saved supporter segments or event attendees with RFC 8058 one-click unsubscribe.
+              Send targeted campaign updates to saved supporter segments or event attendees with one-click unsubscribe built in.
             </p>
           </div>
           {canCreate ? (
@@ -367,9 +368,24 @@ export function BroadcastsHub({
         ) : null}
 
         {broadcasts.length === 0 ? (
-          <p className="mt-6 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-5 text-sm text-[var(--brand-muted)]">
-            No broadcast emails yet.
-          </p>
+          <div className="mt-6">
+            <TaroEmptyState
+              compact
+              title="No broadcast emails yet"
+              description="Send your first campaign update to a saved segment or event attendee list whenever you're ready."
+              action={
+                canCreate && !showNew ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowNew(true)}
+                    className="inline-flex min-h-[40px] items-center rounded-lg bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+                  >
+                    New Broadcast
+                  </button>
+                ) : null
+              }
+            />
+          </div>
         ) : (
           <div className="mt-6 overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">

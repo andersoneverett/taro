@@ -322,6 +322,14 @@ export const createSupporterActivitySchema = z
       .enum(SUPPORTER_ACTIVITY_VISIBILITIES)
       .optional()
       .default("staff_only"),
+    due_at: z
+      .string()
+      .trim()
+      .refine((v) => Number.isFinite(Date.parse(v)), {
+        message: "Due date must be a valid date",
+      })
+      .nullable()
+      .optional(),
   })
   .superRefine((val, ctx) => {
     if (val.activity_type === "donation_pledge" && val.amount_cents === null) {

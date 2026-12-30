@@ -234,7 +234,7 @@ export async function POST(
   }
 
   const admin = createSupabaseAdminClient();
-  const { data: session, error } = await admin.rpc("create_call_session", {
+  const { data: sessionResult, error } = await admin.rpc("create_call_session", {
     p_org_id: guard.org.id,
     p_actor_user_id: guard.auth.userId,
     p_actor_aal: guard.auth.aal ?? "aal1",
@@ -244,9 +244,13 @@ export async function POST(
     p_source_segment_id: parsed.data.source_segment_id ?? undefined,
     p_target_event_id: parsed.data.target_event_id ?? undefined,
     p_max_attempts: parsed.data.max_attempts,
+    p_client_request_id: parsed.data.client_request_id ?? undefined,
+    p_enqueue_on_create: parsed.data.enqueue_on_create,
+    p_max_queue_size: parsed.data.max_queue_size,
+    p_person_ids: parsed.data.person_ids ?? undefined,
   });
 
-  if (error || !session) {
+  if (error || !sessionResult) {
     const mapped = mapCallingRpcError(error ?? {});
     return guard.applyCookies(
       NextResponse.json(
@@ -256,7 +260,21 @@ export async function POST(
     );
   }
 
+  const sessionObj = sessionResult as Record<string, unknown>;
   return guard.applyCookies(
-    NextResponse.json({ session }, { status: 201, headers: NO_STORE }),
+    NextResponse.json(
+      {
+        session: sessionObj,
+        enqueued_count:
+          typeof sessionObj.enqueued_count === "number"
+            ? sessionObj.enqueued_count
+            : 0,
+        skip_reasons:
+          sessionObj.skip_reasons && typeof sessionObj.skip_reasons === "object"
+            ? sessionObj.skip_reasons
+            : null,
+      },
+      { status: 201, headers: NO_STORE },
+    ),
   );
 }

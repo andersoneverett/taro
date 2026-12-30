@@ -304,6 +304,7 @@ export function SupporterProfileClient({
     "completed" | "planned" | "cancelled"
   >("completed");
   const [actDate, setActDate] = useState(orgToday);
+  const [actDueAt, setActDueAt] = useState("");
   const [actFulfilledOn, setActFulfilledOn] = useState(orgToday);
   const [actTitle, setActTitle] = useState("");
   const [actAmountDollars, setActAmountDollars] = useState("");
@@ -888,6 +889,10 @@ export function SupporterProfileClient({
             notes: actNotes,
             amount_cents: amountCents,
             visibility: actVisibility,
+            due_at:
+              actStatus === "planned" && actDueAt
+                ? `${actDueAt}T12:00:00Z`
+                : null,
           }),
         },
       );
@@ -902,6 +907,7 @@ export function SupporterProfileClient({
       setActVisibility("staff_only");
       setActStatus("completed");
       setActDate(orgToday);
+      setActDueAt("");
       setActFulfilledOn(orgToday);
       setFeedback("Activity logged.");
       await refreshProfile();
@@ -1477,17 +1483,30 @@ export function SupporterProfileClient({
                   ? "Email OK"
                   : "Email Blocked"}
               </span>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                  contactability.is_contactable_phone
-                    ? "bg-emerald-50 text-emerald-900"
-                    : "bg-red-50 text-red-900"
-                }`}
-              >
-                {contactability.is_contactable_phone
-                  ? "Phone OK"
-                  : "Phone Blocked"}
-              </span>
+              {(() => {
+                const noPhoneOnly =
+                  !phone.trim() &&
+                  !contactability.do_not_call &&
+                  !contactability.do_not_contact &&
+                  !contactability.bad_phone;
+                return (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                      contactability.is_contactable_phone
+                        ? "bg-emerald-50 text-emerald-900"
+                        : noPhoneOnly
+                          ? "bg-neutral-100 text-neutral-700"
+                          : "bg-red-50 text-red-900"
+                    }`}
+                  >
+                    {contactability.is_contactable_phone
+                      ? "Phone OK"
+                      : noPhoneOnly
+                        ? "No phone on file"
+                        : "Phone Blocked"}
+                  </span>
+                );
+              })()}
             </div>
           </div>
           {contactability.is_email_suppressed ? (
@@ -1977,6 +1996,23 @@ export function SupporterProfileClient({
                     className="mt-1 min-h-[40px] w-full rounded-lg border border-[var(--brand-border)] px-2.5 text-sm"
                   />
                 </div>
+                {actStatus === "planned" ? (
+                  <div>
+                    <label
+                      htmlFor="act-due-at"
+                      className="block text-xs font-semibold text-[var(--brand-ink)]"
+                    >
+                      Due Date (optional)
+                    </label>
+                    <input
+                      id="act-due-at"
+                      type="date"
+                      value={actDueAt}
+                      onChange={(e) => setActDueAt(e.target.value)}
+                      className="mt-1 min-h-[40px] w-full rounded-lg border border-[var(--brand-border)] px-2.5 text-sm"
+                    />
+                  </div>
+                ) : null}
                 <div>
                   <label className="block text-xs font-semibold text-[var(--brand-ink)]">
                     Visibility

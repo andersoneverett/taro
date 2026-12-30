@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
 import { InlineConfirmButton } from "@/components/inline-confirm-button";
+import { preventEnterSubmitOnSelect } from "@/lib/calling/script-utils";
 import {
   formatEventStatusLabel,
   formatEventTypeLabel,
@@ -535,6 +536,7 @@ export function EventsManager({
                   id="series-type"
                   disabled={isSuspended}
                   value={seriesEventType}
+                  onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) => setSeriesEventType(e.target.value)}
                   className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
                 >
@@ -558,6 +560,7 @@ export function EventsManager({
                   id="series-location-type"
                   disabled={isSuspended}
                   value={seriesLocationType}
+                  onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) =>
                     setSeriesLocationType(
                       e.target.value as "in_person" | "virtual" | "hybrid",
@@ -909,6 +912,7 @@ export function EventsManager({
                   id="event-type"
                   disabled={isSuspended}
                   value={eventType}
+                  onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) => setEventType(e.target.value)}
                   className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
                 >
@@ -932,6 +936,7 @@ export function EventsManager({
                   id="event-location-type"
                   disabled={isSuspended}
                   value={locationType}
+                  onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) =>
                     setLocationType(
                       e.target.value as "in_person" | "virtual" | "hybrid",
@@ -1007,6 +1012,7 @@ export function EventsManager({
                   id="event-visibility"
                   disabled={isSuspended}
                   value={visibility}
+                  onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) =>
                     setVisibility(e.target.value as "public" | "unlisted")
                   }
@@ -1028,6 +1034,7 @@ export function EventsManager({
                   id="event-status"
                   disabled={isSuspended}
                   value={status}
+                  onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) =>
                     setStatus(e.target.value as "draft" | "published")
                   }

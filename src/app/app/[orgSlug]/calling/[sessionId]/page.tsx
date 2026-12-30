@@ -40,7 +40,7 @@ export default async function LiveCallPage({ params }: LiveCallPageProps) {
   const admin = createSupabaseAdminClient();
   const { data: org } = await admin
     .from("orgs")
-    .select("id, slug, timezone, status")
+    .select("id, name, slug, timezone, status")
     .eq("slug", orgSlug.toLowerCase())
     .maybeSingle();
 
@@ -164,13 +164,18 @@ export default async function LiveCallPage({ params }: LiveCallPageProps) {
     (effectiveRole === "admin" || effectiveRole === "organizer") &&
     org.status === "active";
 
+  const callerName = auth.email.split("@")[0] ?? "a volunteer";
+
   return (
     <LiveCallClient
       orgSlug={org.slug}
+      orgName={org.name}
+      callerName={callerName}
       orgTimezone={org.timezone}
       isSuspended={org.status !== "active"}
       isReadOnlyPlatformAdmin={effectiveRole === "platform_admin"}
       canWrite={canWrite}
+      canAccessFinancials={canAccessFinancials}
       session={{
         id: session.id,
         session_type: session.session_type as CallMode,
