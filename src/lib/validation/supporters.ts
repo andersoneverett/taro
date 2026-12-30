@@ -95,6 +95,25 @@ export const SUPPORTER_SORT_OPTIONS = [
 
 export type SupporterSortOption = (typeof SUPPORTER_SORT_OPTIONS)[number];
 
+export const ENGAGEMENT_STAGES = [
+  "new",
+  "signed_up",
+  "active",
+  "core_leader",
+  "lapsed",
+] as const;
+
+export type EngagementStage = (typeof ENGAGEMENT_STAGES)[number];
+
+export const RSVP_FILTER_STATUSES = [
+  "confirmed",
+  "attended",
+  "no_show",
+  "cancelled",
+] as const;
+
+export type RsvpFilterStatus = (typeof RSVP_FILTER_STATUSES)[number];
+
 const ISO_DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export const isoCalendarDateSchema = z
@@ -509,6 +528,11 @@ export const supporterDirectoryQuerySchema = z.object({
     .optional(),
   repeat_only: booleanQueryParamSchema,
   contactable_channel: z.enum(SEGMENT_CONTACTABLE_CHANNELS).optional(),
+  created_within_days: z.coerce.number().int().min(1).max(365).optional(),
+  rsvp_status: z.enum(RSVP_FILTER_STATUSES).optional(),
+  attended_min: z.coerce.number().int().min(1).max(1000).optional(),
+  followup_due_within_days: z.coerce.number().int().min(0).max(365).optional(),
+  engagement_stage: z.enum(ENGAGEMENT_STAGES).optional(),
 });
 
 export const supporterAccessRequestSchema = z.object({
@@ -705,6 +729,11 @@ export const segmentFilterSpecSchema = z
       .enum(SEGMENT_CONTACTABLE_CHANNELS)
       .nullable()
       .optional(),
+    created_within_days: z.number().int().min(1).max(365).nullable().optional(),
+    rsvp_status: z.enum(RSVP_FILTER_STATUSES).nullable().optional(),
+    attended_min: z.number().int().min(1).max(1000).nullable().optional(),
+    followup_due_within_days: z.number().int().min(0).max(365).nullable().optional(),
+    engagement_stage: z.enum(ENGAGEMENT_STAGES).nullable().optional(),
   })
   .strict();
 
@@ -764,6 +793,130 @@ export const updateSupporterAssignmentSchema = z.object({
   next_action_at: isoCalendarDateSchema.nullable(),
   pipeline_stage: z.enum(SUPPORTER_PIPELINE_STAGES).optional(),
 });
+
+// ---------------------------------------------------------------------------
+// Batch C3b — Follow-ups, touch logging, bulk actions, evergreen /join
+// ---------------------------------------------------------------------------
+
+export const followUpsQuerySchema = z.object({
+  bucket: z
+    .enum(["overdue", "today", "upcoming", "all"])
+    .optional()
+    .default("all"),
+  owner: z.enum(["me", "unassigned", "all"]).optional().default("all"),
+});
+
+export const logTouchWithFollowUpSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1, "Title is required")
+      .max(160, "Title must be at most 160 characters"),
+    notes: z.string().max(2000, "Notes must be at most 2000 characters").optional().default(""),
+    occurred_on: isoCalendarDateSchema.optional(),
+    next_follow_up_at: z
+      .string()
+      .trim()
+      .refine((v) => Number.isFinite(Date.parse(v)), {
+        message: "Provide a valid follow-up timestamp",
+      })
+      .transform((v) => new Date(v).toISOString())
+      .nullable()
+      .optional(),
+    next_follow_up_note: z
+      .string()
+      .max(500, "Follow-up note must be at most 500 characters")
+      .nullable()
+      .optional(),
+    clear_follow_up: z.boolean().optional().default(false),
+  })
+  .strict();
+
+export const bulkUpdateSupportersSchema = z
+  .object({
+    person_ids: z
+      .array(z.string().uuid("Invalid supporter ID"))
+      .transform((ids) => [...new Set(ids)])
+      .refine((ids) => ids.length >= 1 && ids.length <= 500, {
+        message: "Select between 1 and 500 supporters",
+      }),
+    action: z.enum(["add_tags", "remove_tags", "assign_owner", "set_follow_up"]),
+    tag_ids: z
+      .array(z.string().uuid("Invalid tag ID"))
+      .transform((ids) => [...new Set(ids)])
+      .refine((ids) => ids.length <= 20, {
+        message: "Select at most 20 tags",
+      })
+      .optional(),
+    owner_person_id: z.string().uuid("Invalid owner_person_id").nullable().optional(),
+    next_follow_up_at: z
+      .string()
+      .trim()
+      .refine((v) => Number.isFinite(Date.parse(v)), {
+        message: "Provide a valid follow-up timestamp",
+      })
+      .transform((v) => new Date(v).toISOString())
+      .nullable()
+      .optional(),
+    next_follow_up_note: z
+      .string()
+      .max(500, "Follow-up note must be at most 500 characters")
+      .nullable()
+      .optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (
+      (data.action === "add_tags" || data.action === "remove_tags") &&
+      (!data.tag_ids || data.tag_ids.length === 0)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["tag_ids"],
+        message: "Select at least one tag for this bulk action",
+      });
+    }
+  });
+
+export const publicJoinSchema = z
+  .object({
+    first_name: z
+      .string()
+      .trim()
+      .min(1, "First name is required")
+      .max(80, "First name is too long"),
+    last_name: z
+      .string()
+      .trim()
+      .min(1, "Last name is required")
+      .max(80, "Last name is too long"),
+    email: emailSchema,
+    phone: e164PhoneSchema.optional().default(null),
+    ward_precinct: optionalTrimmedText(64, "ward_precinct"),
+    preferred_language: optionalTrimmedText(32, "preferred_language"),
+    availability: normalizedSupporterTextArraySchema(14).optional(),
+    interests: normalizedSupporterTextArraySchema(20).optional(),
+    preferred_contact_method: z
+      .enum(SUPPORTER_PREFERRED_CONTACT_METHODS)
+      .nullable()
+      .optional(),
+    email_updates_opt_in: z.boolean().optional().default(false),
+    turnstile_token: z
+      .string()
+      .trim()
+      .max(4096, "Verification token is too long")
+      .optional()
+      .default(""),
+    website: z.string().max(500).optional(),
+    company: z.string().max(500).optional(),
+    source_code: z.unknown().optional(),
+    utm_source: z.unknown().optional(),
+    utm_medium: z.unknown().optional(),
+    utm_campaign: z.unknown().optional(),
+    referral_code: z.unknown().optional(),
+  })
+  .strict();
 
 export {
   sanitizePublicAttribution,

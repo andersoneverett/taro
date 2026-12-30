@@ -67,6 +67,11 @@ export async function GET(
     min_show_rate: sp.get("min_show_rate") ?? undefined,
     repeat_only: sp.get("repeat_only") ?? undefined,
     contactable_channel: sp.get("contactable_channel") ?? undefined,
+    created_within_days: sp.get("created_within_days") ?? undefined,
+    rsvp_status: sp.get("rsvp_status") ?? undefined,
+    attended_min: sp.get("attended_min") ?? undefined,
+    followup_due_within_days: sp.get("followup_due_within_days") ?? undefined,
+    engagement_stage: sp.get("engagement_stage") ?? undefined,
   });
 
   if (!parsed.success) {
@@ -105,6 +110,14 @@ export async function GET(
   if (q.repeat_only !== undefined) adHocFilterRaw.repeat_only = q.repeat_only;
   if (q.contactable_channel !== undefined)
     adHocFilterRaw.contactable_channel = q.contactable_channel;
+  if (q.created_within_days !== undefined)
+    adHocFilterRaw.created_within_days = q.created_within_days;
+  if (q.rsvp_status !== undefined) adHocFilterRaw.rsvp_status = q.rsvp_status;
+  if (q.attended_min !== undefined) adHocFilterRaw.attended_min = q.attended_min;
+  if (q.followup_due_within_days !== undefined)
+    adHocFilterRaw.followup_due_within_days = q.followup_due_within_days;
+  if (q.engagement_stage !== undefined)
+    adHocFilterRaw.engagement_stage = q.engagement_stage;
 
   const filterParsed = segmentFilterSpecSchema.safeParse(adHocFilterRaw);
   if (!filterParsed.success) {

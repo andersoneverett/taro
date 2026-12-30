@@ -21,7 +21,8 @@ export type OutboxKind =
   | "shift_cancelled"
   | "event_cancelled"
   | "waitlist_joined"
-  | "waitlist_promoted";
+  | "waitlist_promoted"
+  | "join_welcome";
 
 export type ReminderKind = "24h" | "2h";
 
@@ -171,7 +172,64 @@ const OUTBOX_HEADINGS: Record<OutboxKind, { subjectPrefix: string; heading: stri
     intro:
       "Good news: a spot opened up from the waitlist and your volunteer shift is now confirmed. Your calendar invite is attached below.",
   },
+  join_welcome: {
+    subjectPrefix: "Welcome",
+    heading: "Thanks for joining!",
+    intro:
+      "We're glad you're here. Browse upcoming volunteer shifts and ways to plug in anytime.",
+  },
 };
+
+export interface JoinWelcomeEmailTemplateInput {
+  orgName: string;
+  orgSlug: string;
+  appBaseUrl: string;
+  recipientFirstName: string;
+  brandColor?: string | null;
+}
+
+export function buildJoinWelcomeEmailContent(
+  input: JoinWelcomeEmailTemplateInput,
+): RenderedEmailContent {
+  const hubUrl = `${normalizeBaseUrl(input.appBaseUrl)}/${encodeURIComponent(input.orgSlug)}`;
+  const buttonBg = resolveBrandColor(input.brandColor);
+  const buttonFg = getContrastInk(buttonBg);
+  const subject = `Welcome to ${input.orgName}!`;
+  const text = [
+    `Hi ${input.recipientFirstName},`,
+    "",
+    `Thanks for signing up to volunteer with ${input.orgName}! We're glad you're here.`,
+    "",
+    `Browse upcoming volunteer shifts: ${hubUrl}`,
+    "",
+    "Powered by Taro",
+  ].join("\n");
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light only" />
+    <meta name="supported-color-schemes" content="light only" />
+  </head>
+  <body style="margin: 0; padding: 24px 16px; background-color: #F7F5FA; color: #1B1426; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.5;">
+    <div style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #D8CCE8; border-radius: 14px; overflow: hidden;">
+      <div style="height: 4px; background-color: ${buttonBg};"></div>
+      <div style="padding: 28px;">
+        <p style="font-size: 13px; font-weight: 600; color: #544A66; margin: 0 0 8px;">${escapeHtml(input.orgName)}</p>
+        <h1 style="font-size: 22px; color: #1B1426; margin: 0 0 12px;">Thanks for joining!</h1>
+        <p>Hi ${escapeHtml(input.recipientFirstName)},</p>
+        <p>Thanks for signing up to volunteer with ${escapeHtml(input.orgName)}! We're glad you're here.</p>
+        <p style="margin-top: 20px;"><a href="${escapeHtml(hubUrl)}" style="display: inline-block; padding: 11px 20px; background: ${buttonBg}; color: ${buttonFg}; text-decoration: none; border-radius: 8px; font-weight: 600;">See upcoming shifts</a></p>
+        <hr style="border: 0; border-top: 1px solid #D8CCE8; margin: 28px 0 14px;" />
+        <p style="font-size: 11px; color: #544A66; margin: 0;">Powered by Taro</p>
+      </div>
+    </div>
+  </body>
+</html>`;
+
+  return { subject, html, text };
+}
 
 export function buildOutboxEmailContent(
   input: OutboxEmailTemplateInput,

@@ -11,6 +11,8 @@ export const SUPPORTER_ACCESS_IP_LIMIT = 10;
 export const SUPPORTER_ACCESS_ORG_EMAIL_LIMIT = 5;
 export const HOST_IP_LIMIT = 60;
 export const HOST_TOKEN_LIMIT = 120;
+export const JOIN_IP_LIMIT = 10;
+export const JOIN_ORG_EMAIL_LIMIT = 5;
 
 export function getClientIp(request: NextRequest): string {
   // Prefer Vercel's edge-overwritten header when present so clients cannot spoof X-Forwarded-For.

@@ -14,6 +14,7 @@ import {
 import { getFromAddress, sendSingleEmail } from "@/lib/email/resend";
 import type { CustomEmailTemplate } from "@/lib/email/template-renderer";
 import {
+  buildJoinWelcomeEmailContent,
   buildManageUrl,
   buildOutboxEmailContent,
   type OutboxKind,
@@ -28,7 +29,7 @@ interface ClaimedOutboxRow {
   id: string;
   org_id: string;
   person_id: string;
-  event_id: string;
+  event_id: string | null;
   kind: string;
   payload: Json;
   attempt_count: number;
@@ -140,7 +141,8 @@ function isOutboxKind(value: string): value is OutboxKind {
     value === "shift_cancelled" ||
     value === "event_cancelled" ||
     value === "waitlist_joined" ||
-    value === "waitlist_promoted"
+    value === "waitlist_promoted" ||
+    value === "join_welcome"
   );
 }
 
@@ -282,8 +284,13 @@ async function deliverClaimedOutboxRow(
   }
 
   // Only load org/event/token when we still need to render & freeze a fresh payload.
-  let org: { id: string; name: string; timezone: string; brand_color: string } | null =
-    null;
+  let org: {
+    id: string;
+    name: string;
+    slug: string;
+    timezone: string;
+    brand_color: string;
+  } | null = null;
   let orgSettings: { contact_email: string } | null = null;
   let event: {
     id: string;
@@ -301,7 +308,7 @@ async function deliverClaimedOutboxRow(
       await Promise.all([
         admin
           .from("orgs")
-          .select("id, name, timezone, brand_color")
+          .select("id, name, slug, timezone, brand_color")
           .eq("id", row.org_id)
           .maybeSingle(),
         admin
@@ -309,15 +316,17 @@ async function deliverClaimedOutboxRow(
           .select("contact_email")
           .eq("org_id", row.org_id)
           .maybeSingle(),
-        admin
-          .from("events")
-          .select("id, title, address_text, event_private_details(join_url)")
-          .eq("id", row.event_id)
-          .eq("org_id", row.org_id)
-          .maybeSingle(),
+        row.event_id
+          ? admin
+              .from("events")
+              .select("id, title, address_text, event_private_details(join_url)")
+              .eq("id", row.event_id)
+              .eq("org_id", row.org_id)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
       ]);
 
-    if (!orgRow || !eventRow) {
+    if (!orgRow || (outboxKind !== "join_welcome" && !eventRow)) {
       await admin
         .from("email_outbox")
         .update({
@@ -384,6 +393,26 @@ async function deliverClaimedOutboxRow(
     existingPayload,
     existingFrozenAt,
     buildPayload: () => {
+      if (outboxKind === "join_welcome") {
+        const welcomeContent = buildJoinWelcomeEmailContent({
+          orgName: org!.name,
+          orgSlug: org!.slug,
+          appBaseUrl: env.APP_BASE_URL,
+          recipientFirstName: person.first_name,
+          brandColor: org!.brand_color,
+        });
+        return {
+          from: getFromAddress(env.APP_BASE_URL),
+          to: normalizedEmail,
+          subject: welcomeContent.subject,
+          html: welcomeContent.html,
+          text: welcomeContent.text,
+          ...(orgSettings?.contact_email
+            ? { reply_to: orgSettings.contact_email }
+            : {}),
+        };
+      }
+
       const privateDetails = Array.isArray(event!.event_private_details)
         ? event!.event_private_details[0]
         : event!.event_private_details;

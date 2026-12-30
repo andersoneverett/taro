@@ -12,6 +12,8 @@ export interface TurnstileVerificationResult {
 export async function verifyTurnstileToken(params: {
   token: string;
   remoteIp?: string;
+  expectedAction?: string;
+  expectedHostname?: string;
   timeoutMs?: number;
 }): Promise<TurnstileVerificationResult> {
   const env = getServerEnv();
@@ -36,10 +38,35 @@ export async function verifyTurnstileToken(params: {
     }
     const payload = (await response.json()) as {
       success?: boolean;
+      hostname?: string;
+      action?: string;
       "error-codes"?: string[];
     };
+    if (payload.success !== true) {
+      return {
+        success: false,
+        errorCodes: payload["error-codes"] ?? [],
+      };
+    }
+
+    const isProd = process.env.NODE_ENV === "production";
+    if (params.expectedHostname) {
+      const actualHost = payload.hostname?.trim().toLowerCase();
+      const expectedHost = params.expectedHostname.trim().toLowerCase();
+      if (isProd ? actualHost !== expectedHost : Boolean(actualHost && actualHost !== expectedHost)) {
+        return { success: false, errorCodes: ["hostname_mismatch"] };
+      }
+    }
+    if (params.expectedAction) {
+      const actualAction = payload.action?.trim();
+      const expectedAction = params.expectedAction.trim();
+      if (isProd ? actualAction !== expectedAction : Boolean(actualAction && actualAction !== expectedAction)) {
+        return { success: false, errorCodes: ["action_mismatch"] };
+      }
+    }
+
     return {
-      success: payload.success === true,
+      success: true,
       errorCodes: payload["error-codes"] ?? [],
     };
   } catch (err) {

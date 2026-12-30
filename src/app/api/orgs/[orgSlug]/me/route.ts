@@ -3,6 +3,7 @@ import { z } from "zod";
 import { humanizeZodError } from "@/lib/api/errors";
 import { requireSupporterOrMember } from "@/lib/auth/guards";
 import { formatOrgLocalDate } from "@/lib/crm/supporter-data";
+import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { normalizePhoneToE164 } from "@/lib/people/csv-import";
 import type { Json } from "@/lib/supabase/database.types";
@@ -173,7 +174,7 @@ export async function GET(
     admin
       .from("people")
       .select(
-        "id, first_name, last_name, email, phone, preferred_language, availability, interests, preferred_contact_method, reminders_opt_out, broadcast_opt_out, created_at",
+        "id, first_name, last_name, email, phone, preferred_language, availability, interests, preferred_contact_method, reminders_opt_out, broadcast_opt_out, referral_code, created_at",
       )
       .eq("id", personId)
       .eq("org_id", guard.org.id)
@@ -355,11 +356,45 @@ export async function GET(
     }
   }
 
+  // Privacy-safe aggregate recruited_count (zero peer PII returned to /me).
+  const [refPeopleRes, refRsvpsRes] = await Promise.all([
+    admin
+      .from("people")
+      .select("id")
+      .eq("org_id", guard.org.id)
+      .eq("referrer_person_id", personId)
+      .neq("id", personId),
+    admin
+      .from("rsvps")
+      .select("person_id")
+      .eq("org_id", guard.org.id)
+      .eq("referrer_person_id", personId)
+      .neq("person_id", personId),
+  ]);
+  const recruitedIds = new Set<string>();
+  for (const r of refPeopleRes.data ?? []) recruitedIds.add(r.id);
+  for (const r of refRsvpsRes.data ?? []) recruitedIds.add(r.person_id);
+
+  const baseUrl = getServerEnv().APP_BASE_URL.replace(/\/+$/, "");
+  const slugEnc = encodeURIComponent(guard.org.slug);
+  const referralCode = profileRes.data.referral_code ?? null;
+  const shareKit = {
+    referral_code: referralCode,
+    hub_url: referralCode
+      ? `${baseUrl}/${slugEnc}?ref=${encodeURIComponent(referralCode)}`
+      : null,
+    join_url: referralCode
+      ? `${baseUrl}/${slugEnc}/join?ref=${encodeURIComponent(referralCode)}`
+      : null,
+    recruited_count: recruitedIds.size,
+  };
+
   return guard.applyCookies(
     NextResponse.json(
       {
         linked: true,
         org: orgInfo,
+        share_kit: shareKit,
         profile: {
           id: profileRes.data.id,
           first_name: profileRes.data.first_name,

@@ -90,7 +90,7 @@ export async function GET(
   const { data: person, error: personErr } = await admin
     .from("people")
     .select(
-      "id, org_id, first_name, last_name, email, phone, notes, reminders_opt_out, sms_consent, source_code, utm_source, utm_medium, utm_campaign, referrer_person_id, referral_code, ward_precinct, preferred_language, skills, availability, interests, owner_person_id, next_action_at, pipeline_stage, do_not_call, do_not_call_at, do_not_contact, do_not_contact_at, bad_email, bad_phone, preferred_contact_method, created_at, updated_at",
+      "id, org_id, first_name, last_name, email, phone, notes, reminders_opt_out, sms_consent, source_code, utm_source, utm_medium, utm_campaign, referrer_person_id, referral_code, ward_precinct, preferred_language, skills, availability, interests, owner_person_id, next_action_at, next_follow_up_at, next_follow_up_note, pipeline_stage, do_not_call, do_not_call_at, do_not_contact, do_not_contact_at, bad_email, bad_phone, preferred_contact_method, created_at, updated_at",
     )
     .eq("id", personId)
     .eq("org_id", guard.org.id)
@@ -298,17 +298,47 @@ export async function GET(
     return tag;
   });
 
+  const [refPeopleRes, refRsvpsRes] = await Promise.all([
+    admin
+      .from("people")
+      .select("id")
+      .eq("org_id", guard.org.id)
+      .eq("referrer_person_id", personId)
+      .neq("id", personId),
+    admin
+      .from("rsvps")
+      .select("person_id")
+      .eq("org_id", guard.org.id)
+      .eq("referrer_person_id", personId)
+      .neq("person_id", personId),
+  ]);
+  const recruitedSet = new Set<string>();
+  for (const r of refPeopleRes.data ?? []) recruitedSet.add(r.id);
+  for (const r of refRsvpsRes.data ?? []) recruitedSet.add(r.person_id);
+
+  const isPlatformAdminViewer =
+    guard.auth.isPlatformAdmin &&
+    !guard.auth.memberships.some((m) => m.org.id === guard.org.id);
+
   const rsvpsTotal = rsvpsPageRes.count ?? 0;
   const activitiesTotal = activitiesPageRes.count ?? 0;
 
   return guard.applyCookies(
     NextResponse.json(
       {
-        person: sanitizeStaffPersonRow(person),
+        person: {
+          ...sanitizeStaffPersonRow(person),
+          next_follow_up_at: person.next_follow_up_at,
+          next_follow_up_note: isPlatformAdminViewer
+            ? null
+            : person.next_follow_up_note,
+        },
         portal_activated: Boolean(portalRes.data),
         referral_url: person.referral_code
           ? buildOrgReferralUrl(guard.org.slug, person.referral_code)
           : null,
+        referred_by: referrerRes.data ?? null,
+        recruited_count: recruitedSet.size,
         tags,
         external_ids: externalIdsRes.data ?? [],
         owner: ownerRes.data ?? null,

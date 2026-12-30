@@ -39,6 +39,7 @@ export const IMPORT_TARGET_COLUMNS = [
   "do_not_call",
   "reminders_opt_out",
   "broadcast_opt_out",
+  "bad_email",
   "notes",
 ] as const;
 
@@ -100,6 +101,7 @@ export interface NormalizedImportRow {
   do_not_call: boolean;
   reminders_opt_out: boolean;
   broadcast_opt_out: boolean;
+  bad_email?: boolean;
   notes: string | null;
 }
 
@@ -151,6 +153,8 @@ const HEADER_ALIASES: Readonly<Record<string, ImportTargetColumn>> = {
   phone_number: "phone",
   "phone number": "phone",
   mobile: "phone",
+  mobile_number: "phone",
+  "mobile number": "phone",
   external_system: "external_system",
   "external system": "external_system",
   external_id: "external_id",
@@ -562,8 +566,21 @@ export function normalizeImportRow(rawRow: unknown): NormalizedImportRowWithMeta
   const interestsRes = splitImportTextArray(r.interests, 20);
 
   const rawPcm = cleanSingleLine(r.preferred_contact_method);
+  const rawAnId = cleanSingleLine(r.can2_user_id) ?? cleanSingleLine(r.uuid);
   const rawExtSys = cleanSingleLine(r.external_system);
   const rawExtId = cleanSingleLine(r.external_id);
+  const resolvedExtSys = rawExtSys
+    ? rawExtSys.toLowerCase()
+    : rawAnId
+      ? "action_network"
+      : null;
+  const resolvedExtId = rawExtId ?? rawAnId;
+
+  const rawEmailStatus = cleanSingleLine(r.email_status)?.toLowerCase() ?? null;
+  const statusOptOut = rawEmailStatus === "unsubscribed";
+  const statusBounced = rawEmailStatus === "bounced";
+  const badEmail =
+    parseImportOptOutFlag(r.bad_email) || statusBounced;
 
   return {
     row: {
@@ -580,12 +597,14 @@ export function normalizeImportRow(rawRow: unknown): NormalizedImportRowWithMeta
       interests: interestsRes.invalid ? [] : interestsRes.items,
       preferred_contact_method: rawPcm ? rawPcm.toLowerCase() : null,
       source_code: cleanSingleLine(r.source_code),
-      external_system: rawExtSys ? rawExtSys.toLowerCase() : null,
-      external_id: rawExtId,
+      external_system: resolvedExtSys,
+      external_id: resolvedExtId,
       do_not_contact: parseImportOptOutFlag(r.do_not_contact),
       do_not_call: parseImportOptOutFlag(r.do_not_call),
       reminders_opt_out: parseImportOptOutFlag(r.reminders_opt_out),
-      broadcast_opt_out: parseImportOptOutFlag(r.broadcast_opt_out),
+      broadcast_opt_out:
+        parseImportOptOutFlag(r.broadcast_opt_out) || statusOptOut,
+      ...(badEmail ? { bad_email: true } : {}),
       notes: cleanNotes(r.notes),
     },
     meta: {
@@ -787,6 +806,13 @@ function mapCsvRecordsToRawRows(
     for (const [header, target] of mapping.entries()) {
       if (header in record) {
         mapped[target] = record[header]!;
+      }
+    }
+    // Preserve Action Network CSV bridge columns for normalizeImportRow even when unmapped explicitly.
+    for (const [header, value] of Object.entries(record)) {
+      const lower = header.trim().toLowerCase();
+      if (lower === "can2_user_id" || lower === "uuid" || lower === "email_status") {
+        mapped[lower] = value;
       }
     }
     return mapped;

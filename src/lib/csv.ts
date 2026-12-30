@@ -1,12 +1,14 @@
 const E164_EXACT_REGEX = /^\+[1-9]\d{6,14}$/;
-const FORMULA_TRIGGER_REGEX = /^(?:[\s\u00A0]*[=+\-@]|[ \u00A0\f\v\n]*[\t\r])/;
+const FORMULA_TRIGGER_REGEX =
+  /^(?:[\s\u00A0]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]|[ \u00A0\f\v\n]*[\t\r])/;
 
 export type CsvCellValue = string | number | boolean | null | undefined;
 
 /**
  * Neutralizes spreadsheet formula injection by prefixing values that start
- * with `=`, `+`, `-`, `@`, `\t`, `\r`, or leading whitespace before those
- * characters with a single quote (`'`).
+ * with `=`, `+`, `-`, `@`, full-width `＝`, `＋`, `－`, `＠`, `\t`, `\r`, or
+ * leading whitespace (including `\n`) before those characters with a single
+ * quote (`'`).
  *
  * Exact validated E.164 phone numbers (`^\+[1-9]\d{6,14}$`, checked against
  * the untrimmed input string) are exempted so `+12025550123` stays intact.

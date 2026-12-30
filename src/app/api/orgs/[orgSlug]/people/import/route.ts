@@ -120,6 +120,44 @@ export async function POST(
     );
   }
 
+  // Action Network bridge: persist bad_email=true one-way on valid non-errored bounced rows
+  // (never clearing existing bad_email=true or opt-outs).
+  const importRecord = rpcResult.data as {
+    row_errors?: Array<{ row?: number }>;
+    created_count?: number;
+    merged_count?: number;
+  };
+  const erroredRows = new Set(
+    (Array.isArray(importRecord.row_errors) ? importRecord.row_errors : [])
+      .map((e) => e.row)
+      .filter((n): n is number => typeof n === "number"),
+  );
+  const bouncedEmails = [
+    ...new Set(
+      parsed.rows
+        .map((r, idx) => ({ row: r.row, rowNumber: idx + 1 }))
+        .filter(
+          ({ row, rowNumber }) =>
+            row.bad_email === true &&
+            row.email &&
+            !erroredRows.has(rowNumber),
+        )
+        .map(({ row }) => row.email.toLowerCase()),
+    ),
+  ];
+  if (
+    bouncedEmails.length > 0 &&
+    ((importRecord.created_count ?? 0) > 0 ||
+      (importRecord.merged_count ?? 0) > 0)
+  ) {
+    await admin
+      .from("people")
+      .update({ bad_email: true })
+      .eq("org_id", guard.org.id)
+      .in("email", bouncedEmails)
+      .eq("bad_email", false);
+  }
+
   return guard.applyCookies(
     NextResponse.json(
       { import: rpcResult.data },
