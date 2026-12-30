@@ -74,6 +74,8 @@ export default async function OrgPeoplePage({ params }: OrgPeoplePageProps) {
     org.status === "active";
   const canDelete = effectiveRole === "admin" && org.status === "active";
   const canExportCsv = effectiveRole === "admin";
+  const canExportPeopleCsv =
+    effectiveRole === "admin" || effectiveRole === "organizer";
   const canAccessFinancials = canAccessOrgFinancials(auth, org.id);
   const needsFinancialMfaStepUp = Boolean(
     membership?.role === "organizer" &&
@@ -213,6 +215,7 @@ export default async function OrgPeoplePage({ params }: OrgPeoplePageProps) {
       canWrite={canWrite}
       canDelete={canDelete}
       canExportCsv={canExportCsv}
+      canExportPeopleCsv={canExportPeopleCsv}
       canAccessFinancials={canAccessFinancials}
       needsFinancialMfaStepUp={needsFinancialMfaStepUp}
       mfaStepUpHref={mfaStepUpHref}

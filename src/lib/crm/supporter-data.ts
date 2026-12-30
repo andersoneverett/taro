@@ -282,6 +282,8 @@ export interface StaffPersonProjection {
   interests?: string[];
   owner_person_id?: string | null;
   next_action_at?: string | null;
+  next_follow_up_at?: string | null;
+  next_follow_up_note?: string | null;
   pipeline_stage?: string;
   do_not_call?: boolean;
   do_not_call_at?: string | null;
@@ -328,6 +330,10 @@ export function sanitizeStaffPersonRow(
   if ("owner_person_id" in row)
     base.owner_person_id = row.owner_person_id ?? null;
   if ("next_action_at" in row) base.next_action_at = row.next_action_at ?? null;
+  if ("next_follow_up_at" in row)
+    base.next_follow_up_at = row.next_follow_up_at ?? null;
+  if ("next_follow_up_note" in row)
+    base.next_follow_up_note = row.next_follow_up_note ?? null;
   if ("pipeline_stage" in row) base.pipeline_stage = row.pipeline_stage;
   if ("do_not_call" in row) base.do_not_call = row.do_not_call;
   if ("do_not_call_at" in row) base.do_not_call_at = row.do_not_call_at ?? null;

@@ -64,7 +64,52 @@ export interface SupporterDirectoryRow {
   is_contactable_email: boolean;
   is_contactable_phone: boolean;
   tag_ids: string[];
+  engagement_stage?: string;
+  next_follow_up_at?: string | null;
+  next_follow_up_note?: string | null;
 }
+
+interface FollowUpQueueRow {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string | null;
+  owner_person_id: string | null;
+  next_follow_up_at: string;
+  next_follow_up_note: string | null;
+  preferred_contact_method: string | null;
+  do_not_contact: boolean;
+  do_not_call: boolean;
+}
+
+const ENGAGEMENT_STAGE_META: Record<
+  string,
+  { label: string; className: string }
+> = {
+  new: {
+    label: "New",
+    className: "border-neutral-200 bg-neutral-50 text-neutral-700",
+  },
+  signed_up: {
+    label: "Signed Up",
+    className:
+      "border-[var(--brand-accent)]/35 bg-[var(--brand-surface)] text-[var(--brand-ink)]",
+  },
+  active: {
+    label: "Active",
+    className: "border-emerald-200 bg-emerald-50 text-emerald-900",
+  },
+  core_leader: {
+    label: "Core Leader",
+    className:
+      "border-[var(--brand-primary)]/40 bg-[var(--brand-surface)] text-[var(--brand-primary)]",
+  },
+  lapsed: {
+    label: "Lapsed",
+    className: "border-amber-300 bg-amber-50 text-amber-950",
+  },
+};
 
 export interface SupporterPagination {
   page: number;
@@ -96,6 +141,7 @@ interface OrgPeopleManagerProps {
   canWrite: boolean;
   canDelete: boolean;
   canExportCsv: boolean;
+  canExportPeopleCsv?: boolean;
   canAccessFinancials: boolean;
   needsFinancialMfaStepUp: boolean;
   mfaStepUpHref: string;
@@ -137,6 +183,7 @@ interface DirectoryFilters {
   tagId: string;
   sourceCode: string;
   pipelineStage: string;
+  engagementStage: string;
   ownerPersonId: string;
   wardPrecinct: string;
   preferredLanguage: string;
@@ -153,6 +200,7 @@ const EMPTY_FILTERS: DirectoryFilters = {
   tagId: "",
   sourceCode: "",
   pipelineStage: "",
+  engagementStage: "",
   ownerPersonId: "",
   wardPrecinct: "",
   preferredLanguage: "",
@@ -187,6 +235,7 @@ function buildSavedFilterSpec(
   if (filters.tagId) spec.tag_ids = [filters.tagId];
   if (filters.sourceCode.trim()) spec.source_code = filters.sourceCode.trim();
   if (filters.pipelineStage) spec.pipeline_stage = filters.pipelineStage;
+  if (filters.engagementStage) spec.engagement_stage = filters.engagementStage;
   if (filters.ownerPersonId) spec.owner_person_id = filters.ownerPersonId;
   if (filters.wardPrecinct.trim())
     spec.ward_precinct = filters.wardPrecinct.trim();
@@ -211,6 +260,7 @@ export function OrgPeopleManager({
   canWrite,
   canDelete,
   canExportCsv,
+  canExportPeopleCsv = false,
   canAccessFinancials,
   needsFinancialMfaStepUp,
   mfaStepUpHref,
@@ -276,6 +326,183 @@ export function OrgPeopleManager({
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  // Batch C3b: Follow-Up Queue view state
+  const [viewMode, setViewMode] = useState<"directory" | "follow_ups">(
+    "directory",
+  );
+  const [followUpBucket, setFollowUpBucket] = useState<
+    "overdue" | "today" | "upcoming" | "all"
+  >("overdue");
+  const [followUpOwner, setFollowUpOwner] = useState<
+    "all" | "me" | "unassigned"
+  >("all");
+  const [followUps, setFollowUps] = useState<FollowUpQueueRow[]>([]);
+  const [followUpsLoading, setFollowUpsLoading] = useState(false);
+
+  // Batch C3b: Bulk selection & actions bar
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkAction, setBulkAction] = useState<
+    "add_tags" | "remove_tags" | "assign_owner" | "set_follow_up"
+  >("add_tags");
+  const [bulkTagId, setBulkTagId] = useState("");
+  const [bulkOwnerId, setBulkOwnerId] = useState("");
+  const [bulkFollowUpDate, setBulkFollowUpDate] = useState("");
+  const [bulkFollowUpNote, setBulkFollowUpNote] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [seedingStarters, setSeedingStarters] = useState(false);
+
+  async function loadFollowUps(
+    nextBucket: "overdue" | "today" | "upcoming" | "all" = followUpBucket,
+    nextOwner: "all" | "me" | "unassigned" = followUpOwner,
+  ) {
+    setFollowUpsLoading(true);
+    setError(null);
+    try {
+      const qs = new URLSearchParams({
+        bucket: nextBucket,
+        owner: nextOwner,
+      });
+      const res = await fetch(
+        `/api/orgs/${orgSlug}/people/follow-ups?${qs.toString()}`,
+        { cache: "no-store" },
+      );
+      const data = (await res.json()) as {
+        follow_ups?: FollowUpQueueRow[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setError(data.error ?? "Unable to load follow-up queue.");
+        return;
+      }
+      setFollowUps(data.follow_ups ?? []);
+    } catch {
+      setError("Network error while loading follow-up queue.");
+    } finally {
+      setFollowUpsLoading(false);
+    }
+  }
+
+  async function handleSeedStarterSegments() {
+    if (!canWrite) return;
+    setSeedingStarters(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/orgs/${orgSlug}/segments/seed-starters`, {
+        method: "POST",
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        created_count?: number;
+      };
+      if (!res.ok) {
+        setError(data.error ?? "Could not add starter segments.");
+        return;
+      }
+      await refreshSegments();
+      setFeedback(
+        data.created_count
+          ? `Added ${data.created_count} starter segment${data.created_count === 1 ? "" : "s"}.`
+          : "Starter segments are already in place.",
+      );
+    } catch {
+      setError("Network error while adding starter segments.");
+    } finally {
+      setSeedingStarters(false);
+    }
+  }
+
+  function toggleRowSelection(personId: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(personId)) {
+        next.delete(personId);
+      } else {
+        next.add(personId);
+      }
+      return next;
+    });
+  }
+
+  function toggleSelectAllVisible() {
+    const visibleIds = people.map((p) => p.person_id);
+    const allSelected =
+      visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+    if (allSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(visibleIds));
+    }
+  }
+
+  async function handleBulkSubmit() {
+    if (!canWrite || selectedIds.size === 0) return;
+    const personIds = [...selectedIds];
+    const payload: Record<string, unknown> = {
+      person_ids: personIds,
+      action: bulkAction,
+    };
+
+    if (bulkAction === "add_tags" || bulkAction === "remove_tags") {
+      if (!bulkTagId) {
+        setError("Choose a tag for this bulk action.");
+        return;
+      }
+      payload.tag_ids = [bulkTagId];
+    } else if (bulkAction === "assign_owner") {
+      payload.owner_person_id = bulkOwnerId || null;
+    } else if (bulkAction === "set_follow_up") {
+      if (!bulkFollowUpDate) {
+        setError("Choose a follow-up date for this bulk action.");
+        return;
+      }
+      payload.next_follow_up_at = new Date(
+        `${bulkFollowUpDate}T12:00:00Z`,
+      ).toISOString();
+      if (bulkFollowUpNote.trim()) {
+        payload.next_follow_up_note = bulkFollowUpNote.trim();
+      }
+    }
+
+    setBulkBusy(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/orgs/${orgSlug}/people/bulk`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        updated_count?: number;
+      };
+      if (!res.ok) {
+        setError(data.error ?? "Bulk update failed.");
+        return;
+      }
+      setSelectedIds(new Set());
+      setBulkFollowUpDate("");
+      setBulkFollowUpNote("");
+      setFeedback(
+        `Updated ${data.updated_count ?? personIds.length} supporter${
+          (data.updated_count ?? personIds.length) === 1 ? "" : "s"
+        }.`,
+      );
+      await fetchDirectory({
+        filter: activeFilter,
+        search: appliedSearch,
+        page: pagination.page,
+        segmentId: activeSegmentId,
+        dirFilters: filters,
+      });
+    } catch {
+      setError("Network error while applying bulk update.");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   const tagMap = new Map(tags.map((t) => [t.id, t]));
   const activeSegment =
     segments.find((s) => s.id === activeSegmentId) ?? null;
@@ -328,6 +555,8 @@ export function OrgPeopleManager({
           qs.set("source_code", params.dirFilters.sourceCode.trim());
         if (params.dirFilters.pipelineStage)
           qs.set("pipeline_stage", params.dirFilters.pipelineStage);
+        if (params.dirFilters.engagementStage)
+          qs.set("engagement_stage", params.dirFilters.engagementStage);
         if (params.dirFilters.ownerPersonId)
           qs.set("owner_person_id", params.dirFilters.ownerPersonId);
         if (params.dirFilters.wardPrecinct.trim())
@@ -818,6 +1047,30 @@ export function OrgPeopleManager({
               + Add Supporter
             </button>
           ) : null}
+          {canExportPeopleCsv ? (
+            <>
+              <a
+                href={`/api/orgs/${orgSlug}/exports/people.csv?format=standard${
+                  activeSegmentId
+                    ? `&segment_id=${encodeURIComponent(activeSegmentId)}`
+                    : ""
+                }`}
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+              >
+                Export CSV
+              </a>
+              <a
+                href={`/api/orgs/${orgSlug}/exports/people.csv?format=action_network${
+                  activeSegmentId
+                    ? `&segment_id=${encodeURIComponent(activeSegmentId)}`
+                    : ""
+                }`}
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+              >
+                Export Action Network
+              </a>
+            </>
+          ) : null}
           {canExportCsv ? (
             <a
               href={`/api/orgs/${orgSlug}/people/export.csv`}
@@ -827,6 +1080,43 @@ export function OrgPeopleManager({
             </a>
           ) : null}
         </div>
+      </div>
+
+      {/* View Mode Tabs: Directory vs Follow-Up Queue */}
+      <div
+        className="inline-flex rounded-xl border border-[var(--brand-border)] bg-white p-1 shadow-sm"
+        role="tablist"
+        aria-label="People view mode"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={viewMode === "directory"}
+          onClick={() => setViewMode("directory")}
+          className={`min-h-[38px] rounded-lg px-4 text-xs font-semibold transition-colors ${
+            viewMode === "directory"
+              ? "bg-[var(--brand-primary)] text-white"
+              : "text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+          }`}
+        >
+          Supporter Directory
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={viewMode === "follow_ups"}
+          onClick={() => {
+            setViewMode("follow_ups");
+            void loadFollowUps(followUpBucket, followUpOwner);
+          }}
+          className={`min-h-[38px] rounded-lg px-4 text-xs font-semibold transition-colors ${
+            viewMode === "follow_ups"
+              ? "bg-[var(--brand-primary)] text-white"
+              : "text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+          }`}
+        >
+          Follow-Up Queue
+        </button>
       </div>
 
       {/* Financial Pledge vs Fulfilled KPIs (strictly gated) */}
@@ -995,16 +1285,26 @@ export function OrgPeopleManager({
           </p>
           <div className="flex flex-wrap items-center gap-2">
             {canWrite ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setSegError(null);
-                  setShowSaveSegmentModal(true);
-                }}
-                className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-surface)]"
-              >
-                + Save Current Filter as Segment
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={seedingStarters}
+                  onClick={() => void handleSeedStarterSegments()}
+                  className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-50"
+                >
+                  {seedingStarters ? "Adding..." : "Add Starter Segments"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSegError(null);
+                    setShowSaveSegmentModal(true);
+                  }}
+                  className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-surface)]"
+                >
+                  + Save Current Filter as Segment
+                </button>
+              </>
             ) : null}
             {!activeSegment ? (
               <button
@@ -1126,14 +1426,102 @@ export function OrgPeopleManager({
         </div>
       ) : null}
 
+      {/* Follow-Up Queue View */}
+      {viewMode === "follow_ups" ? (
+        <section className="space-y-4 rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Follow-up due bucket">
+              {(["overdue", "today", "upcoming", "all"] as const).map((b) => (
+                <button
+                  key={b}
+                  type="button"
+                  onClick={() => {
+                    setFollowUpBucket(b);
+                    void loadFollowUps(b, followUpOwner);
+                  }}
+                  className={`min-h-[36px] rounded-full border px-3.5 text-xs font-semibold capitalize ${
+                    followUpBucket === b
+                      ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white"
+                      : "border-[var(--brand-border)] bg-white text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                  }`}
+                >
+                  {b}
+                </button>
+              ))}
+            </div>
+            <select
+              aria-label="Filter follow-ups by owner"
+              value={followUpOwner}
+              onChange={(e) => {
+                const next = e.target.value as "all" | "me" | "unassigned";
+                setFollowUpOwner(next);
+                void loadFollowUps(followUpBucket, next);
+              }}
+              className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)]"
+            >
+              <option value="all">All Owners</option>
+              <option value="me">Assigned to Me</option>
+              <option value="unassigned">Unassigned</option>
+            </select>
+          </div>
+
+          {followUpsLoading ? (
+            <p className="text-sm text-[var(--brand-muted)]">Loading follow-ups…</p>
+          ) : followUps.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-[var(--brand-border)] p-8 text-center text-sm text-[var(--brand-muted)]">
+              No follow-ups in this bucket.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[var(--brand-border)] rounded-xl border border-[var(--brand-border)]">
+              {followUps.map((row) => (
+                <li
+                  key={row.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/app/${orgSlug}/people/${row.id}`}
+                        className="font-bold text-[var(--brand-primary)] hover:underline"
+                      >
+                        {row.first_name} {row.last_name}
+                      </Link>
+                      <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
+                        Due {new Date(row.next_follow_up_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
+                      {row.email}
+                      {row.phone ? ` · ${formatPhoneDisplay(row.phone)}` : ""}
+                    </p>
+                    {!isReadOnlyPlatformAdmin && row.next_follow_up_note ? (
+                      <p className="mt-1 text-xs text-[var(--brand-ink)]">
+                        {row.next_follow_up_note}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Link
+                    href={`/app/${orgSlug}/people/${row.id}`}
+                    className="inline-flex min-h-[36px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                  >
+                    Open Profile
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
+
       {/* Search, Sort & Collapsible Filters */}
-      {(() => {
+      {viewMode === "directory" ? (() => {
         const activeFilterCount =
           (activeFilter !== "all" ? 1 : 0) +
           (activeSegmentId ? 1 : 0) +
           (filters.tagId ? 1 : 0) +
           (filters.sourceCode.trim() ? 1 : 0) +
           (filters.pipelineStage ? 1 : 0) +
+          (filters.engagementStage ? 1 : 0) +
           (filters.ownerPersonId ? 1 : 0) +
           (filters.wardPrecinct.trim() ? 1 : 0) +
           (filters.preferredLanguage.trim() ? 1 : 0) +
@@ -1316,11 +1704,24 @@ export function OrgPeopleManager({
               onChange={(e) => updateFilter("pipelineStage", e.target.value)}
               className="min-h-[38px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs"
             >
-              <option value="">All Stages</option>
+              <option value="">All Pipeline Stages</option>
               <option value="prospect">Prospect</option>
               <option value="active">Active</option>
               <option value="leader">Leader</option>
               <option value="inactive">Inactive</option>
+            </select>
+            <select
+              aria-label="Filter by engagement stage"
+              value={filters.engagementStage}
+              onChange={(e) => updateFilter("engagementStage", e.target.value)}
+              className="min-h-[38px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs"
+            >
+              <option value="">All Engagement Stages</option>
+              <option value="new">New</option>
+              <option value="signed_up">Signed Up</option>
+              <option value="active">Active</option>
+              <option value="core_leader">Core Leader</option>
+              <option value="lapsed">Lapsed</option>
             </select>
             <select
               aria-label="Filter by owner"
@@ -1398,10 +1799,107 @@ export function OrgPeopleManager({
         ) : null}
       </div>
         );
-      })()}
+      })() : null}
+
+      {/* Bulk Actions Bar */}
+      {viewMode === "directory" && canWrite && selectedIds.size > 0 ? (
+        <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--brand-primary)]/40 bg-[var(--brand-surface)] p-4 shadow-sm">
+          <span className="text-xs font-bold text-[var(--brand-ink)]">
+            {selectedIds.size} selected
+          </span>
+          <select
+            aria-label="Bulk action"
+            value={bulkAction}
+            onChange={(e) =>
+              setBulkAction(
+                e.target.value as
+                  | "add_tags"
+                  | "remove_tags"
+                  | "assign_owner"
+                  | "set_follow_up",
+              )
+            }
+            className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs font-semibold"
+          >
+            <option value="add_tags">Add Tag</option>
+            <option value="remove_tags">Remove Tag</option>
+            <option value="assign_owner">Assign Owner</option>
+            <option value="set_follow_up">Set Follow-Up Date</option>
+          </select>
+
+          {bulkAction === "add_tags" || bulkAction === "remove_tags" ? (
+            <select
+              aria-label="Select tag for bulk update"
+              value={bulkTagId}
+              onChange={(e) => setBulkTagId(e.target.value)}
+              className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs"
+            >
+              <option value="">Choose tag…</option>
+              {tags.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
+
+          {bulkAction === "assign_owner" ? (
+            <select
+              aria-label="Select owner for bulk update"
+              value={bulkOwnerId}
+              onChange={(e) => setBulkOwnerId(e.target.value)}
+              className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs"
+            >
+              <option value="">Unassigned</option>
+              {staffOwners.map((o) => (
+                <option key={o.person_id} value={o.person_id}>
+                  {o.first_name} {o.last_name}
+                </option>
+              ))}
+            </select>
+          ) : null}
+
+          {bulkAction === "set_follow_up" ? (
+            <>
+              <input
+                type="date"
+                aria-label="Bulk follow-up date"
+                value={bulkFollowUpDate}
+                onChange={(e) => setBulkFollowUpDate(e.target.value)}
+                className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs"
+              />
+              <input
+                type="text"
+                maxLength={300}
+                aria-label="Bulk follow-up note"
+                value={bulkFollowUpNote}
+                onChange={(e) => setBulkFollowUpNote(e.target.value)}
+                placeholder="Note (optional)"
+                className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs"
+              />
+            </>
+          ) : null}
+
+          <button
+            type="button"
+            disabled={bulkBusy}
+            onClick={() => void handleBulkSubmit()}
+            className="min-h-[36px] rounded-lg bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+          >
+            {bulkBusy ? "Applying..." : "Apply"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedIds(new Set())}
+            className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-medium text-[var(--brand-ink)]"
+          >
+            Clear
+          </button>
+        </section>
+      ) : null}
 
       {/* Directory Rows */}
-      {loading ? (
+      {viewMode !== "directory" ? null : loading ? (
         <p className="text-sm text-[var(--brand-muted)]">
           Loading supporters...
         </p>
@@ -1413,17 +1911,44 @@ export function OrgPeopleManager({
         </div>
       ) : (
         <ul className="divide-y divide-[var(--brand-border)] overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
+          {canWrite && people.length > 0 ? (
+            <li className="flex items-center gap-2 bg-[var(--brand-canvas)] px-5 py-2.5 text-xs text-[var(--brand-muted)]">
+              <input
+                type="checkbox"
+                aria-label="Select all visible supporters"
+                checked={
+                  people.length > 0 &&
+                  people.every((p) => selectedIds.has(p.person_id))
+                }
+                onChange={toggleSelectAllVisible}
+                className="h-4 w-4 accent-[var(--brand-primary)]"
+              />
+              <span>Select all on this page ({people.length})</span>
+            </li>
+          ) : null}
           {people.map((person) => {
             const draft = assignDrafts[person.person_id] ?? {
               owner: person.owner_person_id ?? "",
               nextAction: person.next_action_at ?? "",
             };
+            const stageMeta = person.engagement_stage
+              ? ENGAGEMENT_STAGE_META[person.engagement_stage]
+              : undefined;
             return (
               <li
                 key={person.person_id}
                 className="space-y-2.5 px-5 py-4 hover:bg-[var(--brand-canvas)]/50"
               >
                 <div className="flex flex-wrap items-center justify-between gap-4">
+                  {canWrite ? (
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${person.first_name} ${person.last_name}`}
+                      checked={selectedIds.has(person.person_id)}
+                      onChange={() => toggleRowSelection(person.person_id)}
+                      className="h-4 w-4 shrink-0 accent-[var(--brand-primary)]"
+                    />
+                  ) : null}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
@@ -1432,6 +1957,13 @@ export function OrgPeopleManager({
                       >
                         {person.first_name} {person.last_name}
                       </Link>
+                      {stageMeta ? (
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${stageMeta.className}`}
+                        >
+                          {stageMeta.label}
+                        </span>
+                      ) : null}
                       <span className="inline-flex rounded-full border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-muted)]">
                         {formatPipelineStageLabel(
                           resolveEffectivePipelineStage(
@@ -1635,7 +2167,7 @@ export function OrgPeopleManager({
         </ul>
       )}
 
-      {pagination.total_pages > 1 ? (
+      {viewMode === "directory" && pagination.total_pages > 1 ? (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--brand-border)] bg-white px-4 py-3 text-xs text-[var(--brand-muted)]">
           <span>
             Page {pagination.page} of {pagination.total_pages} (

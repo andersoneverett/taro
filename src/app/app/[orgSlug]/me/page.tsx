@@ -11,7 +11,9 @@ import {
   SupporterMeSelfService,
   type PortalUpcomingRsvpItem,
 } from "@/components/supporter-me-self-service";
+import { SupporterShareKit } from "@/components/supporter-share-kit";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
+import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { formatOrgLocalDate } from "@/lib/crm/supporter-data";
 import {
@@ -131,11 +133,13 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
     visibleActivitiesCountRes,
     rsvpsSliceRes,
     activitiesSliceRes,
+    recruitedPeopleRes,
+    recruitedRsvpsRes,
   ] = await Promise.all([
     admin
       .from("people")
       .select(
-        "id, first_name, last_name, email, phone, preferred_language, availability, interests, preferred_contact_method, reminders_opt_out, broadcast_opt_out, created_at",
+        "id, first_name, last_name, email, phone, preferred_language, availability, interests, preferred_contact_method, reminders_opt_out, broadcast_opt_out, referral_code, created_at",
       )
       .eq("id", personId)
       .eq("org_id", org.id)
@@ -185,7 +189,29 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(50),
+    // Aggregate-only referral IDs — never expose peer details to supporter portal.
+    admin
+      .from("people")
+      .select("id")
+      .eq("org_id", org.id)
+      .eq("referrer_person_id", personId)
+      .neq("id", personId),
+    admin
+      .from("rsvps")
+      .select("person_id")
+      .eq("org_id", org.id)
+      .eq("referrer_person_id", personId)
+      .neq("person_id", personId),
   ]);
+
+  const recruitedIds = new Set<string>();
+  for (const r of recruitedPeopleRes.data ?? []) {
+    recruitedIds.add(r.id);
+  }
+  for (const r of recruitedRsvpsRes.data ?? []) {
+    recruitedIds.add(r.person_id);
+  }
+  const recruitedCount = recruitedIds.size;
 
   const meErr =
     profileRes.error ??
@@ -407,6 +433,27 @@ export default async function SupporterMePage({ params }: SupporterMePageProps) 
           </p>
         </div>
       </section>
+
+      {/* Personal Share Kit (aggregate count only — zero peer PII) */}
+      {(() => {
+        const baseUrl = getServerEnv().APP_BASE_URL.replace(/\/+$/, "");
+        const slugEnc = encodeURIComponent(org.slug);
+        const codeEnc = profile.referral_code
+          ? encodeURIComponent(profile.referral_code)
+          : null;
+        return (
+          <SupporterShareKit
+            orgSlug={org.slug}
+            orgName={org.name}
+            orgStatus={org.status === "active" ? "active" : "suspended"}
+            brandColor={org.brand_color}
+            initialReferralCode={profile.referral_code ?? null}
+            initialHubUrl={codeEnc ? `${baseUrl}/${slugEnc}?ref=${codeEnc}` : null}
+            initialJoinUrl={codeEnc ? `${baseUrl}/${slugEnc}/join?ref=${codeEnc}` : null}
+            recruitedCount={recruitedCount}
+          />
+        );
+      })()}
 
       {/* Upcoming Shifts + Editable Profile & Preferences */}
       <SupporterMeSelfService

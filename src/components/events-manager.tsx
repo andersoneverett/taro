@@ -91,9 +91,45 @@ export function EventsManager({
   const isReadOnly = isSuspended || isReadOnlyPlatformAdmin;
   const [events, setEvents] = useState<EventListItem[]>(initialEvents);
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showSeriesForm, setShowSeriesForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<EventStatusFilter>("all");
   const [visibleCount, setVisibleCount] = useState(EVENTS_PAGE_SIZE);
+
+  // Recurring series draft state
+  const [seriesRequestId, setSeriesRequestId] = useState(() =>
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}-series`,
+  );
+  const [seriesTitle, setSeriesTitle] = useState("");
+  const [seriesDescription, setSeriesDescription] = useState("");
+  const [seriesEventType, setSeriesEventType] = useState("canvass");
+  const [seriesLocationType, setSeriesLocationType] = useState<
+    "in_person" | "virtual" | "hybrid"
+  >("in_person");
+  const [seriesAddressText, setSeriesAddressText] = useState("");
+  const [seriesAddressPublic, setSeriesAddressPublic] = useState(true);
+  const [seriesJoinUrl, setSeriesJoinUrl] = useState("");
+  const [seriesVisibility, setSeriesVisibility] = useState<
+    "public" | "unlisted"
+  >("public");
+  const [seriesStatus, setSeriesStatus] = useState<"draft" | "published">(
+    "published",
+  );
+  const [seriesHostName, setSeriesHostName] = useState("");
+  const [seriesRule, setSeriesRule] = useState<
+    "weekly" | "biweekly" | "monthly"
+  >("weekly");
+  const [seriesCount, setSeriesCount] = useState(4);
+  const [seriesAnchorDate, setSeriesAnchorDate] = useState(() => {
+    const d = new Date(Date.now() + 7 * 86_400_000);
+    return d.toISOString().slice(0, 10);
+  });
+  const [seriesStartTime, setSeriesStartTime] = useState("10:00");
+  const [seriesDurationMinutes, setSeriesDurationMinutes] = useState(120);
+  const [seriesCapacity, setSeriesCapacity] = useState("20");
+  const [seriesWaitlistEnabled, setSeriesWaitlistEnabled] = useState(true);
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -208,6 +244,78 @@ export function EventsManager({
       await reloadEvents();
     } catch {
       setError("Network error while creating event.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleCreateSeries(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isReadOnly) {
+      return;
+    }
+    setBusyId("create_series");
+    setError(null);
+    setFeedback(null);
+
+    try {
+      const cap = seriesCapacity.trim() ? Number(seriesCapacity) : null;
+      const payload = {
+        client_request_id: seriesRequestId,
+        title: seriesTitle,
+        description: seriesDescription,
+        event_type: seriesEventType,
+        location_type: seriesLocationType,
+        address_text: seriesAddressText || null,
+        address_public: seriesAddressPublic,
+        join_url: seriesJoinUrl || null,
+        visibility: seriesVisibility,
+        status: seriesStatus,
+        host_name: seriesHostName || null,
+        recurrence_rule: seriesRule,
+        occurrence_count: Number(seriesCount),
+        anchor_local_date: seriesAnchorDate,
+        local_start_time: seriesStartTime,
+        duration_minutes: Number(seriesDurationMinutes),
+        timezone: orgTimezone,
+        shift_template: [
+          {
+            offset_minutes: 0,
+            duration_minutes: Number(seriesDurationMinutes),
+            capacity: cap,
+            waitlist_enabled: seriesWaitlistEnabled,
+          },
+        ],
+      };
+
+      const res = await fetch(`/api/orgs/${orgSlug}/event-series`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        occurrence_count?: number;
+        replayed?: boolean;
+      };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to create recurring series.");
+        return;
+      }
+
+      setSeriesTitle("");
+      setSeriesDescription("");
+      setSeriesAddressText("");
+      setSeriesJoinUrl("");
+      setSeriesHostName("");
+      setSeriesRequestId(crypto.randomUUID());
+      setShowSeriesForm(false);
+      setFeedback(
+        `Recurring series created (${pluralize(data.occurrence_count ?? seriesCount, "event")}).`,
+      );
+      await reloadEvents();
+    } catch {
+      setError("Network error while creating recurring series.");
     } finally {
       setBusyId(null);
     }
@@ -348,16 +456,406 @@ export function EventsManager({
         </div>
 
         {!isReadOnlyPlatformAdmin ? (
-          <button
-            type="button"
-            disabled={isReadOnly}
-            onClick={() => setShowCreateForm((prev) => !prev)}
-            className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
-          >
-            {showCreateForm ? "Close Form" : "+ New Event"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isReadOnly}
+              onClick={() => {
+                setShowSeriesForm((prev) => !prev);
+                setShowCreateForm(false);
+              }}
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-border)]/40 disabled:opacity-50"
+            >
+              {showSeriesForm ? "Close Series Form" : "+ Recurring Series"}
+            </button>
+            <button
+              type="button"
+              disabled={isReadOnly}
+              onClick={() => {
+                setShowCreateForm((prev) => !prev);
+                setShowSeriesForm(false);
+              }}
+              className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+            >
+              {showCreateForm ? "Close Form" : "+ New Event"}
+            </button>
+          </div>
         ) : null}
       </div>
+
+      {/* Collapsible Create Recurring Series Panel */}
+      {showSeriesForm && !isReadOnlyPlatformAdmin ? (
+        <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xl font-semibold text-[var(--brand-ink)]">
+                Create Recurring Series
+              </h2>
+              <p className="mt-1 text-xs text-[var(--brand-muted)]">
+                Schedules 2 to 26 events in {formatTimezoneLabel(orgTimezone)}.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowSeriesForm(false)}
+              className="min-h-[44px] rounded-xl border border-[var(--brand-border)] px-3.5 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+            >
+              Close
+            </button>
+          </div>
+
+          <form onSubmit={handleCreateSeries} className="mt-4 space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="series-title"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Series Title
+                </label>
+                <input
+                  id="series-title"
+                  required
+                  disabled={isSuspended}
+                  value={seriesTitle}
+                  onChange={(e) => setSeriesTitle(e.target.value)}
+                  placeholder="Weekly Phonebank"
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-neutral-100"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="series-type"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Event Type
+                </label>
+                <select
+                  id="series-type"
+                  disabled={isSuspended}
+                  value={seriesEventType}
+                  onChange={(e) => setSeriesEventType(e.target.value)}
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                >
+                  <option value="canvass">Canvass</option>
+                  <option value="phonebank">Phonebank</option>
+                  <option value="meeting">Meeting</option>
+                  <option value="training">Training</option>
+                  <option value="fundraiser">Fundraiser</option>
+                  <option value="other">Community Event</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="series-location-type"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Location Type
+                </label>
+                <select
+                  id="series-location-type"
+                  disabled={isSuspended}
+                  value={seriesLocationType}
+                  onChange={(e) =>
+                    setSeriesLocationType(
+                      e.target.value as "in_person" | "virtual" | "hybrid",
+                    )
+                  }
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                >
+                  <option value="in_person">In Person</option>
+                  <option value="virtual">Virtual</option>
+                  <option value="hybrid">Hybrid</option>
+                </select>
+              </div>
+
+              {seriesLocationType === "in_person" ||
+              seriesLocationType === "hybrid" ? (
+                <div className="space-y-2 sm:col-span-2">
+                  <label
+                    htmlFor="series-address"
+                    className="block text-sm font-medium text-[var(--brand-ink)]"
+                  >
+                    Street Address
+                  </label>
+                  <input
+                    id="series-address"
+                    required
+                    disabled={isSuspended}
+                    value={seriesAddressText}
+                    onChange={(e) => setSeriesAddressText(e.target.value)}
+                    placeholder="100 Main St, Maple Valley, OH"
+                    className="min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-neutral-100"
+                  />
+                  <label className="inline-flex items-center gap-2 text-sm text-[var(--brand-muted)]">
+                    <input
+                      type="checkbox"
+                      disabled={isSuspended}
+                      checked={seriesAddressPublic}
+                      onChange={(e) => setSeriesAddressPublic(e.target.checked)}
+                    />
+                    Show street address publicly
+                  </label>
+                </div>
+              ) : null}
+
+              {seriesLocationType === "virtual" ||
+              seriesLocationType === "hybrid" ? (
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="series-join-url"
+                    className="block text-sm font-medium text-[var(--brand-ink)]"
+                  >
+                    Virtual Join URL (https:// only, kept private until RSVP)
+                  </label>
+                  <input
+                    id="series-join-url"
+                    type="url"
+                    required
+                    disabled={isSuspended}
+                    value={seriesJoinUrl}
+                    onChange={(e) => setSeriesJoinUrl(e.target.value)}
+                    placeholder="https://meet.example.org/phonebank"
+                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-neutral-100"
+                  />
+                </div>
+              ) : null}
+
+              <div>
+                <label
+                  htmlFor="series-rule"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Frequency
+                </label>
+                <select
+                  id="series-rule"
+                  disabled={isSuspended}
+                  value={seriesRule}
+                  onChange={(e) =>
+                    setSeriesRule(
+                      e.target.value as "weekly" | "biweekly" | "monthly",
+                    )
+                  }
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                >
+                  <option value="weekly">Weekly</option>
+                  <option value="biweekly">Every 2 weeks</option>
+                  <option value="monthly">Monthly</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="series-count"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Occurrences (2–26)
+                </label>
+                <input
+                  id="series-count"
+                  type="number"
+                  min={2}
+                  max={26}
+                  required
+                  disabled={isSuspended}
+                  value={seriesCount}
+                  onChange={(e) => setSeriesCount(Number(e.target.value))}
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-neutral-100"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="series-date"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  First Date
+                </label>
+                <input
+                  id="series-date"
+                  type="date"
+                  required
+                  disabled={isSuspended}
+                  value={seriesAnchorDate}
+                  onChange={(e) => setSeriesAnchorDate(e.target.value)}
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-neutral-100"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="series-start-time"
+                    className="block text-sm font-medium text-[var(--brand-ink)]"
+                  >
+                    Start Time
+                  </label>
+                  <input
+                    id="series-start-time"
+                    type="time"
+                    required
+                    disabled={isSuspended}
+                    value={seriesStartTime}
+                    onChange={(e) => setSeriesStartTime(e.target.value)}
+                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-neutral-100"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="series-duration"
+                    className="block text-sm font-medium text-[var(--brand-ink)]"
+                  >
+                    Duration (min)
+                  </label>
+                  <input
+                    id="series-duration"
+                    type="number"
+                    min={15}
+                    max={720}
+                    required
+                    disabled={isSuspended}
+                    value={seriesDurationMinutes}
+                    onChange={(e) =>
+                      setSeriesDurationMinutes(Number(e.target.value))
+                    }
+                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-neutral-100"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="series-capacity"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Capacity per shift (optional)
+                </label>
+                <input
+                  id="series-capacity"
+                  type="number"
+                  min={1}
+                  disabled={isSuspended}
+                  value={seriesCapacity}
+                  onChange={(e) => setSeriesCapacity(e.target.value)}
+                  placeholder="Unlimited"
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-neutral-100"
+                />
+              </div>
+
+              <div className="flex items-end pb-2">
+                <label className="inline-flex items-center gap-2 text-sm text-[var(--brand-ink)]">
+                  <input
+                    type="checkbox"
+                    disabled={isSuspended}
+                    checked={seriesWaitlistEnabled}
+                    onChange={(e) => setSeriesWaitlistEnabled(e.target.checked)}
+                  />
+                  Enable waitlist when shifts fill up
+                </label>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="series-visibility"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Visibility
+                </label>
+                <select
+                  id="series-visibility"
+                  disabled={isSuspended}
+                  value={seriesVisibility}
+                  onChange={(e) =>
+                    setSeriesVisibility(e.target.value as "public" | "unlisted")
+                  }
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                >
+                  <option value="public">Public</option>
+                  <option value="unlisted">Unlisted (link only)</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="series-status"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Initial Status
+                </label>
+                <select
+                  id="series-status"
+                  disabled={isSuspended}
+                  value={seriesStatus}
+                  onChange={(e) =>
+                    setSeriesStatus(e.target.value as "draft" | "published")
+                  }
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                >
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="series-host-name"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Host Name (optional)
+                </label>
+                <input
+                  id="series-host-name"
+                  disabled={isSuspended}
+                  value={seriesHostName}
+                  onChange={(e) => setSeriesHostName(e.target.value)}
+                  placeholder="Jordan Rivera"
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-neutral-100"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="series-description"
+                  className="block text-sm font-medium text-[var(--brand-ink)]"
+                >
+                  Description
+                </label>
+                <textarea
+                  id="series-description"
+                  rows={2}
+                  disabled={isSuspended}
+                  value={seriesDescription}
+                  onChange={(e) => setSeriesDescription(e.target.value)}
+                  placeholder="Join us each week to call voters and grow our team."
+                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-neutral-100"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                disabled={isSuspended || busyId === "create_series"}
+                className="min-h-[44px] rounded-xl bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+              >
+                {busyId === "create_series"
+                  ? "Creating Series..."
+                  : `Create ${seriesCount} Events`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSeriesForm(false)}
+                className="min-h-[44px] rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : null}
 
       {/* Collapsible Create Event Panel */}
       {showCreateForm && !isReadOnlyPlatformAdmin ? (

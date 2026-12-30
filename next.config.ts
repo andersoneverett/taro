@@ -29,6 +29,7 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Content-Security-Policy", value: API_FALLBACK_CSP }],
       },
       { source: "/m/:path*", headers: tokenPageHeaders },
+      { source: "/h/:path*", headers: tokenPageHeaders },
       { source: "/unsubscribe/:path*", headers: tokenPageHeaders },
       { source: "/api/manage/:path*", headers: tokenPageHeaders },
     ];

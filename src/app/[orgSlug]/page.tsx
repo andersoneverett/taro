@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PoweredByTaro } from "@/components/brand";
 import { PublicOrgEventsList } from "@/components/public-org-events-list";
@@ -120,16 +121,24 @@ export default async function PublicOrgPage({
             </div>
           </div>
 
-          {org.external_donate_url ? (
-            <a
-              href={org.external_donate_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[44px] items-center rounded-xl bg-white px-5 text-sm font-semibold text-[var(--brand-ink)] shadow-sm transition-transform hover:-translate-y-0.5"
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href={`/${org.slug}/join${attrSuffix}`}
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-black/10 bg-white/95 px-5 text-sm font-semibold text-[var(--brand-ink)] shadow-sm transition-transform hover:-translate-y-0.5"
             >
-              Donate ↗
-            </a>
-          ) : null}
+              Join our volunteer list
+            </Link>
+            {org.external_donate_url ? (
+              <a
+                href={org.external_donate_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center rounded-xl bg-white px-5 text-sm font-semibold text-[var(--brand-ink)] shadow-sm transition-transform hover:-translate-y-0.5"
+              >
+                Donate ↗
+              </a>
+            ) : null}
+          </div>
         </div>
       </header>
 
@@ -153,8 +162,18 @@ export default async function PublicOrgPage({
               No upcoming public events yet
             </h2>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[var(--brand-muted)]">
-              Check back soon for new volunteer shifts with {org.name}.
+              Check back soon for new volunteer shifts with {org.name}, or join
+              our volunteer list to hear when new events post.
             </p>
+            <div className="mt-5">
+              <Link
+                href={`/${org.slug}/join${attrSuffix}`}
+                className="inline-flex min-h-[44px] items-center rounded-xl px-5 text-sm font-semibold shadow-sm transition-opacity hover:opacity-90"
+                style={{ backgroundColor: org.brand_color, color: headerInk }}
+              >
+                Join our volunteer list
+              </Link>
+            </div>
           </section>
         ) : (
           <PublicOrgEventsList

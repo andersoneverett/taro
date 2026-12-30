@@ -61,11 +61,12 @@ export default async function EventDetailPage({
   const [
     { data: event, error: eventError },
     { data: rsvpRows, error: rsvpsError },
+    { data: waitlistRows, error: waitlistError },
   ] = await Promise.all([
     admin
       .from("events")
       .select(
-        "id, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name, event_private_details(join_url), shifts(id, starts_at, ends_at, capacity, status, sequence)",
+        "id, series_id, occurrence_index, series_detached_at, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name, event_private_details(join_url), shifts(id, starts_at, ends_at, capacity, waitlist_enabled, status, sequence)",
       )
       .eq("id", eventId)
       .eq("org_id", org.id)
@@ -78,10 +79,16 @@ export default async function EventDetailPage({
       .eq("event_id", eventId)
       .eq("org_id", org.id)
       .order("created_at", { ascending: true }),
+    admin
+      .from("shift_waitlist_entries")
+      .select("shift_id")
+      .eq("org_id", org.id)
+      .eq("event_id", eventId)
+      .eq("status", "waiting"),
   ]);
 
-  if (eventError || rsvpsError) {
-    const err = eventError ?? rsvpsError;
+  if (eventError || rsvpsError || waitlistError) {
+    const err = eventError ?? rsvpsError ?? waitlistError;
     logger.error("Failed to load event detail", {
       route: "/app/[orgSlug]/events/[eventId]",
       org_id: org.id,
@@ -119,11 +126,17 @@ export default async function EventDetailPage({
     ? event.event_private_details[0]
     : event.event_private_details;
   const descriptionHtml = await renderSanitizedMarkdown(event.description);
+  const waitlistCounts: Record<string, number> = {};
+  for (const row of waitlistRows ?? []) {
+    waitlistCounts[row.shift_id] = (waitlistCounts[row.shift_id] ?? 0) + 1;
+  }
+
   const sortedShifts = [...(event.shifts ?? [])]
     .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
     .map((s) => ({
       ...s,
       status: s.status as "active" | "cancelled",
+      waitlist_enabled: Boolean(s.waitlist_enabled),
     }));
 
   return (
@@ -134,8 +147,12 @@ export default async function EventDetailPage({
       isReadOnlyPlatformAdmin={isReadOnlyPlatformAdmin}
       initialTab={initialTab}
       initialRsvps={initialRsvps}
+      initialWaitlistCounts={waitlistCounts}
       initialEvent={{
         id: event.id,
+        series_id: event.series_id,
+        occurrence_index: event.occurrence_index,
+        series_detached_at: event.series_detached_at,
         title: event.title,
         description: event.description,
         description_html: descriptionHtml,

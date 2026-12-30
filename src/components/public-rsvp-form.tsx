@@ -11,6 +11,8 @@ interface ShiftOption {
   capacity: number | null;
   status: string;
   taken_spots: number;
+  waitlist_enabled?: boolean;
+  has_waitlist?: boolean;
 }
 
 interface PublicRsvpFormProps {
@@ -74,6 +76,7 @@ export function PublicRsvpForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<{
+    waitlisted?: boolean;
     addressText: string | null;
     joinUrl: string | null;
   } | null>(null);
@@ -127,10 +130,40 @@ export function PublicRsvpForm({
     renderTurnstile();
   }, [renderTurnstile]);
 
-  function toggleShift(id: string) {
-    setSelectedShiftIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+  function isShiftWaitlistMode(shift: ShiftOption): boolean {
+    const isFull =
+      shift.capacity !== null && shift.taken_spots >= shift.capacity;
+    return Boolean(
+      shift.status === "active" &&
+        shift.waitlist_enabled &&
+        (isFull || shift.has_waitlist),
     );
+  }
+
+  const selectedShifts = shifts.filter((s) => selectedShiftIds.includes(s.id));
+  const isWaitlistSubmission =
+    selectedShifts.length === 1 && isShiftWaitlistMode(selectedShifts[0]!);
+
+  function toggleShift(id: string) {
+    const target = shifts.find((s) => s.id === id);
+    if (!target) return;
+    const wlMode = isShiftWaitlistMode(target);
+    setSelectedShiftIds((prev) => {
+      if (prev.includes(id)) {
+        return prev.filter((item) => item !== id);
+      }
+      // Waitlist signups require selecting a single shift.
+      if (wlMode) {
+        return [id];
+      }
+      return [
+        ...prev.filter((existingId) => {
+          const existing = shifts.find((s) => s.id === existingId);
+          return existing ? !isShiftWaitlistMode(existing) : false;
+        }),
+        id,
+      ];
+    });
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -175,6 +208,7 @@ export function PublicRsvpForm({
             email,
             phone: phone.trim() ? phone.trim() : null,
             shift_ids: selectedShiftIds,
+            join_waitlist: isWaitlistSubmission,
             turnstile_token: turnstileToken,
             ...attrPayload,
           }),
@@ -183,6 +217,7 @@ export function PublicRsvpForm({
       const data = (await res.json()) as {
         error?: string;
         code?: string;
+        waitlisted?: boolean;
         location?: { address_text: string | null; join_url: string | null };
       };
       if (!res.ok) {
@@ -194,6 +229,7 @@ export function PublicRsvpForm({
         return;
       }
       setConfirmation({
+        waitlisted: Boolean(data.waitlisted),
         addressText: data.location?.address_text ?? null,
         joinUrl: data.location?.join_url ?? null,
       });
@@ -221,17 +257,19 @@ export function PublicRsvpForm({
           </span>
           <div>
             <p className="text-xs font-bold tracking-wider text-white/90 uppercase">
-              You&apos;re on the list
+              {confirmation.waitlisted ? "Waitlist confirmed" : "You're on the list"}
             </p>
-            <h2 className="text-lg font-bold">You&apos;re in!</h2>
+            <h2 className="text-lg font-bold">
+              {confirmation.waitlisted ? "You're on the waitlist!" : "You're in!"}
+            </h2>
           </div>
         </div>
 
         <div className="space-y-4 p-6">
           <p className="text-sm leading-relaxed text-[var(--brand-muted)]">
-            A confirmation email with calendar invites and your private manage
-            link is on its way. We&apos;ll remind you before your shift, and you
-            can change or cancel anytime from that email.
+            {confirmation.waitlisted
+              ? "We've saved your place in line and will email you right away if a spot opens up for this shift."
+              : "A confirmation email with calendar invites and your private manage link is on its way. We'll remind you before your shift, and you can change or cancel anytime from that email."}
           </p>
 
           {confirmedShifts.length > 0 ? (
@@ -347,7 +385,8 @@ export function PublicRsvpForm({
               const cancelled = shift.status !== "active";
               const isFull =
                 shift.capacity !== null && shift.taken_spots >= shift.capacity;
-              const disabled = cancelled || isFull;
+              const wlMode = isShiftWaitlistMode(shift);
+              const disabled = cancelled || (isFull && !wlMode);
               const checked = selectedShiftIds.includes(shift.id);
               const remaining =
                 shift.capacity !== null
@@ -401,6 +440,10 @@ export function PublicRsvpForm({
                       {cancelled ? (
                         <span className="inline-flex rounded-full bg-neutral-200 px-2 py-0.5 text-[11px] font-semibold text-neutral-700">
                           Canceled
+                        </span>
+                      ) : wlMode ? (
+                        <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                          Waitlist available
                         </span>
                       ) : isFull ? (
                         <span className="inline-flex rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-800">
@@ -512,10 +555,14 @@ export function PublicRsvpForm({
           {isDemo
             ? "Demo — RSVPs are not saved"
             : submitting
-              ? "Saving your spot..."
-              : selectedShiftIds.length > 0
-                ? `Count me in (${selectedShiftIds.length} shift${selectedShiftIds.length === 1 ? "" : "s"})`
-                : "Count me in"}
+              ? isWaitlistSubmission
+                ? "Joining waitlist..."
+                : "Saving your spot..."
+              : isWaitlistSubmission
+                ? "Join Waitlist"
+                : selectedShiftIds.length > 0
+                  ? `Count me in (${selectedShiftIds.length} shift${selectedShiftIds.length === 1 ? "" : "s"})`
+                  : "Count me in"}
         </button>
       </div>
     </form>

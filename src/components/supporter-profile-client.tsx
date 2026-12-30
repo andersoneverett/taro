@@ -120,6 +120,7 @@ interface SupporterProfileClientProps {
   needsFinancialMfaStepUp: boolean;
   mfaStepUpHref: string;
   initialPerson: StaffPersonProjection;
+  recruitedCount?: number;
   initialPortalActivated: boolean;
   initialReferralUrl: string | null;
   initialTags: ProfileTagItem[];
@@ -199,6 +200,7 @@ export function SupporterProfileClient({
   needsFinancialMfaStepUp,
   mfaStepUpHref,
   initialPerson,
+  recruitedCount = 0,
   initialPortalActivated,
   initialReferralUrl,
   initialTags,
@@ -243,6 +245,15 @@ export function SupporterProfileClient({
   const [notes, setNotes] = useState(person.notes);
   const [savingProfile, setSavingProfile] = useState(false);
   const [confirmDeletePerson, setConfirmDeletePerson] = useState(false);
+
+  // Batch C3b: Log Touch + Set Next Follow-Up form
+  const [showTouchForm, setShowTouchForm] = useState(false);
+  const [touchTitle, setTouchTitle] = useState("Check-in call");
+  const [touchNotes, setTouchNotes] = useState("");
+  const [touchFollowUpDate, setTouchFollowUpDate] = useState("");
+  const [touchFollowUpNote, setTouchFollowUpNote] = useState("");
+  const [touchClearFollowUp, setTouchClearFollowUp] = useState(false);
+  const [touchBusy, setTouchBusy] = useState(false);
 
   // Structured fields, ownership & pipeline
   const [wardPrecinct, setWardPrecinct] = useState(person.ward_precinct ?? "");
@@ -734,6 +745,77 @@ export function SupporterProfileClient({
     }
   }
 
+  async function handleLogTouchWithFollowUp(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!canWrite || isSuspended) return;
+    setTouchBusy(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const payload: Record<string, unknown> = {
+        title: touchTitle.trim() || "Outreach touch",
+        notes: touchNotes.trim(),
+        occurred_on: orgToday,
+        clear_follow_up: touchClearFollowUp,
+      };
+      if (!touchClearFollowUp && touchFollowUpDate) {
+        payload.next_follow_up_at = new Date(
+          `${touchFollowUpDate}T12:00:00Z`,
+        ).toISOString();
+      }
+      if (!touchClearFollowUp && touchFollowUpNote.trim()) {
+        payload.next_follow_up_note = touchFollowUpNote.trim();
+      }
+      const res = await fetch(
+        `/api/orgs/${orgSlug}/people/${person.id}/touch`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Could not log outreach touch.");
+        return;
+      }
+      setPerson((prev) => ({
+        ...prev,
+        next_follow_up_at: touchClearFollowUp
+          ? null
+          : touchFollowUpDate
+            ? new Date(`${touchFollowUpDate}T12:00:00Z`).toISOString()
+            : prev.next_follow_up_at,
+        next_follow_up_note: touchClearFollowUp
+          ? null
+          : touchFollowUpNote.trim() || prev.next_follow_up_note,
+      }));
+      setTouchTitle("Check-in call");
+      setTouchNotes("");
+      setTouchFollowUpDate("");
+      setTouchFollowUpNote("");
+      setTouchClearFollowUp(false);
+      setShowTouchForm(false);
+      setFeedback("Outreach touch logged and follow-up updated.");
+      await refreshProfile();
+    } catch {
+      setError("Network error while logging outreach touch.");
+    } finally {
+      setTouchBusy(false);
+    }
+  }
+
+  async function handleCopyPersonalText() {
+    const first = person.first_name || "there";
+    const text = `Hi ${first} — thanks so much for supporting the campaign! Do you have a few minutes this week to connect about upcoming volunteer shifts?`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setFeedback("Personal check-in text copied to clipboard.");
+    } catch {
+      setError("Could not copy automatically. Try again.");
+    }
+  }
+
   async function handleMarkContactedToday() {
     if (!canWrite) return;
     setBusyActivity(true);
@@ -1085,8 +1167,28 @@ export function SupporterProfileClient({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleCopyPersonalText()}
+              className="inline-flex min-h-[40px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+            >
+              Copy personal text
+            </button>
+            <a
+              href={`mailto:${encodeURIComponent(person.email)}?subject=${encodeURIComponent("Checking in from the campaign")}`}
+              className="inline-flex min-h-[40px] items-center rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+            >
+              Open in Mail
+            </a>
             {canWrite ? (
               <>
+                <button
+                  type="button"
+                  onClick={() => setShowTouchForm((v) => !v)}
+                  className="inline-flex min-h-[40px] items-center rounded-xl border border-[var(--brand-primary)]/40 bg-[var(--brand-surface)] px-3.5 text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-border)]/40"
+                >
+                  {showTouchForm ? "Close Touch Form" : "Log Touch + Follow-Up"}
+                </button>
                 <button
                   type="button"
                   disabled={busyActivity}
@@ -1206,6 +1308,97 @@ export function SupporterProfileClient({
             </dd>
           </div>
         </dl>
+
+        {person.next_follow_up_at ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-950">
+            <div>
+              <span className="font-semibold">Next follow-up:</span>{" "}
+              {new Date(person.next_follow_up_at).toLocaleDateString()}
+              {person.next_follow_up_note ? ` — ${person.next_follow_up_note}` : ""}
+            </div>
+          </div>
+        ) : null}
+
+        {showTouchForm && canWrite ? (
+          <form
+            onSubmit={handleLogTouchWithFollowUp}
+            className="mt-4 grid gap-3 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 sm:grid-cols-2"
+          >
+            <div className="sm:col-span-2">
+              <p className="text-xs font-bold tracking-wide text-[var(--brand-ink)] uppercase">
+                Log Outreach Touch &amp; Set Next Follow-Up
+              </p>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+                Summary
+              </label>
+              <input
+                required
+                maxLength={120}
+                value={touchTitle}
+                onChange={(e) => setTouchTitle(e.target.value)}
+                placeholder="Check-in call"
+                className="mt-1 min-h-[40px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+                Next Follow-Up Date (optional)
+              </label>
+              <input
+                type="date"
+                disabled={touchClearFollowUp}
+                value={touchFollowUpDate}
+                onChange={(e) => setTouchFollowUpDate(e.target.value)}
+                className="mt-1 min-h-[40px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 text-sm disabled:bg-neutral-100"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+                Outreach Notes (optional)
+              </label>
+              <textarea
+                rows={2}
+                maxLength={2000}
+                value={touchNotes}
+                onChange={(e) => setTouchNotes(e.target.value)}
+                placeholder="What did you talk about?"
+                className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--brand-ink)]">
+                Follow-Up Note (optional)
+              </label>
+              <input
+                maxLength={300}
+                disabled={touchClearFollowUp}
+                value={touchFollowUpNote}
+                onChange={(e) => setTouchFollowUpNote(e.target.value)}
+                placeholder="Ask about hosting Saturday canvass"
+                className="mt-1 min-h-[40px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 text-sm disabled:bg-neutral-100"
+              />
+            </div>
+            <div className="flex items-end justify-between gap-2 pb-1">
+              <label className="inline-flex items-center gap-2 text-xs text-[var(--brand-ink)]">
+                <input
+                  type="checkbox"
+                  checked={touchClearFollowUp}
+                  onChange={(e) => setTouchClearFollowUp(e.target.checked)}
+                />
+                Clear scheduled follow-up
+              </label>
+              <button
+                type="submit"
+                disabled={touchBusy}
+                className="min-h-[40px] rounded-lg bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+              >
+                {touchBusy ? "Saving..." : "Save Touch"}
+              </button>
+            </div>
+          </form>
+        ) : null}
 
         {editingContact && canWrite ? (
           <form
@@ -1655,6 +1848,16 @@ export function SupporterProfileClient({
               ) : (
                 "—"
               )}
+            </dd>
+          </div>
+          <div>
+            <dt className="font-medium text-[var(--brand-muted)]">
+              Recruited
+            </dt>
+            <dd className="font-semibold text-[var(--brand-ink)]">
+              <span className="inline-flex rounded-full border border-[var(--brand-border)] bg-[var(--brand-surface)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-primary)]">
+                Recruited ({recruitedCount})
+              </span>
             </dd>
           </div>
         </dl>

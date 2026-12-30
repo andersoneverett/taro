@@ -30,7 +30,7 @@ export async function GET(
   const { data: event, error } = await admin
     .from("events")
     .select(
-      "id, org_id, created_by, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name, created_at, updated_at, event_private_details(join_url), shifts(id, event_id, org_id, starts_at, ends_at, capacity, status, sequence, created_at)",
+      "id, org_id, created_by, series_id, occurrence_index, series_detached_at, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name, created_at, updated_at, event_private_details(join_url), shifts(id, event_id, org_id, starts_at, ends_at, capacity, waitlist_enabled, status, sequence, created_at)",
     )
     .eq("id", eventId)
     .eq("org_id", guard.org.id)
@@ -57,6 +57,9 @@ export async function GET(
           id: event.id,
           org_id: event.org_id,
           created_by: event.created_by,
+          series_id: event.series_id,
+          occurrence_index: event.occurrence_index,
+          series_detached_at: event.series_detached_at,
           title: event.title,
           description: event.description,
           description_html: descriptionHtml,

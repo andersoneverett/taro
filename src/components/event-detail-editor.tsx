@@ -7,6 +7,7 @@ import {
   EventCheckInRoster,
   type RosterRsvpItem,
 } from "@/components/event-checkin-roster";
+import { EventHostManager } from "@/components/event-host-manager";
 import { InlineConfirmButton } from "@/components/inline-confirm-button";
 import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import {
@@ -24,12 +25,16 @@ export interface EventDetailShift {
   starts_at: string;
   ends_at: string;
   capacity: number | null;
+  waitlist_enabled?: boolean;
   status: "active" | "cancelled";
   sequence: number;
 }
 
 export interface EventDetailData {
   id: string;
+  series_id?: string | null;
+  occurrence_index?: number | null;
+  series_detached_at?: string | null;
   title: string;
   description: string;
   description_html: string;
@@ -51,6 +56,7 @@ interface EventDetailEditorProps {
   isReadOnlyPlatformAdmin?: boolean;
   initialEvent: EventDetailData;
   initialRsvps?: RosterRsvpItem[];
+  initialWaitlistCounts?: Record<string, number>;
   initialTab?: "checkin" | "edit";
 }
 
@@ -67,6 +73,7 @@ export function EventDetailEditor({
   isReadOnlyPlatformAdmin = false,
   initialEvent,
   initialRsvps = [],
+  initialWaitlistCounts = {},
   initialTab = "checkin",
 }: EventDetailEditorProps) {
   const isReadOnly = isSuspended || isReadOnlyPlatformAdmin;
@@ -125,6 +132,14 @@ export function EventDetailEditor({
   const [editShiftStart, setEditShiftStart] = useState("");
   const [editShiftEnd, setEditShiftEnd] = useState("");
   const [editShiftCap, setEditShiftCap] = useState("");
+  const [editShiftWaitlist, setEditShiftWaitlist] = useState(false);
+
+  // Recurring series update/cancel controls
+  const [showSeriesEdit, setShowSeriesEdit] = useState(false);
+  const [seriesUpdateTitle, setSeriesUpdateTitle] = useState("");
+  const [seriesUpdateTimeDelta, setSeriesUpdateTimeDelta] = useState("0");
+  const [seriesUpdateCapacity, setSeriesUpdateCapacity] = useState("");
+  const [seriesIncludeDetached, setSeriesIncludeDetached] = useState(false);
 
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -351,6 +366,7 @@ export function EventDetailEditor({
     setEditShiftStart(toLocalInputValue(shift.starts_at));
     setEditShiftEnd(toLocalInputValue(shift.ends_at));
     setEditShiftCap(shift.capacity === null ? "" : String(shift.capacity));
+    setEditShiftWaitlist(Boolean(shift.waitlist_enabled));
   }
 
   async function handleSaveShift(shiftId: string) {
@@ -370,26 +386,158 @@ export function EventDetailEditor({
             starts_at: new Date(editShiftStart).toISOString(),
             ends_at: new Date(editShiftEnd).toISOString(),
             capacity: editShiftCap.trim() ? Number(editShiftCap) : null,
+            waitlist_enabled: editShiftWaitlist,
           }),
         },
       );
       const data = (await res.json()) as {
         error?: string;
         queued_outbox_count?: number;
+        promoted_count?: number;
       };
       if (!res.ok) {
         setError(data.error ?? "Failed to update shift.");
         return;
       }
       setEditingShiftId(null);
+      const parts: string[] = [];
+      if (data.queued_outbox_count) {
+        parts.push(`${pluralize(data.queued_outbox_count, "notification")} queued`);
+      }
+      if (data.promoted_count) {
+        parts.push(`${pluralize(data.promoted_count, "waitlisted volunteer")} promoted`);
+      }
       setFeedback(
-        data.queued_outbox_count
-          ? `Shift updated (${pluralize(data.queued_outbox_count, "notification")} queued).`
-          : "Shift updated.",
+        parts.length > 0 ? `Shift updated (${parts.join(", ")}).` : "Shift updated.",
       );
       await reloadEvent();
     } catch {
       setError("Network error while updating shift.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleToggleWaitlist(shift: EventDetailShift) {
+    if (locked) {
+      return;
+    }
+    setBusy(`waitlist:${shift.id}`);
+    setError(null);
+    setFeedback(null);
+    const nextVal = !Boolean(shift.waitlist_enabled);
+    try {
+      const res = await fetch(
+        `/api/orgs/${orgSlug}/events/${eventData.id}/shifts/${shift.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ waitlist_enabled: nextVal }),
+        },
+      );
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to update waitlist setting.");
+        return;
+      }
+      setFeedback(nextVal ? "Waitlist enabled for this shift." : "Waitlist disabled for this shift.");
+      await reloadEvent();
+    } catch {
+      setError("Network error while updating waitlist setting.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleUpdateSeries(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!eventData.series_id || isReadOnly) {
+      return;
+    }
+    setBusy("update_series");
+    setError(null);
+    setFeedback(null);
+    try {
+      const payload: Record<string, unknown> = {
+        scope: "future_unstarted",
+        include_detached: seriesIncludeDetached,
+      };
+      if (seriesUpdateTitle.trim()) {
+        payload.title = seriesUpdateTitle.trim();
+      }
+      const delta = Number(seriesUpdateTimeDelta);
+      if (Number.isFinite(delta) && delta !== 0) {
+        payload.time_delta_minutes = delta;
+      }
+      if (seriesUpdateCapacity.trim()) {
+        payload.capacity = Number(seriesUpdateCapacity);
+      }
+      const res = await fetch(
+        `/api/orgs/${orgSlug}/event-series/${eventData.series_id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
+      const data = (await res.json()) as {
+        error?: string;
+        updated_events?: number;
+        promoted_count?: number;
+      };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to update recurring series.");
+        return;
+      }
+      setShowSeriesEdit(false);
+      setSeriesUpdateTitle("");
+      setSeriesUpdateTimeDelta("0");
+      setSeriesUpdateCapacity("");
+      setFeedback(
+        `Updated ${pluralize(data.updated_events ?? 0, "future event")}${
+          data.promoted_count
+            ? ` and promoted ${pluralize(data.promoted_count, "waitlisted volunteer")}`
+            : ""
+        }.`,
+      );
+      await reloadEvent();
+    } catch {
+      setError("Network error while updating recurring series.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleCancelSeries() {
+    if (!eventData.series_id || isReadOnly) {
+      return;
+    }
+    setBusy("cancel_series");
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(
+        `/api/orgs/${orgSlug}/event-series/${eventData.series_id}/cancel`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ include_detached: seriesIncludeDetached }),
+        },
+      );
+      const data = (await res.json()) as {
+        error?: string;
+        cancelled_events?: number;
+      };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to cancel recurring series.");
+        return;
+      }
+      setFeedback(
+        `Canceled ${pluralize(data.cancelled_events ?? 0, "future event")} in this series.`,
+      );
+      await reloadEvent();
+    } catch {
+      setError("Network error while canceling recurring series.");
     } finally {
       setBusy(null);
     }
@@ -426,6 +574,12 @@ export function EventDetailEditor({
 
         {!isReadOnlyPlatformAdmin ? (
           <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={`/api/orgs/${orgSlug}/events/${eventData.id}/roster.csv`}
+              className="inline-flex min-h-[36px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+            >
+              Export Roster CSV
+            </a>
             <div className="flex items-center gap-1.5">
               <input
                 id="duplicate-day-offset"
@@ -453,6 +607,114 @@ export function EventDetailEditor({
           </div>
         ) : null}
       </div>
+
+      {eventData.series_id ? (
+        <section className="rounded-2xl border border-[var(--brand-border)] bg-[var(--brand-surface)] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="text-sm">
+              <span className="font-semibold text-[var(--brand-ink)]">
+                Part of a recurring series
+              </span>
+              {eventData.occurrence_index ? (
+                <span className="ml-2 text-xs text-[var(--brand-muted)]">
+                  Occurrence #{eventData.occurrence_index}
+                </span>
+              ) : null}
+              {eventData.series_detached_at ? (
+                <span className="ml-2 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-950">
+                  Detached from series edits
+                </span>
+              ) : null}
+            </div>
+            {!isReadOnlyPlatformAdmin ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isReadOnly}
+                  onClick={() => setShowSeriesEdit((prev) => !prev)}
+                  className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-canvas)] disabled:opacity-50"
+                >
+                  {showSeriesEdit ? "Close" : "Update Future Events"}
+                </button>
+                <InlineConfirmButton
+                  label="Cancel Future Series"
+                  confirmLabel="Cancel all future unstarted events"
+                  abortLabel="Keep Series"
+                  busyLabel="Canceling..."
+                  busy={busy === "cancel_series"}
+                  disabled={isReadOnly}
+                  onConfirm={handleCancelSeries}
+                />
+              </div>
+            ) : null}
+          </div>
+
+          {showSeriesEdit && !isReadOnlyPlatformAdmin ? (
+            <form
+              onSubmit={handleUpdateSeries}
+              className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-[var(--brand-border)] bg-white p-4 sm:grid-cols-3"
+            >
+              <div>
+                <label className="block text-xs font-medium text-[var(--brand-muted)]">
+                  New Title (optional)
+                </label>
+                <input
+                  type="text"
+                  value={seriesUpdateTitle}
+                  onChange={(e) => setSeriesUpdateTitle(e.target.value)}
+                  placeholder="Leave blank to keep"
+                  className="mt-1 min-h-[38px] w-full rounded-lg border border-[var(--brand-border)] px-2.5 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--brand-muted)]">
+                  Shift Start Delta (minutes)
+                </label>
+                <input
+                  type="number"
+                  min={-720}
+                  max={720}
+                  value={seriesUpdateTimeDelta}
+                  onChange={(e) => setSeriesUpdateTimeDelta(e.target.value)}
+                  className="mt-1 min-h-[38px] w-full rounded-lg border border-[var(--brand-border)] px-2.5 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--brand-muted)]">
+                  New Capacity (optional)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={seriesUpdateCapacity}
+                  onChange={(e) => setSeriesUpdateCapacity(e.target.value)}
+                  placeholder="Leave blank to keep"
+                  className="mt-1 min-h-[38px] w-full rounded-lg border border-[var(--brand-border)] px-2.5 text-xs"
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-3">
+                <label className="inline-flex items-center gap-2 text-xs text-[var(--brand-ink)]">
+                  <input
+                    type="checkbox"
+                    checked={seriesIncludeDetached}
+                    onChange={(e) => setSeriesIncludeDetached(e.target.checked)}
+                  />
+                  Include events edited individually
+                </label>
+                <button
+                  type="submit"
+                  disabled={isReadOnly || busy === "update_series"}
+                  className="min-h-[38px] rounded-lg bg-[var(--brand-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+                >
+                  {busy === "update_series"
+                    ? "Updating..."
+                    : "Apply to Future Events"}
+                </button>
+              </div>
+            </form>
+          ) : null}
+        </section>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2 border-b border-[var(--brand-border)] pb-3" role="tablist">
         <button
@@ -514,16 +776,24 @@ export function EventDetailEditor({
       ) : null}
 
       {activeTab === "checkin" ? (
-        <EventCheckInRoster
-          orgSlug={orgSlug}
-          orgTimezone={orgTimezone}
-          eventId={eventData.id}
-          isSuspended={isSuspended}
-          isReadOnlyPlatformAdmin={isReadOnlyPlatformAdmin}
-          eventStatus={eventData.status}
-          shifts={eventData.shifts}
-          initialRsvps={initialRsvps}
-        />
+        <div className="space-y-8">
+          <EventCheckInRoster
+            orgSlug={orgSlug}
+            orgTimezone={orgTimezone}
+            eventId={eventData.id}
+            isSuspended={isSuspended}
+            isReadOnlyPlatformAdmin={isReadOnlyPlatformAdmin}
+            eventStatus={eventData.status}
+            shifts={eventData.shifts}
+            initialRsvps={initialRsvps}
+          />
+          <EventHostManager
+            orgSlug={orgSlug}
+            eventId={eventData.id}
+            isSuspended={isSuspended}
+            isReadOnlyPlatformAdmin={isReadOnlyPlatformAdmin}
+          />
+        </div>
       ) : (
         <>
           {error ? (
@@ -769,13 +1039,39 @@ export function EventDetailEditor({
                           {new Date(shift.starts_at).toLocaleString()} –{" "}
                           {new Date(shift.ends_at).toLocaleString()}
                         </p>
-                        <p className="text-xs text-[var(--brand-muted)]">
-                          Status: {formatShiftStatusLabel(shift.status)} · Capacity:{" "}
-                          {shift.capacity ?? "Unlimited"}
+                        <p className="flex flex-wrap items-center gap-2 text-xs text-[var(--brand-muted)]">
+                          <span>
+                            Status: {formatShiftStatusLabel(shift.status)} · Capacity:{" "}
+                            {shift.capacity ?? "Unlimited"}
+                          </span>
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                              shift.waitlist_enabled
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                                : "border-[var(--brand-border)] bg-[var(--brand-canvas)] text-[var(--brand-muted)]"
+                            }`}
+                          >
+                            {shift.waitlist_enabled ? "Waitlist on" : "Waitlist off"}
+                          </span>
+                          {(initialWaitlistCounts[shift.id] ?? 0) > 0 ? (
+                            <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
+                              {initialWaitlistCounts[shift.id]} waiting
+                            </span>
+                          ) : null}
                         </p>
                       </div>
                       {shift.status === "active" ? (
                         <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={locked || busy === `waitlist:${shift.id}`}
+                            onClick={() => void handleToggleWaitlist(shift)}
+                            className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3 py-1.5 text-xs font-medium text-[var(--brand-ink)] disabled:opacity-50"
+                          >
+                            {shift.waitlist_enabled
+                              ? "Disable Waitlist"
+                              : "Enable Waitlist"}
+                          </button>
                           <button
                             type="button"
                             disabled={locked}
@@ -841,6 +1137,15 @@ export function EventDetailEditor({
                             className="mt-1 w-24 rounded border border-[var(--brand-border)] bg-white px-2 py-1 text-xs"
                           />
                         </div>
+                        <label className="inline-flex min-h-[36px] items-center gap-2 px-2 text-xs text-[var(--brand-ink)]">
+                          <input
+                            type="checkbox"
+                            disabled={locked}
+                            checked={editShiftWaitlist}
+                            onChange={(e) => setEditShiftWaitlist(e.target.checked)}
+                          />
+                          Waitlist
+                        </label>
                         <button
                           type="button"
                           disabled={locked || busy === `save_shift:${shift.id}`}

@@ -84,7 +84,7 @@ export default async function SupporterProfilePage({
   const { data: person } = await admin
     .from("people")
     .select(
-      "id, org_id, first_name, last_name, email, phone, notes, reminders_opt_out, sms_consent, source_code, utm_source, utm_medium, utm_campaign, referrer_person_id, referral_code, ward_precinct, preferred_language, skills, availability, interests, owner_person_id, next_action_at, pipeline_stage, do_not_call, do_not_call_at, do_not_contact, do_not_contact_at, bad_email, bad_phone, preferred_contact_method, created_at, updated_at",
+      "id, org_id, first_name, last_name, email, phone, notes, reminders_opt_out, sms_consent, source_code, utm_source, utm_medium, utm_campaign, referrer_person_id, referral_code, ward_precinct, preferred_language, skills, availability, interests, owner_person_id, next_action_at, next_follow_up_at, next_follow_up_note, pipeline_stage, do_not_call, do_not_call_at, do_not_contact, do_not_contact_at, bad_email, bad_phone, preferred_contact_method, created_at, updated_at",
     )
     .eq("id", personId)
     .eq("org_id", org.id)
@@ -170,6 +170,8 @@ export default async function SupporterProfilePage({
     rsvpsPageRes,
     activitiesPageRes,
     callHistoryRes,
+    recruitedPeopleRes,
+    recruitedRsvpsRes,
   ] = await Promise.all([
     admin
       .from("person_accounts")
@@ -230,7 +232,28 @@ export default async function SupporterProfilePage({
       .order("id", { ascending: false })
       .range(0, PAGE_LIMIT - 1),
     callHistoryQuery,
+    admin
+      .from("people")
+      .select("id")
+      .eq("org_id", org.id)
+      .eq("referrer_person_id", personId)
+      .neq("id", personId),
+    admin
+      .from("rsvps")
+      .select("person_id")
+      .eq("org_id", org.id)
+      .eq("referrer_person_id", personId)
+      .neq("person_id", personId),
   ]);
+
+  const recruitedIds = new Set<string>();
+  for (const r of recruitedPeopleRes.data ?? []) {
+    recruitedIds.add(r.id);
+  }
+  for (const r of recruitedRsvpsRes.data ?? []) {
+    recruitedIds.add(r.person_id);
+  }
+  const recruitedCount = recruitedIds.size;
 
   const normalizedRsvps = (allRsvpsEngRes.data ?? []).map((row) => {
     const shift = Array.isArray(row.shifts) ? row.shifts[0]! : row.shifts;
@@ -372,7 +395,14 @@ export default async function SupporterProfilePage({
       canAccessFinancials={canAccessFinancials}
       needsFinancialMfaStepUp={needsFinancialMfaStepUp}
       mfaStepUpHref={mfaStepUpHref}
-      initialPerson={sanitizeStaffPersonRow(person)}
+      initialPerson={sanitizeStaffPersonRow({
+        ...person,
+        next_follow_up_note:
+          effectiveRole === "platform_admin"
+            ? null
+            : person.next_follow_up_note,
+      })}
+      recruitedCount={recruitedCount}
       initialPortalActivated={Boolean(portalRes.data)}
       initialReferralUrl={
         person.referral_code

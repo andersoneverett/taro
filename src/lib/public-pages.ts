@@ -5,7 +5,18 @@ import {
   createSupabaseAdminClient,
   createSupabaseEphemeralAnonClient,
 } from "@/lib/supabase/server";
+import type {
+  PublicOrgEventCard,
+  PublicShiftView,
+} from "@/lib/events/series-grouping";
 import { RESERVED_ORG_SLUGS } from "@/lib/validation/org";
+
+export {
+  groupEventsBySeries,
+  type GroupedPublicEventCard,
+  type PublicOrgEventCard,
+  type PublicShiftView,
+} from "@/lib/events/series-grouping";
 
 export interface PublicOrgView {
   id: string;
@@ -16,26 +27,6 @@ export interface PublicOrgView {
   timezone: string;
   external_donate_url: string | null;
   is_demo?: boolean;
-}
-
-export interface PublicShiftView {
-  id: string;
-  starts_at: string;
-  ends_at: string;
-  capacity: number | null;
-  status: string;
-  taken_spots: number;
-}
-
-export interface PublicOrgEventCard {
-  id: string;
-  title: string;
-  event_type: string;
-  location_type: string;
-  address_text: string | null;
-  address_public: boolean;
-  host_name: string | null;
-  shifts: PublicShiftView[];
 }
 
 export interface PublicOrgPageData {
@@ -115,7 +106,7 @@ export const loadPublicOrgPageData = cache(
     const { data: eventRows, error: eventsError } = await anon
       .from("public_events")
       .select(
-        "id, org_id, title, event_type, location_type, address_text, address_public, host_name, created_at",
+        "id, org_id, title, event_type, location_type, address_text, address_public, host_name, series_id, occurrence_index, created_at",
       )
       .eq("org_id", orgRow.id)
       .order("created_at", { ascending: false });
@@ -146,13 +137,15 @@ export const loadPublicOrgPageData = cache(
       capacity: number | null;
       status: string | null;
       taken_spots: number | null;
+      waitlist_enabled: boolean | null;
+      has_waitlist: boolean | null;
     }> = [];
 
     if (eventIds.length > 0) {
       const { data, error: shiftsError } = await anon
         .from("public_shifts")
         .select(
-          "id, event_id, starts_at, ends_at, capacity, status, taken_spots",
+          "id, event_id, starts_at, ends_at, capacity, status, taken_spots, waitlist_enabled, has_waitlist",
         )
         .in("event_id", eventIds)
         .order("starts_at", { ascending: true });
@@ -184,6 +177,8 @@ export const loadPublicOrgPageData = cache(
         capacity: s.capacity,
         status: s.status,
         taken_spots: s.taken_spots ?? 0,
+        waitlist_enabled: Boolean(s.waitlist_enabled),
+        has_waitlist: Boolean(s.has_waitlist),
       });
       shiftsByEvent.set(s.event_id, list);
     }
@@ -201,6 +196,8 @@ export const loadPublicOrgPageData = cache(
         address_text: e.address_public ? e.address_text : null,
         address_public: Boolean(e.address_public),
         host_name: e.host_name,
+        series_id: e.series_id ?? null,
+        occurrence_index: e.occurrence_index ?? null,
         shifts: shiftsByEvent.get(e.id) ?? [],
       }));
 
@@ -295,10 +292,11 @@ export const loadPublicEventPageData = cache(
     const [
       { data: shifts, error: shiftsError },
       { data: activeRsvps, error: rsvpsError },
+      { data: waitingRows },
     ] = await Promise.all([
       admin
         .from("shifts")
-        .select("id, starts_at, ends_at, capacity, status")
+        .select("id, starts_at, ends_at, capacity, status, waitlist_enabled")
         .eq("event_id", event.id)
         .eq("org_id", org.id)
         .order("starts_at", { ascending: true }),
@@ -308,6 +306,12 @@ export const loadPublicEventPageData = cache(
         .eq("event_id", event.id)
         .eq("org_id", org.id)
         .in("status", ["confirmed", "attended", "no_show"]),
+      admin
+        .from("shift_waitlist_entries")
+        .select("shift_id")
+        .eq("event_id", event.id)
+        .eq("org_id", org.id)
+        .eq("status", "waiting"),
     ]);
 
     const descriptionHtml = await renderSanitizedMarkdown(event.description);
@@ -350,10 +354,15 @@ export const loadPublicEventPageData = cache(
     for (const r of activeRsvps ?? []) {
       takenByShift.set(r.shift_id, (takenByShift.get(r.shift_id) ?? 0) + 1);
     }
+    const hasWaitlistSet = new Set<string>(
+      (waitingRows ?? []).map((w) => w.shift_id),
+    );
 
     const mappedShifts: PublicShiftView[] = (shifts ?? []).map((s) => ({
       ...s,
       taken_spots: takenByShift.get(s.id) ?? 0,
+      waitlist_enabled: Boolean(s.waitlist_enabled),
+      has_waitlist: hasWaitlistSet.has(s.id),
     }));
 
     return {
