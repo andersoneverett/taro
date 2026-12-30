@@ -90,7 +90,7 @@ describe("Batch C1 Stage C1-3: Supporter CRM, Activities, Member Capabilities & 
       .insert([
         { name: "C1-3 Org A", slug: orgASlug, timezone: "America/New_York", status: "active" },
         { name: "C1-3 Org B", slug: orgBSlug, timezone: "America/New_York", status: "active" },
-        { name: "C1-3 Suspended", slug: suspSlug, timezone: "America/New_York", status: "suspended" },
+        { name: "C1-3 Suspended", slug: suspSlug, timezone: "America/New_York", status: "suspended", suspended_at: new Date().toISOString() },
       ])
       .select("id, slug");
     if (orgErr || !orgs) throw orgErr;

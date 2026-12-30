@@ -298,6 +298,17 @@ describe("Batch C3c-1: Schema, Lifecycle, Quota Ledger, Sample Triggers & RPCs",
     ]);
 
     // Whichever won the lock ordering:
+    // - If Postgres rolled clear_workspace_sample_data back on 40P01 deadlock against the RSVP insert, retry once.
+    let finalClearRes = clearRes;
+    if (finalClearRes.error?.code === "40P01") {
+      finalClearRes = await admin.rpc("clear_workspace_sample_data", {
+        p_org_id: prov.org_id,
+        p_actor_user_id: confirmed.id,
+        p_actor_aal: "aal2",
+      });
+    }
+    expect(finalClearRes.error).toBeNull();
+
     // - If RSVP won first: trigger flipped event.is_sample=false, so event & real RSVP both survive.
     // - Sample people (untouched Jordan & Casey) are deleted cleanly.
     const remainingSamplePeople = await admin
@@ -306,10 +317,6 @@ describe("Batch C3c-1: Schema, Lifecycle, Quota Ledger, Sample Triggers & RPCs",
       .eq("org_id", prov.org_id)
       .eq("is_sample", true);
     expect(remainingSamplePeople.data).toHaveLength(0);
-
-    if (clearRes.error) {
-      throw clearRes.error;
-    }
 
     // Verify real RSVP is never orphaned/deleted if event adoption ran before clear.
     const evAfter = await admin
@@ -645,8 +652,19 @@ describe("Batch C3c-1: Schema, Lifecycle, Quota Ledger, Sample Triggers & RPCs",
         p_status: "completed",
       }),
     ]);
-    expect(endRes.error).toBeNull();
-    expect((endRes.data as { status: string }).status).toBe("completed");
+    let finalEndRes = endRes;
+    if (finalEndRes.error?.code === "40P01") {
+      // If Postgres chose end_calling_session as deadlock victim against record_call_result, retry cleanly.
+      finalEndRes = await admin.rpc("end_calling_session", {
+        p_org_id: org.id,
+        p_actor_user_id: adm.id,
+        p_actor_aal: "aal2",
+        p_session_id: sess.session_id,
+        p_status: "completed",
+      });
+    }
+    expect(finalEndRes.error).toBeNull();
+    expect((finalEndRes.data as { status: string }).status).toBe("completed");
 
     // Repeated call with 'paused' MUST remain terminal 'completed' and replayed=true.
     const repeatRes = await admin.rpc("end_calling_session", {

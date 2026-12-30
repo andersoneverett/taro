@@ -97,6 +97,7 @@ describe("Stage D4 Email Templates & Settings API routes (RBAC, MFA, validation,
             slug: orgSuspSlug,
             timezone: "America/New_York",
             status: "suspended",
+            suspended_at: new Date().toISOString(),
           })
           .select("id")
           .single()

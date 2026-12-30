@@ -359,7 +359,7 @@ describe("Stage 6 check-in, bulk no-show & record_walk_in RPC", () => {
       expect(p2After?.phone).toBe("+12025550333");
 
       // 8. Suspend org -> walk-in, attendance PATCH, and bulk no-show ALL return 403 org_suspended.
-      await admin.from("orgs").update({ status: "suspended" }).eq("id", orgId);
+      await admin.from("orgs").update({ status: "suspended", suspended_at: new Date().toISOString() }).eq("id", orgId);
       const suspWalk = await walkInPost(
         makeRequest(
           `/api/orgs/${orgSlug}/events/${eventId}/shifts/${activeShiftId}/walk-in`,

@@ -123,7 +123,7 @@ describe("Batch C1.5 Stage C1.5-2: Attribution, Email Suppression & CRM Seam API
       .insert([
         { name: "C1.5-2 Org A", slug: orgASlug, timezone: "America/New_York", status: "active" },
         { name: "C1.5-2 Org B", slug: orgBSlug, timezone: "America/New_York", status: "active" },
-        { name: "C1.5-2 Susp", slug: suspSlug, timezone: "America/New_York", status: "suspended" },
+        { name: "C1.5-2 Susp", slug: suspSlug, timezone: "America/New_York", status: "suspended", suspended_at: new Date().toISOString() },
       ])
       .select("id, slug");
     if (orgErr || !orgs) throw orgErr;

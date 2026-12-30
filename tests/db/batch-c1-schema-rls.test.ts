@@ -55,6 +55,9 @@ describe("Batch C1 Stage C1-1: Schema, RLS & 9 Supporter CRM RPCs", () => {
         slug: uniqueSlug(prefix),
         timezone,
         status,
+        ...(status === "suspended"
+          ? { suspended_at: new Date().toISOString() }
+          : {}),
       })
       .select("id")
       .single();

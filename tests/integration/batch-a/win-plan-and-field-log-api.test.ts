@@ -543,7 +543,7 @@ describe("Stage A3 Win Plan & Field Log API routes, RBAC, idempotency, scale & C
       expect(listBody.entries[0]?.shift_starts_at).toBeTruthy();
 
       // 8. Suspend org: matching replay STILL returns 200, NEW insert returns 403, admin CSV STILL allowed!
-      await admin.from("orgs").update({ status: "suspended" }).eq("id", orgAId);
+      await admin.from("orgs").update({ status: "suspended", suspended_at: new Date().toISOString() }).eq("id", orgAId);
 
       const suspReplayRes = await fieldLogPost(
         makeRequest(`/api/orgs/${orgASlug}/field-log`, {

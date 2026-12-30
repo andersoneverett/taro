@@ -207,7 +207,7 @@ describe("Stage 6 CSV exports, role/MFA/suspended guards, audit_log & person del
 
       // 4. Suspend org -> admin aal2 full people CSV STILL works (and includes person w/ zero RSVPs!),
       //    while person delete is BLOCKED (403 org_suspended).
-      await admin.from("orgs").update({ status: "suspended" }).eq("id", orgId);
+      await admin.from("orgs").update({ status: "suspended", suspended_at: new Date().toISOString() }).eq("id", orgId);
 
       const suspPeopleCsvRes = await peopleCsvGet(
         makeRequest(`/api/orgs/${orgSlug}/people/export.csv`, { jar: adminJar }),
@@ -234,7 +234,7 @@ describe("Stage 6 CSV exports, role/MFA/suspended guards, audit_log & person del
       // 5. Reactivate org -> admin aal2 deletes formulaPersonId:
       //    - writes PII-free audit_log (person.deleted)
       //    - notification_log row survives with rsvp_id = NULL AND org_id PRESERVED!
-      await admin.from("orgs").update({ status: "active" }).eq("id", orgId);
+      await admin.from("orgs").update({ status: "active", suspended_at: null }).eq("id", orgId);
 
       const deleteRes = await personDelete(
         makeRequest(`/api/orgs/${orgSlug}/people/${formulaPersonId}`, {

@@ -66,6 +66,7 @@ describe("Stage 4 public page visibility, privacy masking, and security headers"
           slug: suspSlug,
           timezone: "America/New_York",
           status: "suspended",
+          suspended_at: new Date().toISOString(),
         })
         .select("id")
         .single()

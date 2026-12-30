@@ -6,7 +6,7 @@
 
 ---
 
-## Shipped on `main` (16 Migrations · 41 Public Tables · 92 `SECURITY DEFINER` RPCs · 83 Test Files / 321 Tests)
+## Shipped on `main` (17 Migrations · 47 Public Tables · 98 `SECURITY DEFINER` RPCs · 88 Test Files / 343 Tests)
 
 ### V0.1 — Multi-Tenant Foundation (Complete)
 - Multi-tenant Next.js + Supabase Postgres architecture with strict RLS, zero client-side DB writes (`service_role`-only `SECURITY DEFINER` RPCs), and immutable `audit_log`.
@@ -58,6 +58,13 @@
 - **Evergreen `/[orgSlug]/join`, Personal Share Kit & CSV Bridges:** Turnstile-verified `/join` form with honeypot, dual rate limits, anti-enumeration zero-mutation on existing email, and `join_welcome` outbox drain for net-new supporters; `/app/[orgSlug]/me` Personal Share Kit (lazy `referral_code`, Hub/Join links, offline SVG QR code, aggregate `recruited_count` only — zero peer PII); formula-safe `people.csv` (Standard + Action Network excluding DNC and mapping `broadcast_opt_out` → `unsubscribed`, `bad_email` → `bounced`) and `roster.csv` exports (Platform Admin flat-denied `403`, PII-free `people.exported` audit log); and Action Network CSV import aliases preserving one-way opt-out/`bad_email` flags.
 - Governing spec: [`docs/batch-c3b-events-crm-acquisition-spec.md`](docs/batch-c3b-events-crm-acquisition-spec.md)
 
+### Batch C3c — Free-Beta Essentials, Built-In Docs, Subdomains, Smoke-Test Fixes & Pizzazz (Complete — Ready for Free Public Beta)
+- **Self-Serve Onboarding, Sample Data Safety & Workspace Lifecycle (`pending_org_signups`, `email_quota_global`, `email_quota_reservations`, `support_messages`, `storage_cleanup_queue`):** Verified two-step self-serve signup (`/get-started`, Turnstile + rate limits + kill switch + email ownership binding via `provision_self_serve_workspace`), canonical hyphen-stripped handle uniqueness & reserved slugs, safe `is_sample` adoption triggers (`clear_workspace_sample_data` removes only untouched rows), global + probationary org fair-use email quota ledger (`95/day` global cap, `35` transactional reserve, `60` broadcast pool, `10/day` new-org cap), unified `active | paused | suspended | deleted` lifecycle barrier releasing never-attempted quota while keeping unsubscribe and RSVP-cancel links working, full chunked workspace snapshot export (secrets excluded, fail-closed), 30-day soft delete with typed-slug confirmation, `/contact`, in-app `Report a problem`, final `/privacy` & `/terms`, and built-in Markdown `/docs` (`content/docs/*.md`).
+- **Subdomains, Split Auth, Stealth `/admin` & Read-Only "View as" (`operator_view_sessions`):** Strict host-parsed public subdomain routing in `src/proxy.ts` with tenant-isolated `/api/public/<slug>/...` passthrough, host-only cookies, split `/login` (organizers) & slug-free `/me` (volunteers, anti-enumeration, operational-org multi-campaign picker/switcher), clean `/auth/confirm`, uniform plain `404` stealth `/admin` pages & APIs (with `aal1` step-up), and DB `clock_timestamp()`-verified 30-minute read-only `"View as"` mode blocking mutations & exports (`403`).
+- **App Shell Sidebar, Safe Media Uploads, Event Redesign & Smoke-Test/Pizzazz Pass:** 220px left sidebar with mobile drawer, `"Follow-Ups Due"` badge, and zero `/admin` links; server-mediated `taro-public-media` uploads (magic bytes, pixel limits, WebP re-encode, EXIF/GPS strip, create-only `{org_id}/{uuid}.webp`, cleanup queue); Mobilize-style `/[orgSlug]/events/[eventId]` (16:9 hero, static Open in Maps link, 4-button Share/QR strip, accessibility checklist/note, filterable `?tag=` links); C1 Enter-key `<select>` guard, one-screen Calling setup + `end_calling_session` recap + Live Calling upgrades (starter scripts, merge variables, placeholder guard, dialer toggle, `sessionStorage` drafts, authenticated companion QR, sanitized 2-step SMS follow-up, pledge chips); Overview/People/Events/Broadcasts/Import/Duplicates polish + per-activity `due_at`; floating Taro mascot helper, cup empty states, progress pearls, and `prefers-reduced-motion` celebrations.
+- **Verification & Backup Runbook:** End-to-end Stage C3c-5 acceptance suite (`stage-c3c-5-acceptance.test.ts`), off-site encrypted Postgres + Storage backup/restore drill runbook (`docs/backup-restore-drill.md`), and full sequential verification gate (`88/88` test files, `343/343` tests).
+- Governing spec: [`docs/batch-c3c-beta-essentials-spec.md`](docs/batch-c3c-beta-essentials-spec.md)
+
 ### Smoke-Test Fix Sweep & Security/Efficiency Audit (Complete — `d282fab`)
 - **Smoke-Test Fix Sweep (Stages 1–10):** Public Turnstile resilience and future-shift filtering, human error contract and shared label maps, two-step destructive confirmations, per-route loading/error states, Taro brand/contrast overhaul, `/request-access` homepage conversion, list-first screens with search/pagination, read-only Platform Admin mode, dirty-state save patterns and email preview/test-send, and metadata/polish sweep.
   - Governing spec: [`docs/taro-smoke-test-fix-spec.md`](docs/taro-smoke-test-fix-spec.md)
@@ -77,15 +84,15 @@ Every batch from C1.5 onward enforces five schema-level habits so historical dat
 
 ## Active & Upcoming Batches (Strictly Linear on `main`)
 
-### 1. Batch C3c — Free-Beta Essentials (Next)
-- Self-serve/invite signup, onboarding, final `/privacy` & `/terms`, workspace export/pause/delete, and per-workspace broadcast caps (keeping beta 100% free before turning on commercial billing).
+### 1. Free Public Beta & Batch B — Voter-Universe Phonebanking & Field Experiments (Next)
+- Onboard 5–10 grassroots campaigns into free open beta (no pricing gate / no Stripe yet).
+- Separate voter universe tables (never mixed into `people`), Scale to Win (STW) bridge, VAN round-trip & retention compliance, full **Field Log** & **Shift Debriefs** integration, address householding & suppression, branching versioned scripts & Training Mode, zero-VoIP mobile caller UX & QR pairing, vote plan / ballot chase / GOTV relational checklist, QA signals & Win Plan auto-feed, and pre-treatment `experiment_assignments` export straight into local R.
 
-### 2. Free Beta & Batch B — Voter-Universe Phonebanking & Field Experiments
-- 5–10 grassroots campaigns in free beta + voter-file phonebanking and single-blind GOTV experiment seam.
-- Separate voter universe tables (never mixed into `people`), VAN round-trip & retention compliance, address householding & suppression, branching versioned scripts & Training Mode, zero-VoIP mobile caller UX & QR pairing, vote plan / ballot chase / GOTV relational checklist, QA signals & Win Plan auto-feed, and pre-treatment `experiment_assignments` export straight into local R.
+### 2. Post-Beta Polish
+- Vote Tripling and optional volunteer gamification (streaks/leaderboards) once beta cohorts validate core organizing loops.
 
 ### 3. Full Launch & Post-Pricing
-- Stripe billing ($50/mo Supported), SMS, and API-level integrations (Action Network API, Scale to Win API, VAN round-trip, optional Google Workspace connectors).
+- Stripe billing ($50/mo Supported), custom campaign domains, SMS, and API-level integrations (Action Network API, Scale to Win API, VAN round-trip, optional Google Workspace connectors).
 
 ---
 

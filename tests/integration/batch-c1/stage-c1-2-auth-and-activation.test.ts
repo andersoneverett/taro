@@ -166,6 +166,7 @@ describe("Batch C1 Stage C1-2: Auth Guards, Supporter Access & Post-OTP Linking"
           slug: suspendedOrgSlug,
           timezone: "America/New_York",
           status: "suspended",
+          suspended_at: new Date().toISOString(),
         },
       ])
       .select("id, slug");

@@ -139,6 +139,7 @@ describe("Stage 1 public views, RLS matrix, and explicit grants", () => {
             slug: uniqueSlug("suspended"),
             timezone: "America/New_York",
             status: "suspended",
+            suspended_at: new Date().toISOString(),
           })
           .select("id")
           .single()

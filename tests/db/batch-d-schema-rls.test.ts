@@ -476,6 +476,7 @@ describe("Stage D1 Batch D schema, constraints, RLS matrix & RPCs", () => {
             slug: uniqueSlug("bdsusp"),
             timezone: "America/New_York",
             status: "suspended",
+            suspended_at: new Date().toISOString(),
           })
           .select("id")
           .single()
