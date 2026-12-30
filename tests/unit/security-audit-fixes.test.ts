@@ -84,8 +84,13 @@ describe("Security & efficiency audit fixes", () => {
       expect(scriptDirective).not.toContain("'unsafe-inline'");
       expect(scriptDirective).not.toContain("'unsafe-eval'");
 
-      const res1 = await proxy(new NextRequest("https://example.com/privacy"));
-      const res2 = await proxy(new NextRequest("https://example.com/privacy"));
+      const baseOrigin = process.env.APP_BASE_URL
+        ? new URL(process.env.APP_BASE_URL).origin
+        : "https://example.com";
+      const res1 = await proxy(new NextRequest(`${baseOrigin}/privacy`));
+      const res2 = await proxy(new NextRequest(`${baseOrigin}/privacy`));
+      expect(res1.status).toBe(200);
+      expect(res2.status).toBe(200);
       const csp1 = res1.headers.get("Content-Security-Policy");
       const csp2 = res2.headers.get("Content-Security-Policy");
       expect(csp1).toContain("'nonce-");
