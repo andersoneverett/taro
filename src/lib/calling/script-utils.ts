@@ -181,7 +181,62 @@ export function buildFollowUpTextTemplate(params: {
   if (params.disposition === "left_voicemail" || params.disposition === "no_answer") {
     return `Hi ${first}, sorry I missed you! Calling with ${params.orgName} to invite you to ${eventLabel}${when}. Reply anytime if you'd like to grab a shift!`;
   }
+  if (params.disposition === null) {
+    return `Hi ${first}, calling with ${params.orgName} about ${eventLabel}${when}. Reply anytime if you have questions or want to join us!`;
+  }
   return `Hi ${first}, great connecting with you for ${params.orgName}! Looking forward to seeing you at ${eventLabel}${when}.`;
+}
+
+const GENERIC_EMAIL_PREFIXES = new Set([
+  "admin",
+  "info",
+  "hello",
+  "team",
+  "contact",
+  "support",
+  "demo",
+  "organizer",
+  "office",
+  "campaign",
+  "noreply",
+  "no-reply",
+]);
+
+/**
+ * Resolves a human caller name for call scripts without ever leaking literal
+ * generic prefixes like "admin" from "admin@campaign.org".
+ */
+export function resolveCallerDisplayName(params: {
+  userMetadata?: Record<string, unknown> | null;
+  email?: string | null;
+}): string {
+  const metaFull =
+    typeof params.userMetadata?.full_name === "string"
+      ? params.userMetadata.full_name.trim()
+      : "";
+  const metaName =
+    typeof params.userMetadata?.name === "string"
+      ? params.userMetadata.name.trim()
+      : "";
+  const fromMeta = metaFull || metaName;
+  if (fromMeta) return fromMeta;
+
+  const localPart = (params.email ?? "").split("@")[0]?.trim() ?? "";
+  if (!localPart) return "a campaign volunteer";
+  if (GENERIC_EMAIL_PREFIXES.has(localPart.toLowerCase())) {
+    return "a campaign volunteer";
+  }
+
+  const formatted = localPart
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part.slice(0, 1).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
+
+  if (!formatted || GENERIC_EMAIL_PREFIXES.has(formatted.toLowerCase())) {
+    return "a campaign volunteer";
+  }
+  return formatted;
 }
 
 export interface CallDraftState {

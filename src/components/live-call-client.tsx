@@ -198,10 +198,13 @@ export function LiveCallClient({
   const [pledgeDollars, setPledgeDollars] = useState("");
   const [saving, setSaving] = useState(false);
   const [releasing, setReleasing] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  const [confirmEndSession, setConfirmEndSession] = useState(false);
   const [endingStatus, setEndingStatus] = useState<"completed" | "paused" | null>(
     null,
   );
   const [recap, setRecap] = useState<SessionRecapShape | null>(null);
+  const [saveToast, setSaveToast] = useState<string | null>(null);
 
   // Dialer & helper UI state
   const [dialerMode, setDialerMode] = useState<"tel" | "gvoice">("tel");
@@ -389,9 +392,43 @@ export function LiveCallClient({
     }
   }
 
+  async function handleResumeSession() {
+    if (!canWrite) return;
+    setResuming(true);
+    setBanner(null);
+    try {
+      const res = await fetch(
+        `/api/orgs/${orgSlug}/calling/sessions/${session.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "active" }),
+        },
+      );
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setBanner({
+          kind: "error",
+          text: data.error ?? "Could not resume calling session.",
+        });
+        return;
+      }
+      setRecap(null);
+      setSessionStatus("active");
+      setConfirmEndSession(false);
+      await refreshSummary();
+      await claimNext();
+    } catch {
+      setBanner({ kind: "error", text: "Network error resuming session." });
+    } finally {
+      setResuming(false);
+    }
+  }
+
   async function handleEndSession(targetStatus: "completed" | "paused") {
     if (!canWrite) return;
     setEndingStatus(targetStatus);
+    setConfirmEndSession(false);
     setBanner(null);
     try {
       const res = await fetch(
@@ -417,6 +454,7 @@ export function LiveCallClient({
         clearCallDraft(session.id, activeItemId);
       }
       setClaimed(null);
+      setShowMobileQr(false);
       setSessionStatus(targetStatus);
       setRecap(data.recap);
       if (targetStatus === "completed") {
@@ -548,7 +586,14 @@ export function LiveCallClient({
         return;
       }
 
+      const savedName = claimed?.person?.first_name ?? "neighbor";
       clearCallDraft(session.id, activeItemId);
+      setSaveToast(
+        selectedShiftId
+          ? `Saved for ${savedName} — shift booked & calendar invite queued.`
+          : `Saved call result for ${savedName}.`,
+      );
+      window.setTimeout(() => setSaveToast(null), 3500);
       await refreshSummary();
       await claimNext();
     } catch {
@@ -619,12 +664,25 @@ export function LiveCallClient({
 
   const doneCount = summary.queue.completed + summary.queue.skipped;
   const totalCount = summary.queue.total;
+  const showActiveQueueControls =
+    sessionStatus === "active" && recap === null;
+  const showAttemptBadge =
+    claimed?.item != null && claimed.item.attempt_count > 0;
   const willRetryOnMiss =
     claimed?.item != null &&
     claimed.item.attempt_count + 1 < session.max_attempts;
 
   return (
     <div className="space-y-5 pb-24 lg:pb-8">
+      {saveToast ? (
+        <div
+          role="status"
+          className="fixed right-4 bottom-4 z-50 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-950 shadow-lg"
+        >
+          {saveToast}
+        </div>
+      ) : null}
+
       {/* Header & Queue Progress Pearls */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -638,22 +696,30 @@ export function LiveCallClient({
             {session.title}
           </h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-[var(--brand-muted)]">
-            <span>
-              Queue&apos;s brewing —{" "}
-              <strong className="text-[var(--brand-ink)]">
-                {summary.queue.pending}
-              </strong>{" "}
-              neighbor{summary.queue.pending === 1 ? "" : "s"} ready
-            </span>
-            {totalCount > 0 ? (
-              <ProgressPearls
-                total={Math.min(totalCount, 10)}
-                completed={Math.round(
-                  (doneCount / Math.max(1, totalCount)) * Math.min(totalCount, 10),
-                )}
-                label={`${doneCount} / ${totalCount} done`}
-              />
-            ) : null}
+            {showActiveQueueControls ? (
+              <>
+                <span>
+                  <strong className="text-[var(--brand-ink)]">
+                    {summary.queue.pending}
+                  </strong>{" "}
+                  {pluralize(summary.queue.pending, "neighbor")} ready
+                </span>
+                {totalCount > 0 ? (
+                  <ProgressPearls
+                    total={Math.min(totalCount, 10)}
+                    completed={Math.round(
+                      (doneCount / Math.max(1, totalCount)) *
+                        Math.min(totalCount, 10),
+                    )}
+                    label={`${doneCount} / ${totalCount} done`}
+                  />
+                ) : null}
+              </>
+            ) : (
+              <span className="font-semibold text-[var(--brand-ink)]">
+                Status: {formatSessionStatusLabel(sessionStatus)}
+              </span>
+            )}
             {session.session_type === "volunteer_recruitment" &&
             summary.rsvps_booked !== null ? (
               <span>
@@ -672,45 +738,83 @@ export function LiveCallClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              if (!showMobileQr && typeof window !== "undefined") {
-                setCompanionUrl(
-                  `${window.location.origin}/app/${orgSlug}/calling/${session.id}?mobile=1`,
-                );
-              }
-              setShowMobileQr((prev) => !prev);
-            }}
-            className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
-          >
-            {showMobileQr ? "Hide Mobile QR" : "Mobile Companion QR"}
-          </button>
-          {canWrite && sessionStatus === "active" ? (
-            <>
-              <button
-                type="button"
-                disabled={endingStatus !== null}
-                onClick={() => void handleEndSession("paused")}
-                className="inline-flex min-h-[38px] items-center rounded-lg border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-950 hover:bg-amber-100 disabled:opacity-60"
-              >
-                {endingStatus === "paused" ? "Pausing…" : "Pause"}
-              </button>
-              <button
-                type="button"
-                disabled={endingStatus !== null}
-                onClick={() => void handleEndSession("completed")}
-                className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border-strong)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-60"
-              >
-                {endingStatus === "completed" ? "Ending…" : "End Session"}
-              </button>
-            </>
+          {showActiveQueueControls ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (!showMobileQr && typeof window !== "undefined") {
+                  setCompanionUrl(
+                    `${window.location.origin}/app/${orgSlug}/calling/${session.id}?mobile=1`,
+                  );
+                }
+                setShowMobileQr((prev) => !prev);
+              }}
+              className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+            >
+              {showMobileQr ? "Hide Mobile QR" : "Mobile Companion QR"}
+            </button>
+          ) : null}
+          {canWrite && showActiveQueueControls ? (
+            confirmEndSession ? (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5">
+                <span className="text-xs font-semibold text-red-950">
+                  End session for everyone?
+                </span>
+                <button
+                  type="button"
+                  disabled={endingStatus !== null}
+                  onClick={() => void handleEndSession("completed")}
+                  className="inline-flex min-h-[30px] items-center gap-1.5 rounded-md bg-red-700 px-2.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-60"
+                >
+                  {endingStatus === "completed" ? (
+                    <span
+                      className="h-3 w-3 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  {endingStatus === "completed" ? "Ending…" : "Yes, end session"}
+                </button>
+                <button
+                  type="button"
+                  disabled={endingStatus !== null}
+                  onClick={() => setConfirmEndSession(false)}
+                  className="inline-flex min-h-[30px] items-center rounded-md border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-900 hover:bg-red-100"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={endingStatus !== null}
+                  onClick={() => void handleEndSession("paused")}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-950 hover:bg-amber-100 disabled:opacity-60"
+                >
+                  {endingStatus === "paused" ? (
+                    <span
+                      className="h-3 w-3 animate-spin rounded-full border-2 border-amber-900/30 border-t-amber-900"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  {endingStatus === "paused" ? "Pausing…" : "Pause"}
+                </button>
+                <button
+                  type="button"
+                  disabled={endingStatus !== null}
+                  onClick={() => setConfirmEndSession(true)}
+                  className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border-strong)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-60"
+                >
+                  End Session
+                </button>
+              </>
+            )
           ) : null}
         </div>
       </div>
 
       {/* Authenticated Mobile Companion QR (Zero bearer token in QR!) */}
-      {showMobileQr ? (
+      {showActiveQueueControls && showMobileQr ? (
         <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-[var(--brand-border)] bg-white p-4 shadow-sm">
           <QrCodeSvg
             value={companionUrl}
@@ -795,9 +899,29 @@ export function LiveCallClient({
             </div>
           </div>
           <div className="mt-5 flex flex-wrap gap-2">
+            {canWrite && recap.status === "paused" ? (
+              <button
+                type="button"
+                disabled={resuming}
+                onClick={() => void handleResumeSession()}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-60"
+              >
+                {resuming ? (
+                  <span
+                    className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                    aria-hidden="true"
+                  />
+                ) : null}
+                {resuming ? "Resuming…" : "Resume calling"}
+              </button>
+            ) : null}
             <Link
               href={`/app/${orgSlug}/calling`}
-              className="inline-flex min-h-[40px] items-center rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+              className={`inline-flex min-h-[40px] items-center rounded-lg px-4 text-sm font-semibold ${
+                canWrite && recap.status === "paused"
+                  ? "border border-[var(--brand-border)] bg-white text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                  : "bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-hover)]"
+              }`}
             >
               Back to Calling Hub
             </Link>
@@ -820,10 +944,30 @@ export function LiveCallClient({
           Viewing in read-only Platform Admin mode — live call claiming is disabled.
         </div>
       ) : !recap && sessionStatus !== "active" ? (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          This session is currently{" "}
-          <strong>{formatSessionStatusLabel(sessionStatus)}</strong>. Activate
-          it from the Calling Hub to claim calls.
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <span>
+            This session is currently{" "}
+            <strong>{formatSessionStatusLabel(sessionStatus)}</strong>.
+            {sessionStatus === "paused"
+              ? " Resume it when you're ready to keep calling."
+              : " Reopen it from the Calling Hub to make more calls."}
+          </span>
+          {canWrite && sessionStatus === "paused" ? (
+            <button
+              type="button"
+              disabled={resuming}
+              onClick={() => void handleResumeSession()}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-60"
+            >
+              {resuming ? (
+                <span
+                  className="h-3 w-3 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                  aria-hidden="true"
+                />
+              ) : null}
+              {resuming ? "Resuming…" : "Resume calling"}
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -867,12 +1011,12 @@ export function LiveCallClient({
 
       {recap ? null : loadingClaim ? (
         <div className="rounded-2xl border border-[var(--brand-border)] bg-white p-10 text-center text-sm text-[var(--brand-muted)] shadow-sm">
-          Claiming next eligible supporter…
+          Loading next neighbor…
         </div>
       ) : exhausted ? (
         <TaroEmptyState
           title="Queue's all caught up!"
-          description="No callable supporters are waiting in this session right now. Add more supporters from People or return to the Calling Hub."
+          description="No callable neighbors are waiting in this session right now. Add more people from People or return to the Calling Hub."
           action={
             <Link
               href={`/app/${orgSlug}/people`}
@@ -962,11 +1106,13 @@ export function LiveCallClient({
                         {formatPipelineStageLabel(claimed.person.pipeline_stage)}
                       </span>
                     ) : null}
-                    <span className="rounded-full border border-[var(--brand-border)] px-2.5 py-0.5 font-mono text-[var(--brand-muted)]">
-                      {willRetryOnMiss
-                        ? `will retry — attempt ${claimed.item.attempt_count + 1} of ${session.max_attempts}`
-                        : `final attempt ${claimed.item.attempt_count + 1} of ${session.max_attempts}`}
-                    </span>
+                    {showAttemptBadge ? (
+                      <span className="rounded-full border border-[var(--brand-border)] px-2.5 py-0.5 font-mono text-[var(--brand-muted)]">
+                        {willRetryOnMiss
+                          ? `will retry — attempt ${claimed.item.attempt_count + 1} of ${session.max_attempts}`
+                          : `final attempt ${claimed.item.attempt_count + 1} of ${session.max_attempts}`}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
 
@@ -982,7 +1128,7 @@ export function LiveCallClient({
                           : "text-[var(--brand-muted)]"
                       }`}
                     >
-                      Phone (tel:)
+                      Call from device
                     </button>
                     <button
                       type="button"
@@ -1031,8 +1177,14 @@ export function LiveCallClient({
                       type="button"
                       disabled={releasing || saving}
                       onClick={() => void handleSkip()}
-                      className="min-h-[42px] rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-50"
+                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-50"
                     >
+                      {releasing ? (
+                        <span
+                          className="h-3 w-3 animate-spin rounded-full border-2 border-[var(--brand-primary)]/30 border-t-[var(--brand-primary)]"
+                          aria-hidden="true"
+                        />
+                      ) : null}
                       {releasing ? "Skipping…" : "Skip / put back in queue"}
                     </button>
                   </div>
@@ -1042,7 +1194,7 @@ export function LiveCallClient({
               {claimed.person.notes ? (
                 <div className="mt-4 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-3 text-xs text-[var(--brand-ink)]">
                   <p className="font-bold text-[var(--brand-muted)] uppercase">
-                    CRM Notes
+                    Notes
                   </p>
                   <p className="mt-1 whitespace-pre-wrap">
                     {claimed.person.notes}
@@ -1078,13 +1230,20 @@ export function LiveCallClient({
                   </a>
                   <button
                     type="button"
-                    disabled={saving}
-                    onClick={() =>
-                      void handleSaveResult(disposition ?? "left_voicemail")
-                    }
-                    className="inline-flex min-h-[38px] items-center rounded-lg bg-[var(--brand-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+                    disabled={saving || !disposition}
+                    onClick={() => {
+                      if (!disposition) return;
+                      void handleSaveResult(disposition);
+                    }}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
                   >
-                    2. Mark Text Sent &amp; Next Supporter
+                    {saving ? (
+                      <span
+                        className="h-3 w-3 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    2. Mark Text Sent &amp; Next Neighbor
                   </button>
                   <button
                     type="button"
@@ -1100,6 +1259,11 @@ export function LiveCallClient({
                     {copiedText ? "Copied ✓" : "Copy text"}
                   </button>
                 </div>
+                {!disposition ? (
+                  <p className="mt-2 text-[11px] text-[var(--brand-muted)]">
+                    Choose a call result below first to enable Mark Text Sent &amp; Next Neighbor.
+                  </p>
+                ) : null}
                 {showTextQr ? (
                   <div className="mt-3 inline-flex flex-col items-center gap-1 rounded-xl border border-[var(--brand-border)] bg-white p-3">
                     <QrCodeSvg
@@ -1167,12 +1331,13 @@ export function LiveCallClient({
               ) : null}
 
               {session.session_type === "volunteer_recruitment" &&
-              claimed.available_shifts.length > 0 ? (
-                <div className="mt-4 space-y-2">
-                  <p className="text-xs font-bold text-[var(--brand-ink)]">
+              claimed.available_shifts.length > 0 &&
+              (disposition === "answered_positive" || selectedShiftId !== "") ? (
+                <div className="mt-4 space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5">
+                  <p className="text-xs font-bold text-emerald-950">
                     Book a Shift — {claimed.target_event?.title}
                   </p>
-                  <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--brand-border)] px-2.5 py-2 text-xs">
+                  <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--brand-border)] bg-white px-2.5 py-2 text-xs">
                     <input
                       type="radio"
                       name="rsvp_shift"
@@ -1192,7 +1357,7 @@ export function LiveCallClient({
                     return (
                       <label
                         key={sh.id}
-                        className={`flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-2 text-xs ${
+                        className={`flex cursor-pointer items-start gap-2 rounded-lg border bg-white px-2.5 py-2 text-xs ${
                           isFull
                             ? "border-neutral-300 bg-neutral-100 text-neutral-700"
                             : selectedShiftId === sh.id
@@ -1232,6 +1397,11 @@ export function LiveCallClient({
                       </label>
                     );
                   })}
+                  {selectedShiftId ? (
+                    <p className="text-xs font-semibold text-emerald-900">
+                      We&apos;ll email a calendar invite automatically when you save.
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
 
@@ -1312,18 +1482,24 @@ export function LiveCallClient({
                   type="button"
                   disabled={!disposition || saving}
                   onClick={() => void handleSaveResult()}
-                  className="min-h-[46px] w-full rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-bold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-bold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
                 >
+                  {saving ? (
+                    <span
+                      className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                      aria-hidden="true"
+                    />
+                  ) : null}
                   {saving ? "Saving…" : "Save Result & Next Call"}
                 </button>
               </div>
             </section>
 
-            {/* Complete Scrollable Supporter History */}
+            {/* Complete Scrollable History */}
             <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-bold tracking-wide text-[var(--brand-muted)] uppercase">
-                  Supporter History
+                  History
                 </h3>
                 <Link
                   href={`/app/${orgSlug}/people/${claimed.person.id}`}

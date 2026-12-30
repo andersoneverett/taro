@@ -9,7 +9,16 @@ import { TaroLogo } from "@/components/brand";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export default async function AppIndexPage() {
+interface AppIndexPageProps {
+  searchParams: Promise<{ switch?: string }>;
+}
+
+export default async function AppIndexPage({
+  searchParams,
+}: AppIndexPageProps) {
+  const params = await searchParams;
+  const isSwitchMode = params.switch === "1";
+
   const supabase = await createSupabaseServerClient();
   const auth = await resolveAuthState(supabase);
 
@@ -19,13 +28,13 @@ export default async function AppIndexPage() {
   if (auth.requiresMfa && auth.aal !== "aal2") {
     redirect(mfaRedirectPath(auth, "/app"));
   }
-  if (auth.memberships.length === 1) {
+  if (auth.memberships.length === 1 && !isSwitchMode) {
     redirect(`/app/${auth.memberships[0]!.org.slug}`);
   }
-  if (auth.memberships.length === 0 && auth.isPlatformAdmin) {
+  if (auth.memberships.length === 0 && auth.isPlatformAdmin && !isSwitchMode) {
     redirect("/admin");
   }
-  if (auth.memberships.length === 0 && !auth.isPlatformAdmin) {
+  if (auth.memberships.length === 0 && !auth.isPlatformAdmin && !isSwitchMode) {
     const activeAccounts = auth.personAccounts.filter(
       (pa) => pa.org.status === "active",
     );
@@ -48,15 +57,29 @@ export default async function AppIndexPage() {
                 <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--brand-ink)]">
                   Select a campaign workspace
                 </h1>
+                {auth.memberships.length > 0 ? (
+                  <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
+                    {auth.memberships.length}{" "}
+                    {auth.memberships.length === 1 ? "workspace" : "workspaces"}
+                  </p>
+                ) : null}
               </div>
-              {auth.isPlatformAdmin ? (
+              <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  href="/admin"
-                  className="inline-flex min-h-[40px] items-center rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 text-sm font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-border)]/40"
+                  href="/get-started"
+                  className="inline-flex min-h-[40px] items-center rounded-lg bg-[var(--brand-primary)] px-3.5 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
                 >
-                  Operator Console
+                  + Start another workspace
                 </Link>
-              ) : null}
+                {auth.isPlatformAdmin ? (
+                  <Link
+                    href="/admin"
+                    className="inline-flex min-h-[40px] items-center rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3.5 text-sm font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-border)]/40"
+                  >
+                    Operator Console
+                  </Link>
+                ) : null}
+              </div>
             </div>
 
             {auth.memberships.length === 0 && auth.personAccounts.length === 0 ? (

@@ -404,12 +404,12 @@ export function WinPlanClient({
           className="rounded-2xl border border-[var(--brand-primary)]/30 bg-[var(--brand-surface)] px-5 py-4 text-sm text-[var(--brand-ink)]"
         >
           <p className="font-bold text-[var(--brand-primary)]">
-            Default preview — Win Plan not saved yet
+            Example defaults — save to set your campaign&apos;s Win Plan
           </p>
           <p className="mt-1 text-xs text-[var(--brand-muted)]">
             {canEdit
-              ? "Review or adjust the numbers below and click Save Win Plan to store your campaign targets."
-              : "Showing default planning benchmarks. A workspace admin can save your official Win Plan."}
+              ? "The numbers below (including 50,000 expected voters) are starting examples, not saved campaign data. Adjust them and click Save Win Plan to store your real targets."
+              : "Showing example starting benchmarks. A workspace admin can save your official Win Plan."}
           </p>
         </div>
       ) : null}
@@ -476,13 +476,13 @@ export function WinPlanClient({
         </div>
       </section>
 
-      {/* Per-Rate Calibration Card */}
-      <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
-        <h2 className="text-sm font-bold tracking-wider text-[var(--brand-muted)] uppercase">
-          Per-Rate Calibration
-        </h2>
-        <p className="mt-1 text-xs text-[var(--brand-muted)]">
-          Each rate calibrates independently from Field Log entries (excluding{" "}
+      {/* Per-Rate Calibration Card (tucked under Advanced) */}
+      <details className="rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm">
+        <summary className="cursor-pointer text-sm font-bold tracking-wider text-[var(--brand-primary)] uppercase">
+          Advanced: Rate Calibration
+        </summary>
+        <p className="mt-2 text-xs text-[var(--brand-muted)]">
+          Each rate updates automatically from Field Log entries (excluding{" "}
           <span className="font-mono">other</span> activities
           {activeSettings.campaignStartDate
             ? ` and filtered from ${activeSettings.campaignStartDate}`
@@ -536,7 +536,7 @@ export function WinPlanClient({
             );
           })}
         </div>
-      </section>
+      </details>
 
       {/* Rolling 14-Day Pace Card */}
       <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
@@ -785,7 +785,7 @@ export function WinPlanClient({
                   htmlFor="wp-voters"
                   className="block text-xs font-semibold text-[var(--brand-ink)]"
                 >
-                  Registered Voters *
+                  Expected Voters *
                 </label>
                 <input
                   id="wp-voters"
@@ -797,6 +797,7 @@ export function WinPlanClient({
                   disabled={!formEditable}
                   value={registeredVoters}
                   onChange={(e) => setRegisteredVoters(e.target.value)}
+                  placeholder="Example: 25000"
                   className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 text-sm disabled:opacity-60"
                 />
               </div>

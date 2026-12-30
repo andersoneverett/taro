@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "Workspace Settings",
 };
 import { OrgSettingsForm } from "@/components/org-settings-form";
+import { SettingsSubnav } from "@/components/settings-subnav";
 import { WorkspaceOperationsCard } from "@/components/workspace-operations-card";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import {
@@ -64,26 +65,29 @@ export default async function OrgSettingsPage({
       ? org.status
       : "active";
 
+  const [sampleEventsRes, samplePeopleRes] = await Promise.all([
+    admin
+      .from("events")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", org.id)
+      .eq("is_sample", true),
+    admin
+      .from("people")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", org.id)
+      .eq("is_sample", true),
+  ]);
+  const sampleRowCount =
+    (sampleEventsRes.count ?? 0) + (samplePeopleRes.count ?? 0);
+  const hasSampleData = Boolean(org.has_sample_data) || sampleRowCount > 0;
+
   return (
     <div className="space-y-6">
-      <nav
-        aria-label="Settings sections"
-        className="flex items-center gap-2 border-b border-[var(--brand-border)] pb-3"
-      >
-        <Link
-          href={`/app/${org.slug}/settings`}
-          aria-current="page"
-          className="inline-flex min-h-[38px] items-center rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white shadow-sm"
-        >
-          General
-        </Link>
-        <Link
-          href={`/app/${org.slug}/settings/emails`}
-          className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-4 text-sm font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
-        >
-          Emails
-        </Link>
-      </nav>
+      <SettingsSubnav
+        orgSlug={org.slug}
+        active="general"
+        canManageSettings
+      />
 
       <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-8 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -126,7 +130,7 @@ export default async function OrgSettingsPage({
       <WorkspaceOperationsCard
         orgSlug={org.slug}
         orgStatus={normalizedStatus}
-        hasSampleData={Boolean(org.has_sample_data)}
+        hasSampleData={hasSampleData}
         purgeAfter={org.purge_after ?? null}
         isReadOnlyPlatformAdmin={isReadOnlyPlatformAdmin}
       />

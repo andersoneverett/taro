@@ -49,7 +49,7 @@ export function WorkspaceOperationsCard({
       }
       setHasSampleData(false);
       setMessage(
-        `Sample data cleared: removed ${data.deleted_events ?? 0} sample events and ${data.deleted_people ?? 0} sample supporters. Kept ${data.kept_events ?? 0} edited or active events and ${data.kept_people ?? 0} edited or active supporters.`,
+        `Sample data cleared: removed ${data.deleted_events ?? 0} sample events and ${data.deleted_people ?? 0} sample neighbors. Kept ${data.kept_events ?? 0} edited or active events and ${data.kept_people ?? 0} edited or active neighbors.`,
       );
       router.refresh();
     } catch {
@@ -139,11 +139,12 @@ export function WorkspaceOperationsCard({
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
           <div>
             <p className="text-sm font-semibold text-[var(--brand-ink)]">
-              Full workspace export
+              Full backup file
             </p>
             <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
-              Download a JSON snapshot with table counts and all workspace
-              records (access tokens and secret hashes are excluded).
+              Download a complete copy of your workspace records and counts.
+              Private login keys and security tokens are left out for your
+              safety.
             </p>
           </div>
           <a
@@ -151,31 +152,43 @@ export function WorkspaceOperationsCard({
             download
             className="inline-flex min-h-[40px] items-center rounded-lg border border-[var(--brand-border-strong)] bg-white px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
           >
-            Download Export
+            Download backup
           </a>
         </div>
 
         {/* Clear Sample Data */}
-        {hasSampleData && status === "active" ? (
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
-            <div>
+        {status === "active" ? (
+          hasSampleData ? (
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
+              <div>
+                <p className="text-sm font-semibold text-[var(--brand-ink)]">
+                  Sample starter data
+                </p>
+                <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
+                  Removes only untouched sample events and neighbors. Anything
+                  you edited or that received a real RSVP is kept safely.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={handleClearSampleData}
+                className="inline-flex min-h-[40px] items-center rounded-lg border border-[var(--brand-border-strong)] bg-white px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-60"
+              >
+                {busy === "sample" ? "Clearing..." : "Clear Sample Data"}
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
               <p className="text-sm font-semibold text-[var(--brand-ink)]">
                 Sample starter data
               </p>
               <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
-                Removes only untouched sample events and supporters. Anything
-                you edited or that received a real RSVP is kept safely.
+                No untouched sample rows remain in this workspace. (Local demo
+                data is reset via the demo seed script.)
               </p>
             </div>
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={handleClearSampleData}
-              className="inline-flex min-h-[40px] items-center rounded-lg border border-[var(--brand-border-strong)] bg-white px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-60"
-            >
-              {busy === "sample" ? "Clearing..." : "Clear Sample Data"}
-            </button>
-          </div>
+          )
         ) : null}
 
         {/* Pause / Resume */}

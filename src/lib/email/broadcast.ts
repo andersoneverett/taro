@@ -773,11 +773,19 @@ export function estimateDrainMinutes(eligibleCount: number): number {
   );
 }
 
+export interface BroadcastEstimateBreakdown {
+  missing_or_bounced_email: number;
+  opted_out: number;
+  suppressed: number;
+  do_not_contact: number;
+}
+
 export interface BroadcastEstimateResult {
   eligible_count: number;
   segment_hash: string | null;
   estimated_drain_minutes: number;
   exceeds_cap: boolean;
+  breakdown: BroadcastEstimateBreakdown;
 }
 
 export async function estimateBroadcastAudience(params: {
@@ -817,6 +825,12 @@ export async function estimateBroadcastAudience(params: {
       ...new Set((rsvpRows ?? []).map((row) => row.person_id)),
     ];
     const candidateEmails = new Set<string>();
+    const breakdown: BroadcastEstimateBreakdown = {
+      missing_or_bounced_email: 0,
+      opted_out: 0,
+      suppressed: 0,
+      do_not_contact: 0,
+    };
     for (const chunk of chunkArray(rsvpPersonIds, QUERY_CHUNK_SIZE)) {
       const { data: peopleRows, error: peopleErr } = await admin
         .from("people")
@@ -827,7 +841,16 @@ export async function estimateBroadcastAudience(params: {
         throw new Error(peopleErr.code ?? "estimate_event_people_failed");
       }
       for (const person of peopleRows ?? []) {
-        if (person.do_not_contact || person.bad_email || person.broadcast_opt_out) {
+        if (person.do_not_contact) {
+          breakdown.do_not_contact += 1;
+          continue;
+        }
+        if (person.bad_email || !person.email?.trim()) {
+          breakdown.missing_or_bounced_email += 1;
+          continue;
+        }
+        if (person.broadcast_opt_out) {
+          breakdown.opted_out += 1;
           continue;
         }
         candidateEmails.add(person.email.toLowerCase());
@@ -850,7 +873,9 @@ export async function estimateBroadcastAudience(params: {
 
     let eligibleCount = 0;
     for (const email of candidateEmails) {
-      if (!suppressed.has(email)) {
+      if (suppressed.has(email)) {
+        breakdown.suppressed += 1;
+      } else {
         eligibleCount += 1;
       }
     }
@@ -860,6 +885,7 @@ export async function estimateBroadcastAudience(params: {
       segment_hash: null,
       estimated_drain_minutes: estimateDrainMinutes(eligibleCount),
       exceeds_cap: eligibleCount > MAX_BROADCAST_RECIPIENTS,
+      breakdown,
     };
   }
 
@@ -881,6 +907,12 @@ export async function estimateBroadcastAudience(params: {
 
   const segmentHash = computePostgresJsonbSha256(seg.filter_spec);
   const candidateByPerson = new Map<string, string>();
+  const breakdown: BroadcastEstimateBreakdown = {
+    missing_or_bounced_email: 0,
+    opted_out: 0,
+    suppressed: 0,
+    do_not_contact: 0,
+  };
   const pageSize = 100;
   let page = 1;
   let totalPages = 1;
@@ -893,7 +925,7 @@ export async function estimateBroadcastAudience(params: {
         p_actor_user_id: actorUserId,
         p_actor_aal: actorAal,
         p_segment_id: broadcast.segment_id,
-        p_include_dnc: false,
+        p_include_dnc: true,
         p_page: page,
         p_page_size: pageSize,
       },
@@ -910,7 +942,16 @@ export async function estimateBroadcastAudience(params: {
     totalPages = Math.ceil(totalCount / pageSize);
 
     for (const row of batch) {
-      if (row.do_not_contact || row.bad_email || row.is_email_suppressed) {
+      if (row.do_not_contact) {
+        breakdown.do_not_contact += 1;
+        continue;
+      }
+      if (row.bad_email || !row.email?.trim()) {
+        breakdown.missing_or_bounced_email += 1;
+        continue;
+      }
+      if (row.is_email_suppressed) {
+        breakdown.suppressed += 1;
         continue;
       }
       candidateByPerson.set(row.person_id, row.email.toLowerCase());
@@ -939,7 +980,9 @@ export async function estimateBroadcastAudience(params: {
 
   const eligibleEmails = new Set<string>();
   for (const [personId, email] of candidateByPerson.entries()) {
-    if (!optedOutPersons.has(personId)) {
+    if (optedOutPersons.has(personId)) {
+      breakdown.opted_out += 1;
+    } else {
       eligibleEmails.add(email);
     }
   }
@@ -950,6 +993,7 @@ export async function estimateBroadcastAudience(params: {
     segment_hash: segmentHash,
     estimated_drain_minutes: estimateDrainMinutes(eligibleCount),
     exceeds_cap: eligibleCount > MAX_BROADCAST_RECIPIENTS,
+    breakdown,
   };
 }
 

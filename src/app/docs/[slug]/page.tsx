@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TaroLogo } from "@/components/brand";
+import { DocsHeader } from "@/components/docs-header";
 import { DOC_ENTRIES, loadDocBySlug } from "@/lib/docs";
+
+export const dynamic = "force-dynamic";
 
 interface DocArticlePageProps {
   params: Promise<{ slug: string }>;
-}
-
-export function generateStaticParams() {
-  return DOC_ENTRIES.map((entry) => ({ slug: entry.slug }));
 }
 
 export async function generateMetadata({
@@ -35,33 +33,7 @@ export default async function DocArticlePage({ params }: DocArticlePageProps) {
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--brand-canvas)]">
-      <header className="border-b border-[var(--brand-border)] bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3.5">
-          <Link href="/" aria-label="Taro home" className="rounded-full">
-            <TaroLogo variant="horizontal" height={34} priority />
-          </Link>
-          <div className="flex items-center gap-3 text-sm font-semibold">
-            <Link
-              href="/docs"
-              className="text-[var(--brand-primary)] hover:underline"
-            >
-              Docs
-            </Link>
-            <Link
-              href="/contact"
-              className="text-[var(--brand-muted)] hover:text-[var(--brand-ink)]"
-            >
-              Contact
-            </Link>
-            <Link
-              href="/get-started"
-              className="inline-flex min-h-[38px] items-center rounded-full bg-[var(--brand-primary)] px-4 text-white hover:bg-[var(--brand-primary-hover)]"
-            >
-              Get started free
-            </Link>
-          </div>
-        </div>
-      </header>
+      <DocsHeader showDocsLink />
 
       <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-8 px-6 py-10 lg:grid-cols-12">
         <aside className="lg:col-span-3">

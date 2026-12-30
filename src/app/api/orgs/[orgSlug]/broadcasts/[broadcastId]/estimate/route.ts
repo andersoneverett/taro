@@ -17,6 +17,42 @@ interface RouteContext {
 const NO_STORE = { "Cache-Control": "no-store" };
 const uuidSchema = z.string().uuid();
 
+const previewQuerySchema = z
+  .object({
+    audience_type: z.enum(["segment", "event_attendees"]).optional(),
+    segment_id: z.string().uuid().optional(),
+    event_id: z.string().uuid().optional(),
+    event_rsvp_scope: z
+      .enum(["confirmed", "attended", "all_active"])
+      .optional(),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    if (val.audience_type === "segment" && !val.segment_id) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Please choose a saved segment to estimate.",
+      });
+    }
+    if (val.audience_type === "event_attendees" && !val.event_id) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Please choose an event to estimate.",
+      });
+    }
+    if (
+      val.audience_type === undefined &&
+      (val.segment_id !== undefined ||
+        val.event_id !== undefined ||
+        val.event_rsvp_scope !== undefined)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Audience type is required when previewing an audience.",
+      });
+    }
+  });
+
 function withNoStore(response: NextResponse): NextResponse {
   response.headers.set("Cache-Control", "no-store");
   return response;
@@ -76,7 +112,123 @@ export async function GET(
     );
   }
 
-  const isFinancial = await isBroadcastFinancialLive(admin, broadcast);
+  const url = new URL(request.url);
+  const rawPreviewEntries: Record<string, string> = {};
+  for (const [key, value] of url.searchParams.entries()) {
+    rawPreviewEntries[key] = value;
+  }
+  const hasPreviewParams = Object.keys(rawPreviewEntries).length > 0;
+  let preview: z.infer<typeof previewQuerySchema> | null = null;
+  if (hasPreviewParams) {
+    const parsedPreview = previewQuerySchema.safeParse(rawPreviewEntries);
+    if (!parsedPreview.success) {
+      return guard.applyCookies(
+        NextResponse.json(
+          {
+            error:
+              parsedPreview.error.issues[0]?.message ??
+              "Please provide valid audience preview parameters.",
+            code: "validation_error",
+          },
+          { status: 400, headers: NO_STORE },
+        ),
+      );
+    }
+    preview = parsedPreview.data;
+  }
+
+  let effectiveAudience: {
+    id: string;
+    org_id: string;
+    audience_type: string;
+    segment_id: string | null;
+    event_id: string | null;
+    event_rsvp_scope: string | null;
+    requires_financial_access: boolean;
+  } = broadcast;
+
+  if (preview?.audience_type) {
+    if (preview.audience_type === "segment" && preview.segment_id) {
+      const { data: seg, error: segErr } = await admin
+        .from("saved_segments")
+        .select("id, requires_financial_access")
+        .eq("id", preview.segment_id)
+        .eq("org_id", guard.org.id)
+        .maybeSingle();
+      if (segErr) {
+        return guard.applyCookies(
+          NextResponse.json(
+            {
+              error: "Could not estimate recipients right now. Please try again.",
+              code: "server_error",
+            },
+            { status: 500, headers: NO_STORE },
+          ),
+        );
+      }
+      if (!seg) {
+        return guard.applyCookies(
+          NextResponse.json(
+            {
+              error: "Saved segment not found in this workspace.",
+              code: "not_found",
+            },
+            { status: 404, headers: NO_STORE },
+          ),
+        );
+      }
+      effectiveAudience = {
+        id: broadcast.id,
+        org_id: guard.org.id,
+        audience_type: "segment",
+        segment_id: seg.id,
+        event_id: null,
+        event_rsvp_scope: null,
+        requires_financial_access: seg.requires_financial_access,
+      };
+    } else if (preview.audience_type === "event_attendees" && preview.event_id) {
+      const { data: ev, error: evErr } = await admin
+        .from("events")
+        .select("id")
+        .eq("id", preview.event_id)
+        .eq("org_id", guard.org.id)
+        .eq("status", "published")
+        .maybeSingle();
+      if (evErr) {
+        return guard.applyCookies(
+          NextResponse.json(
+            {
+              error: "Could not estimate recipients right now. Please try again.",
+              code: "server_error",
+            },
+            { status: 500, headers: NO_STORE },
+          ),
+        );
+      }
+      if (!ev) {
+        return guard.applyCookies(
+          NextResponse.json(
+            {
+              error: "Published event not found in this workspace.",
+              code: "not_found",
+            },
+            { status: 404, headers: NO_STORE },
+          ),
+        );
+      }
+      effectiveAudience = {
+        id: broadcast.id,
+        org_id: guard.org.id,
+        audience_type: "event_attendees",
+        segment_id: null,
+        event_id: ev.id,
+        event_rsvp_scope: preview.event_rsvp_scope ?? "all_active",
+        requires_financial_access: false,
+      };
+    }
+  }
+
+  const isFinancial = await isBroadcastFinancialLive(admin, effectiveAudience);
   if (isFinancial && !canAccessOrgFinancials(guard.auth, guard.org.id)) {
     const membership = guard.auth.memberships.find(
       (m) => m.org.id === guard.org.id,
@@ -105,7 +257,7 @@ export async function GET(
       orgId: guard.org.id,
       actorUserId: guard.auth.userId,
       actorAal: guard.auth.aal ?? "aal1",
-      broadcast,
+      broadcast: effectiveAudience,
     });
 
     return guard.applyCookies(

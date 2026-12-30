@@ -158,7 +158,7 @@ function getContextualTip(pathname: string): string {
     return "Tip: Send yourself a test email first to double-check links and disclosures.";
   }
   if (pathname.includes("/settings")) {
-    return "Tip: Export a full JSON snapshot of your workspace anytime from General settings.";
+    return "Tip: Download a full backup file of your workspace anytime from General settings.";
   }
   return "Tip: Share your evergreen /join link to grow your volunteer list between events.";
 }

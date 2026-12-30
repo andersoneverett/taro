@@ -54,6 +54,13 @@ export interface HubSegmentOption {
   id: string;
   name: string;
   requires_financial_access: boolean;
+  total_people: number;
+  callable_with_phone: number;
+}
+
+function formatSegmentOptionLabel(seg: HubSegmentOption): string {
+  const fin = seg.requires_financial_access ? " · Financial" : "";
+  return `${seg.name} (${seg.total_people} people · ${seg.callable_with_phone} with phone${fin})`;
 }
 
 export interface HubEventOption {
@@ -198,6 +205,8 @@ export function CallingHubClient({
     activeMode === "volunteer_recruitment"
       ? segments.filter((seg) => !seg.requires_financial_access)
       : segments;
+  const selectedNewSegment =
+    modeSafeSegments.find((seg) => seg.id === newSessionSegmentId) ?? null;
 
   const isCallTimeLocked =
     activeMode === "call_time" && !canAccessFinancials;
@@ -500,14 +509,14 @@ export function CallingHubClient({
           .join(" · ");
         setBanner({
           kind: "error",
-          text: `Session created, but 0 callable supporters matched.${reasons ? ` Skipped — ${reasons}.` : " Add phone numbers or choose another segment."}`,
+          text: `Session created, but 0 callable neighbors matched.${reasons ? ` Skipped — ${reasons}.` : " Add phone numbers or choose another list."}`,
         });
       } else {
         setBanner({
           kind: "success",
           text:
             enqueued > 0
-              ? `Session created — ${enqueued} supporter${enqueued === 1 ? "" : "s"} queued and ready to call!`
+              ? `Session created — ${enqueued} ${pluralize(enqueued, "neighbor")} queued and ready to call!`
               : "Calling session created.",
         });
       }
@@ -624,10 +633,10 @@ export function CallingHubClient({
       );
       setBanner({
         kind: "success",
-        text: `Added ${data.added} ${pluralize(data.added, "supporter")} to the call queue.`,
+        text: `Added ${data.added} ${pluralize(data.added, "neighbor")} to the call list.`,
       });
     } catch {
-      setBanner({ kind: "error", text: "Network error populating queue." });
+      setBanner({ kind: "error", text: "Network error adding people to the call list." });
     } finally {
       setBusySessionId(null);
     }
@@ -732,7 +741,7 @@ export function CallingHubClient({
                 </h2>
                 <p className="text-xs text-[var(--brand-muted)]">
                   {activeMode === "volunteer_recruitment"
-                    ? "Recruit supporters for upcoming shifts and events. Donor financial segments are excluded from recruitment queues."
+                    ? "Reach neighbors about upcoming shifts and events. Donor lists are excluded from volunteer recruitment calls."
                     : "Candidate and principal fundraising calls. Pledges logged here are saved as planned staff-only activities."}
                 </p>
               </div>
@@ -786,7 +795,7 @@ export function CallingHubClient({
                     required
                     value={newSessionTitle}
                     onChange={(e) => setNewSessionTitle(e.target.value)}
-                    placeholder="e.g. Saturday Canvass Recruitment"
+                    placeholder="Example: Saturday Canvass Calls"
                     maxLength={140}
                     className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 text-sm"
                   />
@@ -818,7 +827,7 @@ export function CallingHubClient({
                     htmlFor="new-session-segment"
                     className="block text-xs font-semibold text-[var(--brand-ink)]"
                   >
-                    Source Segment
+                    Who should we call?
                   </label>
                   <select
                     id="new-session-segment"
@@ -827,14 +836,26 @@ export function CallingHubClient({
                     onChange={(e) => setNewSessionSegmentId(e.target.value)}
                     className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-sm"
                   >
-                    <option value="">No default segment</option>
+                    <option value="">Choose later</option>
                     {modeSafeSegments.map((seg) => (
                       <option key={seg.id} value={seg.id}>
-                        {seg.name}
-                        {seg.requires_financial_access ? " (Financial)" : ""}
+                        {formatSegmentOptionLabel(seg)}
                       </option>
                     ))}
                   </select>
+                  {selectedNewSegment ? (
+                    <p
+                      className={`mt-1 text-[11px] font-medium ${
+                        selectedNewSegment.callable_with_phone === 0
+                          ? "text-amber-900"
+                          : "text-[var(--brand-muted)]"
+                      }`}
+                    >
+                      {selectedNewSegment.callable_with_phone === 0
+                        ? "0 neighbors with a callable phone in this list — add phone numbers or pick another list."
+                        : `Ready to dial: ${selectedNewSegment.callable_with_phone} ${pluralize(selectedNewSegment.callable_with_phone, "neighbor")} with a phone number.`}
+                    </p>
+                  ) : null}
                 </div>
                 <div>
                   <label
@@ -855,7 +876,7 @@ export function CallingHubClient({
                     className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 text-sm"
                   />
                   <p className="mt-1 text-[11px] text-[var(--brand-muted)]">
-                    Calls per supporter before stopping (1–10).
+                    Calls per neighbor before stopping (1–10).
                   </p>
                 </div>
                 {activeMode === "volunteer_recruitment" ? (
@@ -910,7 +931,7 @@ export function CallingHubClient({
                 description={
                   sessionQuery
                     ? "No calling sessions match your search."
-                    : `Create a ${activeMode === "volunteer_recruitment" ? "volunteer recruitment" : "call time"} session to queue supporters and start dialing in one screen.`
+                    : `Create a ${activeMode === "volunteer_recruitment" ? "volunteer recruitment" : "call time"} session to queue neighbors and start dialing in one screen.`
                 }
                 action={
                   canWrite && !sessionQuery ? (
@@ -960,13 +981,38 @@ export function CallingHubClient({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/app/${orgSlug}/calling/${session.id}`}
-                            className="inline-flex min-h-[38px] items-center rounded-xl bg-[var(--brand-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
-                          >
-                            Open Live Caller →
-                          </Link>
-                          {canWrite && session.status !== "completed" ? (
+                          {session.queue.pending + session.queue.leased === 0 &&
+                          session.status !== "completed" ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled
+                                className="inline-flex min-h-[38px] cursor-not-allowed items-center rounded-xl bg-[var(--brand-primary)]/40 px-3.5 text-xs font-semibold text-white"
+                                title="Add callable people to this call list first."
+                              >
+                                Open Live Caller →
+                              </button>
+                              {canWrite ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPopulateOpenId(session.id)}
+                                  className="min-h-[38px] rounded-xl border border-[var(--brand-primary)] bg-[var(--brand-surface)] px-3 text-xs font-semibold text-[var(--brand-primary-hover)] hover:bg-[var(--brand-border)]/40"
+                                >
+                                  Add people to this call list
+                                </button>
+                              ) : null}
+                            </>
+                          ) : (
+                            <Link
+                              href={`/app/${orgSlug}/calling/${session.id}`}
+                              className="inline-flex min-h-[38px] items-center rounded-xl bg-[var(--brand-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--brand-primary-hover)]"
+                            >
+                              Open Live Caller →
+                            </Link>
+                          )}
+                          {canWrite &&
+                          session.status !== "completed" &&
+                          session.queue.pending + session.queue.leased > 0 ? (
                             <button
                               type="button"
                               onClick={() =>
@@ -978,7 +1024,7 @@ export function CallingHubClient({
                               }
                               className="min-h-[38px] rounded-xl border border-[var(--brand-border)] px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
                             >
-                              Populate Queue
+                              Add people to the call list
                             </button>
                           ) : null}
                           {canWrite && session.status === "active" ? (
@@ -1010,7 +1056,7 @@ export function CallingHubClient({
                               }
                               className="min-h-[38px] rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-semibold text-emerald-900 disabled:opacity-50"
                             >
-                              Activate
+                              Resume
                             </button>
                           ) : null}
                           {canCloseOrReopen &&
@@ -1063,13 +1109,10 @@ export function CallingHubClient({
                               aria-label="Segment to populate queue"
                               className="min-h-[36px] min-w-[200px] flex-1 rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs"
                             >
-                              <option value="">Select saved segment…</option>
+                              <option value="">Who should we call?…</option>
                               {modeSafeSegments.map((seg) => (
                                 <option key={seg.id} value={seg.id}>
-                                  {seg.name}
-                                  {seg.requires_financial_access
-                                    ? " (Financial)"
-                                    : ""}
+                                  {formatSegmentOptionLabel(seg)}
                                 </option>
                               ))}
                             </select>
@@ -1083,7 +1126,7 @@ export function CallingHubClient({
                               }
                               className="min-h-[36px] rounded-lg bg-[var(--brand-primary)] px-3.5 text-xs font-semibold text-white disabled:opacity-50"
                             >
-                              {isBusy ? "Populating..." : "Add to Queue"}
+                              {isBusy ? "Adding..." : "Add to call list"}
                             </button>
                           </div>
                           {breakdown ? (
@@ -1180,7 +1223,7 @@ export function CallingHubClient({
                     required
                     value={newScriptTitle}
                     onChange={(e) => setNewScriptTitle(e.target.value)}
-                    placeholder="e.g. Weekend Canvass Recruitment"
+                    placeholder="Example: Weekend Canvass Recruitment"
                     maxLength={120}
                     className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 text-sm"
                   />

@@ -25,7 +25,7 @@ describe("Stage 3 — Destructive-action safety", () => {
     const membersSrc = readComponent("src/components/org-members-manager.tsx");
 
     expect(membersSrc).toContain("isSoleAdmin");
-    expect(membersSrc).toContain("Cannot remove the sole workspace admin");
+    expect(membersSrc).toContain("Keep at least one admin");
     expect(membersSrc).toContain("pendingRoles");
     expect(membersSrc).toContain("InlineConfirmButton");
     expect(membersSrc).toContain("Invite pending");

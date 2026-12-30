@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 export const metadata: Metadata = {
   title: "Win Plan",
 };
+import { SettingsSubnav } from "@/components/settings-subnav";
 import { WinPlanClient } from "@/components/win-plan-client";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import {
@@ -58,6 +59,13 @@ export default async function WinPlanPage({ params }: WinPlanPageProps) {
 
   return (
     <div className="space-y-6">
+      <SettingsSubnav
+        orgSlug={org.slug}
+        active="win-plan"
+        canManageSettings={
+          effectiveRole === "admin" || effectiveRole === "platform_admin"
+        }
+      />
       <WinPlanClient
         orgSlug={org.slug}
         orgTimezone={org.timezone}

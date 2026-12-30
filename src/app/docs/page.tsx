@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { TaroLogo } from "@/components/brand";
+import { DocsHeader } from "@/components/docs-header";
 import { DOC_ENTRIES } from "@/lib/docs";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Docs",
@@ -12,33 +14,7 @@ export const metadata: Metadata = {
 export default function DocsIndexPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--brand-canvas)]">
-      <header className="border-b border-[var(--brand-border)] bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3.5">
-          <Link href="/" aria-label="Taro home" className="rounded-full">
-            <TaroLogo variant="horizontal" height={34} priority />
-          </Link>
-          <div className="flex items-center gap-3 text-sm font-semibold">
-            <Link
-              href="/contact"
-              className="text-[var(--brand-muted)] hover:text-[var(--brand-ink)]"
-            >
-              Contact
-            </Link>
-            <Link
-              href="/login"
-              className="inline-flex min-h-[38px] items-center rounded-full border border-[var(--brand-border-strong)] bg-white px-4 text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
-            >
-              Sign in
-            </Link>
-            <Link
-              href="/get-started"
-              className="inline-flex min-h-[38px] items-center rounded-full bg-[var(--brand-primary)] px-4 text-white hover:bg-[var(--brand-primary-hover)]"
-            >
-              Get started free
-            </Link>
-          </div>
-        </div>
-      </header>
+      <DocsHeader />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-12">
         <div className="max-w-2xl">

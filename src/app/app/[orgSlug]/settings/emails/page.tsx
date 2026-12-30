@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Email Settings",
 };
 import { OrgEmailSettingsClient } from "@/components/org-email-settings-client";
+import { SettingsSubnav } from "@/components/settings-subnav";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import {
   loadMergedOrgEmailTemplates,
@@ -68,26 +68,13 @@ export default async function OrgEmailSettingsPage({
 
   return (
     <div className="space-y-4">
-      {effectiveRole === "admin" || effectiveRole === "platform_admin" ? (
-        <nav
-          aria-label="Settings sections"
-          className="flex items-center gap-2 border-b border-[var(--brand-border)] pb-3"
-        >
-          <Link
-            href={`/app/${org.slug}/settings`}
-            className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-4 text-sm font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
-          >
-            General
-          </Link>
-          <Link
-            href={`/app/${org.slug}/settings/emails`}
-            aria-current="page"
-            className="inline-flex min-h-[38px] items-center rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white shadow-sm"
-          >
-            Emails
-          </Link>
-        </nav>
-      ) : null}
+      <SettingsSubnav
+        orgSlug={org.slug}
+        active="emails"
+        canManageSettings={
+          effectiveRole === "admin" || effectiveRole === "platform_admin"
+        }
+      />
 
       <OrgEmailSettingsClient
         orgSlug={org.slug}

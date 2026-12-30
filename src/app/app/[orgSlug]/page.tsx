@@ -169,7 +169,7 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
     },
     {
       done: peopleCount > 0,
-      label: "Add or import supporters",
+      label: "Add or import neighbors",
       href: `/app/${org.slug}/people/import`,
     },
     {
@@ -183,7 +183,7 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
   const milestones: string[] = [];
   if ((activeRsvpCount ?? 0) >= 1) milestones.push("First RSVP unlocked");
   if (callResultsCount >= 50) milestones.push("50 calls logged");
-  if (peopleCount >= 100) milestones.push("100+ supporters");
+  if (peopleCount >= 100) milestones.push("100+ neighbors");
 
   let captainCandidateRows: CaptainCandidateRow[] = [];
   let staffOwners: OrgStaffOwnerOption[] = [];
@@ -435,7 +435,7 @@ export default async function OrgOverviewPage({ params }: OrgOverviewPageProps) 
               </p>
               <p className="mt-1 text-sm text-[var(--brand-muted)]">
                 {canConfigureWinPlan
-                  ? "Configure your election date, voter universe, and turnout goal to unlock live pacing and weekly volunteer attendance targets."
+                  ? "Configure your election date, expected voters, and turnout goal to unlock live pacing and weekly volunteer attendance targets."
                   : "A workspace admin has not saved a Win Plan yet. Once configured, pacing metrics will appear here."}
               </p>
               {winPlan.totals.attempts > 0 || winPlan.totals.contacts > 0 ? (

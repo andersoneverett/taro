@@ -124,7 +124,7 @@ export function BroadcastsHub({
               Broadcast Emails
             </h1>
             <p className="mt-1 text-sm text-[var(--brand-muted)]">
-              Send targeted campaign updates to saved supporter segments or event attendees with one-click unsubscribe built in.
+              Send targeted campaign updates to saved lists or event attendees with one-click unsubscribe built in.
             </p>
           </div>
           {canCreate ? (
@@ -133,7 +133,7 @@ export function BroadcastsHub({
               onClick={() => setShowNew((prev) => !prev)}
               className="inline-flex min-h-[42px] items-center rounded-xl bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)]"
             >
-              {showNew ? "Close Composer" : "New Broadcast"}
+              {showNew ? "Close" : "New Broadcast"}
             </button>
           ) : null}
         </div>
@@ -162,7 +162,7 @@ export function BroadcastsHub({
                   htmlFor="new-bc-title"
                   className="block text-xs font-semibold text-[var(--brand-ink)]"
                 >
-                  Internal Title
+                  Campaign note (internal)
                 </label>
                 <input
                   id="new-bc-title"
@@ -170,7 +170,7 @@ export function BroadcastsHub({
                   maxLength={160}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Weekend Canvass Push"
+                  placeholder="Example: Weekend Canvass Push"
                   className="mt-1 min-h-[42px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-white px-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none"
                 />
               </div>
@@ -187,7 +187,7 @@ export function BroadcastsHub({
                   maxLength={200}
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  placeholder="Join us Saturday morning"
+                  placeholder="Example: Join us Saturday morning"
                   className="mt-1 min-h-[42px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-white px-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none"
                 />
               </div>
@@ -203,7 +203,7 @@ export function BroadcastsHub({
                   maxLength={200}
                   value={previewText}
                   onChange={(e) => setPreviewText(e.target.value)}
-                  placeholder="Two hours of door knocking makes a real difference."
+                  placeholder="Example: Two hours of door knocking makes a real difference."
                   className="mt-1 min-h-[42px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-white px-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none"
                 />
               </div>
@@ -298,19 +298,32 @@ export function BroadcastsHub({
                 </div>
               )}
               <div className="sm:col-span-2">
-                <label
-                  htmlFor="new-bc-body"
-                  className="block text-xs font-semibold text-[var(--brand-ink)]"
-                >
-                  Message Body (Markdown: bold, italic, bullets, https:// links)
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="new-bc-body"
+                    className="block text-xs font-semibold text-[var(--brand-ink)]"
+                  >
+                    Message
+                  </label>
+                  <details className="text-xs text-[var(--brand-muted)]">
+                    <summary className="cursor-pointer font-semibold text-[var(--brand-primary)]">
+                      Formatting help
+                    </summary>
+                    <p className="mt-1 rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-[11px] text-[var(--brand-ink)]">
+                      Use <span className="font-mono">**bold**</span>,{" "}
+                      <span className="font-mono">*italic*</span>,{" "}
+                      <span className="font-mono">- bullet</span> lines, and{" "}
+                      <span className="font-mono">[link text](https://...)</span>.
+                    </p>
+                  </details>
+                </div>
                 <textarea
                   id="new-bc-body"
                   required
                   rows={5}
                   value={bodyMarkdown}
                   onChange={(e) => setBodyMarkdown(e.target.value)}
-                  placeholder={"Hi team,\n\nWe have **two shifts** open this Saturday."}
+                  placeholder={"Example: Hi neighbors,\n\nWe have **two shifts** open this Saturday."}
                   className="mt-1 w-full rounded-xl border border-[var(--brand-border-strong)] bg-white px-3 py-2.5 text-sm focus:border-[var(--brand-primary)] focus:outline-none"
                 />
               </div>

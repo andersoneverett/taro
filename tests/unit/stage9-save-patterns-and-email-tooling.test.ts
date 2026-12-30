@@ -120,7 +120,7 @@ describe("Stage 9 — Save patterns, email tooling, and status semantics", () =>
 
   it("explains Calling Hub modes, Max Attempts, and disabled create buttons", () => {
     const callingSrc = readSrc("src/components/calling-hub-client.tsx");
-    expect(callingSrc).toContain("Calls per supporter before stopping (1–10).");
+    expect(callingSrc).toContain("Calls per neighbor before stopping (1–10).");
     expect(callingSrc).toContain("Enter a session title to create.");
     expect(callingSrc).toContain(
       "Enter both a script title and body to create.",

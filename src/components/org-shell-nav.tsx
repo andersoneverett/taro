@@ -215,7 +215,7 @@ export function OrgShellNav({
           </div>
         </div>
         <Link
-          href="/app"
+          href="/app?switch=1"
           onClick={() => setDrawerOpen(false)}
           className="mt-3 inline-flex w-full items-center gap-1.5 rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-2.5 py-1.5 text-xs font-semibold text-[var(--brand-primary-hover)] hover:bg-[var(--brand-surface)]"
         >
@@ -293,6 +293,13 @@ export function OrgShellNav({
 
       {/* Pinned Bottom Actions (no operator console links in organizer shell) */}
       <div className="space-y-1 border-t border-[var(--brand-border)] px-3 py-3">
+        <Link
+          href="/me"
+          onClick={() => setDrawerOpen(false)}
+          className="flex min-h-[36px] items-center rounded-lg px-3 text-xs font-semibold text-[var(--brand-muted)] hover:bg-[var(--brand-surface)] hover:text-[var(--brand-ink)]"
+        >
+          My volunteer shifts (/me)
+        </Link>
         <Link
           href="/docs"
           onClick={() => setDrawerOpen(false)}

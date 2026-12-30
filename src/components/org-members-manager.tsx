@@ -18,6 +18,7 @@ export interface OrgMemberItem {
 
 interface OrgMembersManagerProps {
   orgSlug: string;
+  currentUserId?: string;
   isSuspended: boolean;
   isReadOnlyPlatformAdmin?: boolean;
   initialMembers: OrgMemberItem[];
@@ -47,6 +48,7 @@ function formatLastActive(iso: string | null | undefined): string {
 
 export function OrgMembersManager({
   orgSlug,
+  currentUserId,
   isSuspended,
   isReadOnlyPlatformAdmin = false,
   initialMembers,
@@ -341,7 +343,13 @@ export function OrgMembersManager({
         <>
         <ul className="divide-y divide-[var(--brand-border)] overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
           {displayedMembers.map((member) => {
+            const isSelf = Boolean(currentUserId && member.user_id === currentUserId);
             const isSoleAdmin = member.role === "admin" && adminCount <= 1;
+            const removeBlockedReason = isSelf
+              ? "You can't remove yourself"
+              : isSoleAdmin
+                ? "Keep at least one admin"
+                : null;
             const selectedRole =
               pendingRoles[member.membership_id] ??
               (member.role as "admin" | "organizer");
@@ -489,20 +497,29 @@ export function OrgMembersManager({
                     </span>
                   ) : null}
 
-                  <InlineConfirmButton
-                    label="Remove Member"
-                    confirmLabel={`Remove ${member.display_name ?? member.email} — revokes workspace access`}
-                    abortLabel="Keep Member"
-                    busyLabel="Removing..."
-                    busy={busyId === `remove:${member.membership_id}`}
-                    disabled={isSuspended || isSoleAdmin}
-                    title={
-                      isSoleAdmin
-                        ? "Cannot remove the sole workspace admin. Promote another teammate to Admin first."
-                        : undefined
-                    }
-                    onConfirm={() => handleRemove(member.membership_id)}
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <InlineConfirmButton
+                      label="Remove Member"
+                      confirmLabel={`Remove ${member.display_name ?? member.email} — revokes workspace access`}
+                      abortLabel="Keep Member"
+                      busyLabel="Removing..."
+                      busy={busyId === `remove:${member.membership_id}`}
+                      disabled={isSuspended || isSoleAdmin || isSelf}
+                      title={
+                        isSelf
+                          ? "You can't remove yourself from this workspace."
+                          : isSoleAdmin
+                            ? "Keep at least one admin. Promote another teammate to Admin first."
+                            : undefined
+                      }
+                      onConfirm={() => handleRemove(member.membership_id)}
+                    />
+                    {removeBlockedReason ? (
+                      <span className="text-[11px] font-medium text-[var(--brand-muted)]">
+                        {removeBlockedReason}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
                 ) : null}
               </li>

@@ -7,6 +7,7 @@ import {
   preventEnterSubmitOnSelect,
   readCallDraft,
   renderScriptTemplate,
+  resolveCallerDisplayName,
   sanitizeSmsPhone,
   writeCallDraft,
 } from "@/lib/calling/script-utils";
@@ -128,5 +129,44 @@ describe("Batch C3c-4: C1 select Enter guard, script utils, SMS safety & draft p
 
     clearCallDraft("sess-1", "item-1", fakeStorage);
     expect(readCallDraft("sess-1", "item-1", fakeStorage)).toBeNull();
+  });
+
+  it("resolves human caller display names without leaking generic prefixes like admin", () => {
+    expect(
+      resolveCallerDisplayName({
+        userMetadata: { full_name: "Jordan Rivera" },
+        email: "admin@campaign.org",
+      }),
+    ).toBe("Jordan Rivera");
+    expect(
+      resolveCallerDisplayName({
+        userMetadata: {},
+        email: "admin@campaign.org",
+      }),
+    ).toBe("a campaign volunteer");
+    expect(
+      resolveCallerDisplayName({
+        userMetadata: {},
+        email: "maya.chen@campaign.org",
+      }),
+    ).toBe("Maya Chen");
+    expect(
+      resolveCallerDisplayName({
+        userMetadata: {},
+        email: "info@campaign.org",
+      }),
+    ).toBe("a campaign volunteer");
+  });
+
+  it("uses neutral follow-up text when no disposition has been selected yet", () => {
+    const txt = buildFollowUpTextTemplate({
+      mode: "volunteer_recruitment",
+      firstName: "Maya",
+      orgName: "Maple Valley",
+      eventTitle: "Saturday Canvass",
+      disposition: null,
+    });
+    expect(txt).not.toContain("great connecting");
+    expect(txt).toContain("Saturday Canvass");
   });
 });

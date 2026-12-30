@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { detectUnresolvedPlaceholders } from "@/lib/calling/script-utils";
 
 interface BroadcastDetail {
@@ -31,11 +31,19 @@ interface BroadcastDetail {
   updated_at: string;
 }
 
+interface EstimateBreakdown {
+  missing_or_bounced_email: number;
+  opted_out: number;
+  suppressed: number;
+  do_not_contact: number;
+}
+
 interface EstimateResult {
   eligible_count: number;
   segment_hash: string | null;
   estimated_drain_minutes: number;
   exceeds_cap: boolean;
+  breakdown?: EstimateBreakdown;
 }
 
 interface BroadcastDetailComposerProps {
@@ -102,6 +110,9 @@ export function BroadcastDetailComposer({
   );
 
   const [estimate, setEstimate] = useState<EstimateResult | null>(null);
+  const [estimateResultKey, setEstimateResultKey] = useState<string | null>(null);
+  const [estimateError, setEstimateError] = useState<string | null>(null);
+  const [estimateNonce, setEstimateNonce] = useState(0);
   const [segmentHash, setSegmentHash] = useState<string | null>(
     initialSegmentHash,
   );
@@ -117,6 +128,99 @@ export function BroadcastDetailComposer({
   const isCancellable =
     (broadcast.status === "queued" || broadcast.status === "sending") &&
     canSend;
+
+  const savedAudienceType =
+    broadcast.audience_type === "event_attendees" ? "event_attendees" : "segment";
+  const audienceDirty =
+    audienceType !== savedAudienceType ||
+    (audienceType === "segment"
+      ? (segmentId || null) !== (broadcast.segment_id || null)
+      : (eventId || null) !== (broadcast.event_id || null) ||
+        eventRsvpScope !== (broadcast.event_rsvp_scope ?? "all_active"));
+
+  const hasValidAudience =
+    (audienceType === "segment" && Boolean(segmentId)) ||
+    (audienceType === "event_attendees" && Boolean(eventId));
+
+  const currentAudienceKey = hasValidAudience
+    ? audienceType === "segment"
+      ? `segment:${segmentId}`
+      : `event:${eventId}:${eventRsvpScope}`
+    : null;
+  const activeEstimateKey =
+    currentAudienceKey !== null ? `${currentAudienceKey}#${estimateNonce}` : null;
+  const estimateLoading =
+    isDraft &&
+    activeEstimateKey !== null &&
+    estimateResultKey !== activeEstimateKey;
+  const currentEstimate =
+    activeEstimateKey !== null && estimateResultKey === activeEstimateKey
+      ? estimate
+      : null;
+  const currentEstimateError =
+    activeEstimateKey !== null && estimateResultKey === activeEstimateKey
+      ? estimateError
+      : null;
+
+  // Auto-estimate on mount, audience change, and manual refresh.
+  useEffect(() => {
+    if (!isDraft || !hasValidAudience || !activeEstimateKey) return;
+    const controller = new AbortController();
+    const requestKey = activeEstimateKey;
+    const params = new URLSearchParams();
+    params.set("audience_type", audienceType);
+    if (audienceType === "segment" && segmentId) {
+      params.set("segment_id", segmentId);
+    } else if (audienceType === "event_attendees" && eventId) {
+      params.set("event_id", eventId);
+      params.set("event_rsvp_scope", eventRsvpScope);
+    }
+
+    fetch(
+      `/api/orgs/${orgSlug}/broadcasts/${broadcast.id}/estimate?${params.toString()}`,
+      { signal: controller.signal },
+    )
+      .then(async (res) => {
+        const data = (await res.json()) as EstimateResult & { error?: string };
+        if (controller.signal.aborted) return;
+        if (!res.ok) {
+          setEstimate(null);
+          setEstimateError(
+            data.error ?? "Could not check who can receive this email.",
+          );
+          setEstimateResultKey(requestKey);
+          return;
+        }
+        setEstimate(data);
+        setEstimateError(null);
+        setEstimateResultKey(requestKey);
+        if (data.segment_hash !== null && !audienceDirty) {
+          setSegmentHash(data.segment_hash);
+        }
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setEstimate(null);
+        setEstimateError("Network error while checking audience size.");
+        setEstimateResultKey(requestKey);
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [
+    isDraft,
+    hasValidAudience,
+    activeEstimateKey,
+    audienceType,
+    segmentId,
+    eventId,
+    eventRsvpScope,
+    orgSlug,
+    broadcast.id,
+    audienceDirty,
+  ]);
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -156,8 +260,8 @@ export function BroadcastDetailComposer({
         return;
       }
       setBroadcast(data.broadcast);
-      setEstimate(null);
       setFeedback("Draft saved.");
+      setEstimateNonce((n) => n + 1);
     } catch {
       setError("Network error while saving draft.");
     } finally {
@@ -165,29 +269,10 @@ export function BroadcastDetailComposer({
     }
   }
 
-  async function handleEstimate() {
-    setBusy("estimate");
+  function handleEstimate() {
     setError(null);
     setFeedback(null);
-
-    try {
-      const res = await fetch(
-        `/api/orgs/${orgSlug}/broadcasts/${broadcast.id}/estimate`,
-      );
-      const data = (await res.json()) as EstimateResult & { error?: string };
-      if (!res.ok) {
-        setError(data.error ?? "Could not estimate eligible recipients.");
-        return;
-      }
-      setEstimate(data);
-      if (data.segment_hash !== null) {
-        setSegmentHash(data.segment_hash);
-      }
-    } catch {
-      setError("Network error while estimating recipients.");
-    } finally {
-      setBusy(null);
-    }
+    setEstimateNonce((n) => n + 1);
   }
 
   async function handleTestSend() {
@@ -326,11 +411,11 @@ export function BroadcastDetailComposer({
             {isDraft ? (
               <button
                 type="button"
-                disabled={busy !== null}
+                disabled={busy !== null || estimateLoading || !hasValidAudience}
                 onClick={handleEstimate}
                 className="inline-flex min-h-[40px] items-center rounded-xl border border-[var(--brand-border-strong)] bg-white px-4 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-60"
               >
-                {busy === "estimate" ? "Checking..." : "Estimate Audience"}
+                {estimateLoading ? "Checking…" : "Refresh count"}
               </button>
             ) : null}
             {canEdit ? (
@@ -398,17 +483,43 @@ export function BroadcastDetailComposer({
           </div>
         ) : null}
 
-        {estimate ? (
+        {isDraft ? (
           <div className="mt-5 rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-4 py-3 text-sm text-[var(--brand-ink)]">
-            Eligible recipients: <strong>{estimate.eligible_count}</strong>
-            {estimate.exceeds_cap ? (
-              <span className="ml-2 font-semibold text-red-800">
-                (Exceeds 5,000 limit)
-              </span>
-            ) : estimate.eligible_count === 0 ? (
-              <span className="ml-2 text-xs font-medium text-amber-900">
-                — Choose a different segment or event with eligible supporters before sending.
-              </span>
+            {estimateLoading ? (
+              <p className="text-[var(--brand-muted)]">
+                Checking people who can receive email…
+              </p>
+            ) : currentEstimateError ? (
+              <p className="text-red-900">{currentEstimateError}</p>
+            ) : !hasValidAudience ? (
+              <p className="text-[var(--brand-muted)]">
+                Choose a saved segment or published event below to see how many people can receive this email.
+              </p>
+            ) : currentEstimate ? (
+              <div className="space-y-1.5">
+                <p>
+                  People who can receive email:{" "}
+                  <strong>{currentEstimate.eligible_count}</strong>
+                  {audienceDirty ? (
+                    <span className="ml-2 text-xs font-semibold text-amber-900">
+                      (Save draft to use this updated audience)
+                    </span>
+                  ) : null}
+                  {currentEstimate.exceeds_cap ? (
+                    <span className="ml-2 font-semibold text-red-800">
+                      (Exceeds 5,000 limit)
+                    </span>
+                  ) : null}
+                </p>
+                {currentEstimate.eligible_count === 0 ? (
+                  <p className="text-xs text-amber-950">
+                    No one in this list can receive this email right now.
+                    {currentEstimate.breakdown
+                      ? ` Excluded: ${currentEstimate.breakdown.missing_or_bounced_email} missing/bounced email · ${currentEstimate.breakdown.opted_out} opted out · ${currentEstimate.breakdown.suppressed} suppressed · ${currentEstimate.breakdown.do_not_contact} do not contact.`
+                      : " Choose a different list or event with reachable neighbors."}
+                  </p>
+                ) : null}
+              </div>
             ) : null}
           </div>
         ) : null}
@@ -452,7 +563,7 @@ export function BroadcastDetailComposer({
               htmlFor="bc-title"
               className="block text-xs font-semibold text-[var(--brand-ink)]"
             >
-              Internal Title
+              Campaign note (internal)
             </label>
             <input
               id="bc-title"
@@ -599,12 +710,25 @@ export function BroadcastDetailComposer({
             </div>
           )}
           <div className="sm:col-span-2">
-            <label
-              htmlFor="bc-body"
-              className="block text-xs font-semibold text-[var(--brand-ink)]"
-            >
-              Message Body (Markdown)
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="bc-body"
+                className="block text-xs font-semibold text-[var(--brand-ink)]"
+              >
+                Message
+              </label>
+              <details className="text-xs text-[var(--brand-muted)]">
+                <summary className="cursor-pointer font-semibold text-[var(--brand-primary)]">
+                  Formatting help
+                </summary>
+                <p className="mt-1 rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 py-2 text-[11px] text-[var(--brand-ink)]">
+                  Use <span className="font-mono">**bold**</span>,{" "}
+                  <span className="font-mono">*italic*</span>,{" "}
+                  <span className="font-mono">- bullet</span> lines, and{" "}
+                  <span className="font-mono">[link text](https://...)</span>.
+                </p>
+              </details>
+            </div>
             <textarea
               id="bc-body"
               required
@@ -672,11 +796,22 @@ export function BroadcastDetailComposer({
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      disabled={busy !== null}
+                      disabled={
+                        busy !== null ||
+                        estimateLoading ||
+                        audienceDirty ||
+                        !currentEstimate ||
+                        currentEstimate.eligible_count === 0 ||
+                        currentEstimate.exceeds_cap
+                      }
                       onClick={handleQueueSend}
                       className="inline-flex min-h-[42px] items-center rounded-xl bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-60"
                     >
-                      {busy === "send" ? "Queuing..." : "Confirm Queue & Send"}
+                      {busy === "send"
+                        ? "Sending…"
+                        : currentEstimate
+                          ? `Confirm send to ${currentEstimate.eligible_count} ${currentEstimate.eligible_count === 1 ? "person" : "people"}`
+                          : "Confirm & send"}
                     </button>
                     <button
                       type="button"
@@ -689,11 +824,22 @@ export function BroadcastDetailComposer({
                 ) : (
                   <button
                     type="button"
-                    disabled={busy !== null || estimate?.eligible_count === 0}
+                    disabled={
+                      busy !== null ||
+                      estimateLoading ||
+                      audienceDirty ||
+                      !currentEstimate ||
+                      currentEstimate.eligible_count === 0 ||
+                      currentEstimate.exceeds_cap
+                    }
                     onClick={() => setConfirmSend(true)}
                     className="inline-flex min-h-[42px] items-center rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
                   >
-                    Queue &amp; Send Broadcast
+                    {estimateLoading
+                      ? "Checking audience…"
+                      : currentEstimate && currentEstimate.eligible_count > 0
+                        ? `Send to ${currentEstimate.eligible_count} ${currentEstimate.eligible_count === 1 ? "person" : "people"}`
+                        : "Send broadcast"}
                   </button>
                 )
               ) : null}

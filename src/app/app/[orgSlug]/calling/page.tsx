@@ -123,18 +123,24 @@ export default async function CallingHubPage({ params }: CallingHubPageProps) {
     segmentsQuery = segmentsQuery.eq("requires_financial_access", false);
   }
 
-  const [scriptsRes, sessionsRes, segmentsRes, eventsRes] = await Promise.all([
-    scriptsQuery,
-    sessionsQuery,
-    segmentsQuery,
-    admin
-      .from("events")
-      .select("id, title")
-      .eq("org_id", org.id)
-      .eq("status", "published")
-      .order("created_at", { ascending: false })
-      .limit(50),
-  ]);
+  const [scriptsRes, sessionsRes, segmentsRes, segmentCountsRes, eventsRes] =
+    await Promise.all([
+      scriptsQuery,
+      sessionsQuery,
+      segmentsQuery,
+      admin.rpc("list_saved_segments_with_counts", {
+        p_org_id: org.id,
+        p_actor_user_id: auth.userId,
+        p_actor_aal: auth.aal ?? "aal1",
+      }),
+      admin
+        .from("events")
+        .select("id, title")
+        .eq("org_id", org.id)
+        .eq("status", "published")
+        .order("created_at", { ascending: false })
+        .limit(50),
+    ]);
 
   const hubErr =
     scriptsRes.error ?? sessionsRes.error ?? segmentsRes.error ?? eventsRes.error;
@@ -238,10 +244,61 @@ export default async function CallingHubPage({ params }: CallingHubPageProps) {
     queue: countsBySession.get(s.id) ?? emptyQueueCounts(),
   }));
 
-  const segments: HubSegmentOption[] = (segmentsRes.data ?? []).map((seg) => ({
+  const totalBySegmentId = new Map<string, number>();
+  for (const row of segmentCountsRes.data ?? []) {
+    totalBySegmentId.set(row.id, Number(row.match_count ?? 0));
+  }
+
+  const rawSegments = segmentsRes.data ?? [];
+  const callableCounts = await Promise.all(
+    rawSegments.map(async (seg) => {
+      const totalPeople = totalBySegmentId.get(seg.id) ?? 0;
+      if (totalPeople === 0) return [seg.id, 0] as const;
+
+      let callableWithPhone = 0;
+      const pageSize = 100;
+      let page = 1;
+      let totalPages = 1;
+      while (page <= totalPages && page <= 10) {
+        const { data: rows, error: listErr } = await admin.rpc(
+          "list_org_supporters",
+          {
+            p_org_id: org.id,
+            p_actor_user_id: auth.userId,
+            p_actor_aal: auth.aal ?? "aal1",
+            p_segment_id: seg.id,
+            p_include_dnc: false,
+            p_page: page,
+            p_page_size: pageSize,
+          },
+        );
+        if (listErr) break;
+        const batch = rows ?? [];
+        if (batch.length === 0) break;
+        totalPages = Math.ceil(Number(batch[0]?.total_count ?? 0) / pageSize);
+        for (const r of batch) {
+          if (
+            r.is_contactable_phone &&
+            !r.do_not_call &&
+            !r.do_not_contact &&
+            !r.bad_phone
+          ) {
+            callableWithPhone += 1;
+          }
+        }
+        page += 1;
+      }
+      return [seg.id, callableWithPhone] as const;
+    }),
+  );
+  const callableBySegmentId = new Map<string, number>(callableCounts);
+
+  const segments: HubSegmentOption[] = rawSegments.map((seg) => ({
     id: seg.id,
     name: seg.name,
     requires_financial_access: seg.requires_financial_access,
+    total_people: totalBySegmentId.get(seg.id) ?? 0,
+    callable_with_phone: callableBySegmentId.get(seg.id) ?? 0,
   }));
 
   const events: HubEventOption[] = (eventsRes.data ?? []).map((ev) => ({

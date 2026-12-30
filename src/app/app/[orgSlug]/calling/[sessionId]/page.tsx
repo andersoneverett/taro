@@ -15,6 +15,7 @@ import {
   mfaRedirectPath,
   resolveAuthState,
 } from "@/lib/auth/guards";
+import { resolveCallerDisplayName } from "@/lib/calling/script-utils";
 import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
@@ -164,7 +165,14 @@ export default async function LiveCallPage({ params }: LiveCallPageProps) {
     (effectiveRole === "admin" || effectiveRole === "organizer") &&
     org.status === "active";
 
-  const callerName = auth.email.split("@")[0] ?? "a volunteer";
+  const { data: authUserData } = await supabase.auth.getUser();
+  const callerName = resolveCallerDisplayName({
+    userMetadata: (authUserData?.user?.user_metadata ?? null) as Record<
+      string,
+      unknown
+    > | null,
+    email: auth.email,
+  });
 
   return (
     <LiveCallClient

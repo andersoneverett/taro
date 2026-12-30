@@ -199,7 +199,7 @@ export function OrgSettingsForm({
             disabled={isReadOnly}
             value={brandColor}
             onChange={(e) => setBrandColor(e.target.value)}
-            placeholder="#5B3E8C"
+            placeholder="Example: #5B3E8C"
             className="min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3.5 font-mono text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
           />
         </div>
@@ -362,7 +362,7 @@ export function OrgSettingsForm({
           disabled={isReadOnly}
           value={donateUrl}
           onChange={(e) => setDonateUrl(e.target.value)}
-          placeholder="https://secure.example.org/donate"
+          placeholder="Example: https://secure.example.org/donate"
           className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
         />
       </div>
@@ -388,7 +388,7 @@ export function OrgSettingsForm({
               disabled={isReadOnly}
               value={paidForBy}
               onChange={(e) => setPaidForBy(e.target.value)}
-              placeholder="Paid for by Neighbors for Transit"
+              placeholder="Example: Paid for by Neighbors for Transit"
               className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-white px-3.5 text-sm focus:border-[var(--brand-primary)] focus:outline-none disabled:bg-neutral-100"
             />
           </div>
@@ -405,7 +405,7 @@ export function OrgSettingsForm({
               disabled={isReadOnly}
               value={mailingAddress}
               onChange={(e) => setMailingAddress(e.target.value)}
-              placeholder="PO Box 123, Any City, ST 01234"
+              placeholder="Example: PO Box 123, Any City, ST 01234"
               className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-white px-3.5 text-sm focus:border-[var(--brand-primary)] focus:outline-none disabled:bg-neutral-100"
             />
           </div>
