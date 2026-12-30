@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireOrgRole } from "@/lib/auth/guards";
 import {
@@ -60,38 +61,29 @@ export async function POST(
   }
 
   const admin = createSupabaseAdminClient();
-  const { data: privateSettings, error: settingsError } = await admin
-    .from("org_private_settings")
-    .select("contact_email")
-    .eq("org_id", guard.org.id)
-    .maybeSingle();
-
-  if (settingsError) {
+  // Always align test-send recipient to the authenticated actor's email (matching broadcasts/test-send).
+  const recipientEmail = guard.auth.email.trim().toLowerCase();
+  if (!recipientEmail) {
     return guard.applyCookies(
       NextResponse.json(
-        { error: "Could not load workspace contact email." },
-        { status: 500, headers: NO_STORE },
-      ),
-    );
-  }
-
-  const contactEmail = privateSettings?.contact_email?.trim() ?? "";
-  if (!contactEmail) {
-    return guard.applyCookies(
-      NextResponse.json(
-        {
-          error:
-            "Save a workspace contact email in General Settings before sending a test email.",
-        },
+        { error: "No email address is associated with your signed-in account." },
         { status: 422, headers: NO_STORE },
       ),
     );
   }
 
+  const { data: privateSettings } = await admin
+    .from("org_private_settings")
+    .select("contact_email")
+    .eq("org_id", guard.org.id)
+    .maybeSingle();
+
+  const replyToEmail = privateSettings?.contact_email?.trim() || recipientEmail;
+
   const { data: suppressedRow } = await admin
     .from("email_suppressions")
     .select("email")
-    .eq("email", contactEmail.toLowerCase())
+    .eq("email", recipientEmail)
     .maybeSingle();
 
   if (suppressedRow) {
@@ -99,7 +91,7 @@ export async function POST(
       NextResponse.json(
         {
           error:
-            "Your workspace contact email is blocked from receiving email due to a prior bounce or complaint. Update it in General Settings first.",
+            "Your account email is blocked from receiving email due to a prior bounce or complaint.",
         },
         { status: 422, headers: NO_STORE },
       ),
@@ -116,6 +108,21 @@ export async function POST(
         : "Email sender configuration error.";
     return guard.applyCookies(
       NextResponse.json({ error: message }, { status: 503, headers: NO_STORE }),
+    );
+  }
+
+  const quotaKey = randomUUID();
+  const { data: qRes } = await admin.rpc("reserve_email_quota_for_outbox", {
+    p_org_id: guard.org.id,
+    p_outbox_id: quotaKey,
+    p_email_class: "transactional",
+  });
+  if ((qRes as { allowed?: boolean } | null)?.allowed !== true) {
+    return guard.applyCookies(
+      NextResponse.json(
+        { error: "Daily email sending limit reached. Please try again tomorrow.", code: "quota_exceeded" },
+        { status: 429, headers: NO_STORE },
+      ),
     );
   }
 
@@ -136,13 +143,18 @@ export async function POST(
   const sendResult = await sendSingleEmail({
     email: {
       from: fromAddress,
-      to: contactEmail,
+      to: recipientEmail,
       subject: testSubject,
       html: rendered.html,
       text: rendered.text,
-      reply_to: contactEmail,
+      reply_to: replyToEmail,
     },
-    idempotencyKey: `template-test-${guard.org.id}-${templateKey}-${Date.now()}`,
+    idempotencyKey: `template-test-${guard.org.id}-${templateKey}-${quotaKey}`,
+  });
+
+  await admin.rpc("finalize_email_quota_reservation", {
+    p_outbox_id: quotaKey,
+    p_outcome: sendResult.ok ? "sent" : sendResult.indeterminate ? "unknown" : "sent",
   });
 
   if (!sendResult.ok) {
@@ -161,7 +173,7 @@ export async function POST(
     NextResponse.json(
       {
         ok: true,
-        sentTo: contactEmail,
+        sentTo: recipientEmail,
         subject: testSubject,
       },
       { status: 200, headers: NO_STORE },

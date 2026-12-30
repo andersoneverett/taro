@@ -281,6 +281,43 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           message: linkError.message,
         });
       }
+
+      // Auto-provision any unexpired pending self-serve signup matching this
+      // verified email's salted hash (strictly post-verification).
+      if (verifiedUser.email_confirmed_at) {
+        const { hashSignupEmail } = await import("@/lib/signup/pending-signup");
+        const emailHash = hashSignupEmail(
+          verifiedUser.email,
+          getServerEnv().RATE_LIMIT_SALT,
+        );
+        const { data: pendingRow } = await admin
+          .from("pending_org_signups")
+          .select("id, client_request_id, payload_hash, email_hash")
+          .eq("email_hash", emailHash)
+          .is("provisioned_org_id", null)
+          .gt("expires_at", new Date().toISOString())
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (pendingRow && pendingRow.email_hash === emailHash) {
+          const { error: provErr } = await admin.rpc(
+            "provision_self_serve_workspace",
+            {
+              p_user_id: verifiedUser.id,
+              p_pending_signup_id: pendingRow.id,
+              p_client_request_id: pendingRow.client_request_id,
+              p_payload_hash: pendingRow.payload_hash,
+            },
+          );
+          if (provErr) {
+            logger.warn("Auto-provisioning pending signup failed after verifyOtp", {
+              code: provErr.code,
+              message: provErr.message,
+            });
+          }
+        }
+      }
     } catch (err) {
       logger.warn("Failed to run link_verified_person_accounts after verifyOtp", {
         err: err instanceof Error ? err.message : "unknown_error",

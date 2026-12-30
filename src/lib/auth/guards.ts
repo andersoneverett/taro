@@ -513,36 +513,32 @@ export type PlatformAdminGuardResult =
       response: NextResponse;
     };
 
+export function plainNotFoundResponse(): NextResponse {
+  return new NextResponse("Not Found", {
+    status: 404,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
 export async function requirePlatformAdmin(
   request: NextRequest,
 ): Promise<PlatformAdminGuardResult> {
   const { supabase, applyCookies } = createSupabaseRouteClient(request);
   const auth = await resolveAuthState(supabase);
 
-  if (!auth) {
+  // Stealth /admin: unauthenticated AND non-platform-admin callers receive
+  // the exact same plain 404 response (zero admin surface disclosure).
+  if (!auth || !auth.isPlatformAdmin) {
     return {
       ok: false,
-      response: applyCookies(
-        NextResponse.json(
-          { error: "Authentication required", code: "unauthenticated" },
-          { status: 401 },
-        ),
-      ),
+      response: applyCookies(plainNotFoundResponse()),
     };
   }
 
-  if (!auth.isPlatformAdmin) {
-    return {
-      ok: false,
-      response: applyCookies(
-        NextResponse.json(
-          { error: "Platform operator access required", code: "forbidden" },
-          { status: 403 },
-        ),
-      ),
-    };
-  }
-
+  // Verified platform_admin currently at aal1 steps up cleanly via 403 mfa_required.
   if (auth.aal !== "aal2") {
     return {
       ok: false,
@@ -552,7 +548,7 @@ export async function requirePlatformAdmin(
             error: "Multi-factor authentication (TOTP) is required",
             code: "mfa_required",
           },
-          { status: 403 },
+          { status: 403, headers: { "Cache-Control": "no-store" } },
         ),
       ),
     };
@@ -621,6 +617,47 @@ export async function requireOrgRole(
         ),
       ),
     };
+  }
+
+  // Hard-enforce read-only "View as": if a platform admin has an active view session,
+  // block all org mutation/export handlers even if they also hold a membership.
+  if (auth.isPlatformAdmin) {
+    const { validateOperatorViewSession } = await import(
+      "@/lib/auth/operator-view"
+    );
+    const viewCheck = await validateOperatorViewSession({
+      operatorUserId: auth.userId,
+      operatorAal: auth.aal,
+      targetOrgId: org.id,
+      isMutation: true,
+      handlerName: `${request.method} ${request.nextUrl.pathname}`,
+    });
+    if (!viewCheck.ok) {
+      return {
+        ok: false,
+        response: applyCookies(
+          NextResponse.json(
+            { error: viewCheck.error, code: viewCheck.code },
+            { status: viewCheck.status, headers: { "Cache-Control": "no-store" } },
+          ),
+        ),
+      };
+    }
+    if (viewCheck.activeSession) {
+      return {
+        ok: false,
+        response: applyCookies(
+          NextResponse.json(
+            {
+              error:
+                "Operator View As is strictly read-only. Mutations and exports are blocked.",
+              code: "view_as_read_only",
+            },
+            { status: 403, headers: { "Cache-Control": "no-store" } },
+          ),
+        ),
+      };
+    }
   }
 
   // Admin role ALWAYS requires aal2 MFA across all admin actions.

@@ -497,6 +497,51 @@ async function deliverClaimedOutboxRow(
     return "failed";
   }
 
+  // Recheck canonical operational lifecycle right before provider send (preserving rsvp_cancelled).
+  if (outboxKind !== "rsvp_cancelled") {
+    const { data: liveOrg } = await admin
+      .from("orgs")
+      .select("status, paused_at, suspended_at, deleted_at")
+      .eq("id", row.org_id)
+      .maybeSingle();
+    if (
+      !liveOrg ||
+      liveOrg.status !== "active" ||
+      liveOrg.paused_at !== null ||
+      liveOrg.suspended_at !== null ||
+      liveOrg.deleted_at !== null
+    ) {
+      await admin
+        .from("email_outbox")
+        .update({
+          status: "cancelled",
+          last_error: "org_not_operational",
+          claim_expires_at: null,
+        })
+        .eq("id", row.id);
+      return "failed";
+    }
+  }
+
+  // Reserve durable global/org transactional email quota before contacting provider.
+  const { data: quotaRes } = await admin.rpc("reserve_email_quota_for_outbox", {
+    p_org_id: row.org_id,
+    p_outbox_id: row.id,
+    p_email_class: "transactional",
+  });
+  if ((quotaRes as { allowed?: boolean } | null)?.allowed !== true) {
+    await admin
+      .from("email_outbox")
+      .update({
+        status: "pending",
+        attempt_count: Math.max(0, row.attempt_count - 1),
+        last_error: "quota_deferred",
+        claim_expires_at: null,
+      })
+      .eq("id", row.id);
+    return "failed";
+  }
+
   const sendResult = await sendSingleEmail({
     idempotencyKey: `outbox-${row.id}`,
     apiKey: options.apiKey,
@@ -505,6 +550,10 @@ async function deliverClaimedOutboxRow(
   });
 
   if (sendResult.ok) {
+    await admin.rpc("finalize_email_quota_reservation", {
+      p_outbox_id: row.id,
+      p_outcome: "sent",
+    });
     // Always transition status = 'sent' BEFORE inserting into notification_log.
     await admin
       .from("email_outbox")

@@ -14,6 +14,7 @@ import {
   getClientIp,
   getTurnstileRemoteIp,
 } from "@/lib/rate-limit";
+import { resolveExpectedTurnstileHostname } from "@/lib/security/subdomain";
 import type { Json } from "@/lib/supabase/database.types";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { deriveVersionedToken } from "@/lib/tokens";
@@ -75,12 +76,11 @@ export async function POST(
   }
 
   const env = getServerEnv();
-  let expectedHostname: string | undefined;
-  try {
-    expectedHostname = new URL(env.APP_BASE_URL).hostname;
-  } catch {
-    expectedHostname = undefined;
-  }
+  const expectedHostname = resolveExpectedTurnstileHostname(request, {
+    surface: "public_org",
+    orgSlug,
+    appBaseUrl: env.APP_BASE_URL,
+  });
 
   const clientIp = getClientIp(request);
   const turnstile = await verifyTurnstileToken({

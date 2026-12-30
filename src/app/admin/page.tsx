@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Operator Console",
@@ -18,12 +18,11 @@ export default async function AdminPage() {
   const supabase = await createSupabaseServerClient();
   const auth = await resolveAuthState(supabase);
 
-  if (!auth) {
-    redirect("/login?next=/admin");
+  // Stealth /admin: unauthenticated and non-platform-admin callers get identical 404.
+  if (!auth || !auth.isPlatformAdmin) {
+    notFound();
   }
-  if (!auth.isPlatformAdmin) {
-    redirect("/app");
-  }
+  // Verified platform_admin at aal1 steps up cleanly via /mfa/verify.
   if (auth.aal !== "aal2") {
     redirect(mfaRedirectPath(auth, "/admin"));
   }

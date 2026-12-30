@@ -20,9 +20,20 @@ export const RESERVED_ORG_SLUGS = new Set([
   "_next",
   "robots",
   "sitemap",
+  "www",
+  "mail",
+  "me",
+  "docs",
+  "contact",
+  "privacy",
+  "terms",
+  "h",
+  "taro",
+  "request-access",
+  "get-started",
 ]);
 
-const SLUG_FORMAT_REGEX = /^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])$/;
+const SLUG_FORMAT_REGEX = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
 const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 const TOTP_CODE_REGEX = /^\d{6}$/;
 
@@ -34,10 +45,13 @@ export const orgSlugSchema = z
   .toLowerCase()
   .regex(
     SLUG_FORMAT_REGEX,
-    "Slug must be 3–50 lowercase alphanumeric characters or hyphens, starting and ending with a letter or digit",
+    "Handle must be 3–63 lowercase letters, digits, or hyphens, starting and ending with a letter or digit.",
   )
+  .refine((slug) => !slug.startsWith("xn--"), {
+    message: "This handle format is not allowed.",
+  })
   .refine((slug) => !RESERVED_ORG_SLUGS.has(slug), {
-    message: "This slug is reserved and cannot be used",
+    message: "This handle is reserved and cannot be used.",
   });
 
 export const brandColorSchema = z
@@ -162,7 +176,8 @@ export const updateOrgStatusSchema = z.object({
 });
 
 /**
- * Accepts only same-origin relative paths (prevents open redirects).
+ * Accepts only strict normalized same-origin relative paths (prevents open redirects,
+ * protocol-relative URLs, backslash bypasses, and percent-encoded separator tricks).
  */
 export function sanitizeNextPath(
   raw: string | null | undefined,
@@ -175,10 +190,23 @@ export function sanitizeNextPath(
   if (
     !trimmed.startsWith("/") ||
     trimmed.startsWith("//") ||
-    trimmed.startsWith("/\\") ||
-    /[\r\n\t]/.test(trimmed)
+    trimmed.includes("\\") ||
+    /[\x00-\x1f\x7f]/.test(trimmed) ||
+    /%2f|%5c/i.test(trimmed)
   ) {
     return fallback;
   }
-  return trimmed;
+  try {
+    const parsed = new URL(trimmed, "https://taro.invalid");
+    if (
+      parsed.origin !== "https://taro.invalid" ||
+      !parsed.pathname.startsWith("/") ||
+      parsed.pathname.startsWith("//")
+    ) {
+      return fallback;
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return fallback;
+  }
 }

@@ -91,6 +91,11 @@ export async function POST(
         NextResponse.json({ error: err.message, code: "already_member" }, { status: 409 }),
       );
     }
+    if (err instanceof Error && err.name === "InviteQuotaExceededError") {
+      return guard.applyCookies(
+        NextResponse.json({ error: err.message, code: "quota_exceeded" }, { status: 429 }),
+      );
+    }
     const mapped = humanizeApiError(err, {
       route: "POST /api/orgs/[orgSlug]/members",
       fallbackMessage: "We couldn't send that invitation right now. Please try again.",

@@ -1356,7 +1356,55 @@ export async function processBroadcastSends(
         continue;
       }
 
-      // 4. Send via Resend with Idempotency-Key: broadcast-send:<id>
+      // 4. Recheck operational org lifecycle right before provider call.
+      const { data: liveOrg } = await admin
+        .from("orgs")
+        .select("status, paused_at, suspended_at, deleted_at")
+        .eq("id", send.org_id)
+        .maybeSingle();
+      if (
+        !liveOrg ||
+        liveOrg.status !== "active" ||
+        liveOrg.paused_at !== null ||
+        liveOrg.suspended_at !== null ||
+        liveOrg.deleted_at !== null
+      ) {
+        await admin
+          .from("broadcast_sends")
+          .update({
+            status: "cancelled",
+            claim_expires_at: null,
+            last_error: "org_not_operational",
+          })
+          .eq("id", send.id)
+          .eq("status", "processing");
+        summary.cancelled += 1;
+        continue;
+      }
+
+      // 5. Reserve durable global/org broadcast quota before contacting provider.
+      const { data: qRes } = await admin.rpc("reserve_email_quota_for_outbox", {
+        p_org_id: send.org_id,
+        p_outbox_id: send.id,
+        p_email_class: "broadcast",
+      });
+      if ((qRes as { allowed?: boolean } | null)?.allowed !== true) {
+        await admin
+          .from("broadcast_sends")
+          .update({
+            status: "pending",
+            claim_expires_at: null,
+            attempt_count: Math.max(0, send.attempt_count - 1),
+            next_attempt_at: new Date(Date.now() + 3600_000).toISOString(),
+            last_error: "quota_deferred",
+          })
+          .eq("id", send.id)
+          .eq("status", "processing");
+        summary.deferred += 1;
+        continue;
+      }
+
+      // 6. Send via Resend with Idempotency-Key: broadcast-send:<id>
       const sendRes = await sendSingleEmail({
         email: freeze.payload,
         idempotencyKey: `broadcast-send:${send.id}`,
@@ -1365,6 +1413,10 @@ export async function processBroadcastSends(
       });
 
       if (sendRes.ok) {
+        await admin.rpc("finalize_email_quota_reservation", {
+          p_outbox_id: send.id,
+          p_outcome: "sent",
+        });
         const { data: sentRow } = await admin
           .from("broadcast_sends")
           .update({
