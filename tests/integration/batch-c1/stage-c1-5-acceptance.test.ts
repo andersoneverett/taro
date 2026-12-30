@@ -322,6 +322,8 @@ describe("Batch C1 Stage C1-5: Final Acceptance & Regression Assertions", () => 
         "address_public",
         "host_name",
         "created_at",
+        "series_id",
+        "occurrence_index",
       ]);
       expect(colsByView.public_shifts).toEqual([
         "id",
@@ -332,6 +334,8 @@ describe("Batch C1 Stage C1-5: Final Acceptance & Regression Assertions", () => 
         "capacity",
         "status",
         "taken_spots",
+        "waitlist_enabled",
+        "has_waitlist",
       ]);
     });
   });

@@ -6,7 +6,7 @@
 
 ---
 
-## Shipped on `main` (15 Migrations · 38 Public Tables · 77 `SECURITY DEFINER` RPCs · 76 Test Files / 293 Tests)
+## Shipped on `main` (16 Migrations · 41 Public Tables · 92 `SECURITY DEFINER` RPCs · 83 Test Files / 321 Tests)
 
 ### V0.1 — Multi-Tenant Foundation (Complete)
 - Multi-tenant Next.js + Supabase Postgres architecture with strict RLS, zero client-side DB writes (`service_role`-only `SECURITY DEFINER` RPCs), and immutable `audit_log`.
@@ -51,6 +51,13 @@
 - **Supporter Self-Service (`/app/[orgSlug]/me`):** Allowlisted profile expansion (`phone`, `preferred_language`, `availability`, `interests`, `preferred_contact_method`, independent `reminders_opt_out` & `broadcast_opt_out` toggles with explicit consent copy), `bad_phone` reset only on actual E.164 change, and upcoming confirmed RSVP cancel / reschedule with sibling active shift picker and ICS `CANCEL` / `REQUEST` outbox delivery.
 - Governing spec: [`docs/batch-c3a-import-dedupe-broadcast-self-service-spec.md`](docs/batch-c3a-import-dedupe-broadcast-self-service-spec.md)
 
+### Batch C3b — Mobilize/MyCampaign Parity & Free CSV Bridges (Complete)
+- **Recurring Events & Shift Waitlists (`event_series`, `shift_waitlist_entries`):** Weekly/biweekly/monthly series (`2..26` occurrences, DST validation, 6-month horizon, idempotent `client_request_id`, detach on individual edits, update/cancel future unstarted events); FIFO shift waitlists with boolean `has_waitlist` on `public_shifts` (never exact counts), anti-line-jumping (`409 shift_waitlist_active`), automatic FIFO promotion on cancel/reschedule/capacity-increase/merge with `waitlist_joined` & `waitlist_promoted` (ICS `REQUEST`) emails, and pre-RSVP waitlist closure on cancellation.
+- **Volunteer Host Flow (`event_hosts`, `/h/[token]`):** One-time raw host check-in links (`Referrer-Policy: no-referrer`, `Cache-Control: no-store`, key-version gated, zero third-party scripts), minimal PII roster (no email/phone/notes/cancelled RSVPs), mobile check-in, idempotent walk-in drawer (zero overwrite on existing email), printable sign-in sheet, and offline SVG QR code pointing strictly to the public volunteer event URL.
+- **Organizing CRM Beef-Up:** Single-pass engagement ladder (`new`, `signed_up`, `active`, `core_leader`, `lapsed`), lightweight follow-up dates (`next_follow_up_at`, Platform-Admin-redacted `next_follow_up_note`), overdue/today/upcoming/all Follow-Up Queue, `Log Touch + Set Follow-Up` form, idempotent 1-click starter segments, all-or-nothing bulk actions (`add_tags`/`remove_tags`/`assign_owner`/`set_follow_up`, up to 500 people, 20-tag cap rollback), and `Copy personal text` / `Open in Mail` helpers.
+- **Evergreen `/[orgSlug]/join`, Personal Share Kit & CSV Bridges:** Turnstile-verified `/join` form with honeypot, dual rate limits, anti-enumeration zero-mutation on existing email, and `join_welcome` outbox drain for net-new supporters; `/app/[orgSlug]/me` Personal Share Kit (lazy `referral_code`, Hub/Join links, offline SVG QR code, aggregate `recruited_count` only — zero peer PII); formula-safe `people.csv` (Standard + Action Network excluding DNC and mapping `broadcast_opt_out` → `unsubscribed`, `bad_email` → `bounced`) and `roster.csv` exports (Platform Admin flat-denied `403`, PII-free `people.exported` audit log); and Action Network CSV import aliases preserving one-way opt-out/`bad_email` flags.
+- Governing spec: [`docs/batch-c3b-events-crm-acquisition-spec.md`](docs/batch-c3b-events-crm-acquisition-spec.md)
+
 ### Smoke-Test Fix Sweep & Security/Efficiency Audit (Complete — `d282fab`)
 - **Smoke-Test Fix Sweep (Stages 1–10):** Public Turnstile resilience and future-shift filtering, human error contract and shared label maps, two-step destructive confirmations, per-route loading/error states, Taro brand/contrast overhaul, `/request-access` homepage conversion, list-first screens with search/pagination, read-only Platform Admin mode, dirty-state save patterns and email preview/test-send, and metadata/polish sweep.
   - Governing spec: [`docs/taro-smoke-test-fix-spec.md`](docs/taro-smoke-test-fix-spec.md)
@@ -70,17 +77,14 @@ Every batch from C1.5 onward enforces five schema-level habits so historical dat
 
 ## Active & Upcoming Batches (Strictly Linear on `main`)
 
-### 1. Batch C3b — Mobilize/MyCampaign Parity & Free CSV Bridges (Next)
-- Recurring events, shift waitlists, volunteer host flow + Personal Share Kit (`/me`), funnel reporting, evergreen `/[orgSlug]/join` volunteer signup form, general saved-segment & event-roster CSV exports + free CSV import/export bridges for Action Network and Scale to Win (STW), lightweight organizer follow-up dates (`next_follow_up_at`), and public org event hub filters + printable/QR check-in.
-
-### 2. Free-Beta Essentials (No Pricing Gate / No Stripe Yet)
+### 1. Batch C3c — Free-Beta Essentials (Next)
 - Self-serve/invite signup, onboarding, final `/privacy` & `/terms`, workspace export/pause/delete, and per-workspace broadcast caps (keeping beta 100% free before turning on commercial billing).
 
-### 3. Free Beta & Batch B — Voter-Universe Phonebanking & Field Experiments
+### 2. Free Beta & Batch B — Voter-Universe Phonebanking & Field Experiments
 - 5–10 grassroots campaigns in free beta + voter-file phonebanking and single-blind GOTV experiment seam.
 - Separate voter universe tables (never mixed into `people`), VAN round-trip & retention compliance, address householding & suppression, branching versioned scripts & Training Mode, zero-VoIP mobile caller UX & QR pairing, vote plan / ballot chase / GOTV relational checklist, QA signals & Win Plan auto-feed, and pre-treatment `experiment_assignments` export straight into local R.
 
-### 4. Full Launch & Post-Pricing
+### 3. Full Launch & Post-Pricing
 - Stripe billing ($50/mo Supported), SMS, and API-level integrations (Action Network API, Scale to Win API, VAN round-trip, optional Google Workspace connectors).
 
 ---
