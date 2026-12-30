@@ -10,15 +10,15 @@ import {
 } from "@/lib/validation/org";
 
 describe("Stage 2 org validation schemas", () => {
-  it("accepts valid slugs and rejects invalid formats and all 18 reserved slugs", () => {
+  it("accepts valid slugs and rejects invalid formats and all reserved slugs", () => {
     expect(orgSlugSchema.parse("maple-valley")).toBe("maple-valley");
     expect(orgSlugSchema.parse("  Ward-4-Coalition  ")).toBe("ward-4-coalition");
 
-    for (const bad of ["a", "-lead", "trail-", "has space", "has_underscore", "a".repeat(51)]) {
+    for (const bad of ["a", "-lead", "trail-", "has space", "has_underscore", "xn--puny", "a".repeat(64)]) {
       expect(orgSlugSchema.safeParse(bad).success, `should reject ${bad}`).toBe(false);
     }
 
-    expect(RESERVED_ORG_SLUGS.size).toBe(18);
+    expect(RESERVED_ORG_SLUGS.size).toBe(29);
     for (const reserved of RESERVED_ORG_SLUGS) {
       expect(
         orgSlugSchema.safeParse(reserved).success,

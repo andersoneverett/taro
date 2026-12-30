@@ -43,6 +43,7 @@ export function OrgSettingsForm({
     initial.mailing_address ?? "",
   );
   const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,7 +53,65 @@ export function OrgSettingsForm({
   const previewInk = getContrastInk(previewColor);
   const surfaceContrast = validHex ? getContrastRatio(normalizedColor, "#FFFFFF") : null;
   const meetsContrastFloor = validHex && hasAccessibleBrandSurfaceContrast(normalizedColor);
-  const validLogoUrl = logoUrl.trim().startsWith("https://") ? logoUrl.trim() : null;
+  const validLogoUrl =
+    logoUrl.trim().startsWith("https://") ||
+    logoUrl.trim().startsWith("http://127.0.0.1:") ||
+    logoUrl.trim().startsWith("http://localhost:")
+      ? logoUrl.trim()
+      : null;
+
+  async function handleLogoUpload(file: File) {
+    if (isReadOnly) return;
+    setUploadingLogo(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch(
+        `/api/orgs/${encodeURIComponent(orgSlug)}/settings/logo`,
+        {
+          method: "POST",
+          body: form,
+        },
+      );
+      const data = (await res.json()) as { logo_url?: string; error?: string };
+      if (!res.ok || !data.logo_url) {
+        setError(data.error ?? "Could not upload logo.");
+        return;
+      }
+      setLogoUrl(data.logo_url);
+      setFeedback("Workspace logo uploaded.");
+    } catch {
+      setError("Network error while uploading logo.");
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
+
+  async function handleLogoRemove() {
+    if (isReadOnly) return;
+    setUploadingLogo(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(
+        `/api/orgs/${encodeURIComponent(orgSlug)}/settings/logo`,
+        { method: "DELETE" },
+      );
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Could not remove logo.");
+        return;
+      }
+      setLogoUrl("");
+      setFeedback("Workspace logo removed.");
+    } catch {
+      setError("Network error while removing logo.");
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -79,7 +138,6 @@ export function OrgSettingsForm({
           brand_color: normalizedColor,
           timezone,
           contact_email: contactEmail,
-          logo_url: logoUrl || null,
           external_donate_url: donateUrl || null,
           paid_for_by: paidForBy.trim() || null,
           mailing_address: mailingAddress.trim() || null,
@@ -256,22 +314,39 @@ export function OrgSettingsForm({
       </div>
       <div>
         <label
-          htmlFor="settings-logo-url"
+          htmlFor="settings-logo-file"
           className="block text-xs font-semibold text-[var(--brand-ink)]"
         >
-          Logo URL (https://)
+          Workspace Logo
         </label>
-        <input
-          id="settings-logo-url"
-          type="url"
-          disabled={isReadOnly}
-          value={logoUrl}
-          onChange={(e) => setLogoUrl(e.target.value)}
-          placeholder="https://example.org/logo.png"
-          className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
-        />
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <input
+            id="settings-logo-file"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            disabled={isReadOnly || uploadingLogo}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                void handleLogoUpload(file);
+              }
+              e.target.value = "";
+            }}
+            className="block w-full text-xs text-[var(--brand-muted)] file:mr-3 file:rounded-lg file:border file:border-[var(--brand-border-strong)] file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[var(--brand-ink)] hover:file:bg-[var(--brand-surface)] disabled:opacity-60"
+          />
+          {logoUrl ? (
+            <button
+              type="button"
+              disabled={isReadOnly || uploadingLogo}
+              onClick={handleLogoRemove}
+              className="inline-flex min-h-[34px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-red-800 hover:bg-red-50 disabled:opacity-60"
+            >
+              {uploadingLogo ? "Updating..." : "Remove logo"}
+            </button>
+          ) : null}
+        </div>
         <p className="mt-1 text-xs text-[var(--brand-muted)]">
-          Displayed in the portal header and your public event pages.
+          JPEG, PNG, or WebP. Automatically resized and stripped of metadata.
         </p>
       </div>
       <div>
@@ -360,7 +435,7 @@ export function OrgSettingsForm({
           <button
             type="submit"
             disabled={isReadOnly || saving || (validHex && !meetsContrastFloor)}
-            className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--brand-primary)] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-60"
+            className="inline-flex min-h-[42px] items-center rounded-lg bg-[var(--brand-primary)] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-60"
           >
             {saving ? "Saving..." : "Save Settings"}
           </button>

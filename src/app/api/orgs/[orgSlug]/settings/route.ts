@@ -47,13 +47,21 @@ export async function PATCH(
   }
 
   const admin = createSupabaseAdminClient();
+  const { data: existingOrg } = await admin
+    .from("orgs")
+    .select("logo_url")
+    .eq("id", guard.org.id)
+    .maybeSingle();
+
   const { data: updatedOrg, error: orgError } = await admin
     .from("orgs")
     .update({
       name: parsed.data.name,
       brand_color: parsed.data.brand_color,
       timezone: parsed.data.timezone,
-      logo_url: parsed.data.logo_url,
+      ...(parsed.data.logo_url !== undefined
+        ? { logo_url: parsed.data.logo_url }
+        : { logo_url: existingOrg?.logo_url ?? null }),
       external_donate_url: parsed.data.external_donate_url,
     })
     .eq("id", guard.org.id)
@@ -84,7 +92,7 @@ export async function PATCH(
     "name",
     "brand_color",
     "timezone",
-    "logo_url",
+    ...(parsed.data.logo_url !== undefined ? ["logo_url"] : []),
     "external_donate_url",
     "contact_email",
   ];

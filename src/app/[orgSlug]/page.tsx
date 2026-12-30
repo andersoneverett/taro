@@ -62,6 +62,8 @@ export default async function PublicOrgPage({
   const { orgSlug } = await params;
   const sp = searchParams ? await searchParams : {};
   const attrSuffix = buildAttributionQuerySuffix(sp);
+  const rawTag = sp.tag;
+  const initialTag = (Array.isArray(rawTag) ? rawTag[0] : rawTag)?.trim().toLowerCase() ?? "";
   const data = await loadPublicOrgPageData(orgSlug);
   if (!data) {
     notFound();
@@ -183,6 +185,7 @@ export default async function PublicOrgPage({
             headerInk={headerInk}
             attrSuffix={attrSuffix}
             events={events}
+            initialTag={initialTag}
           />
         )}
 

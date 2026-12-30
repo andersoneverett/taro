@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 export const metadata: Metadata = {
@@ -56,17 +57,47 @@ export default async function WinPlanPage({ params }: WinPlanPageProps) {
   const wp = await loadWinPlanDashboardData(org.id, auth.userId);
 
   return (
-    <WinPlanClient
-      orgSlug={org.slug}
-      orgTimezone={org.timezone}
-      isSuspended={org.status !== "active"}
-      canEdit={canEdit}
-      initialIsDefault={wp.isDefault}
-      initialTodayDate={wp.todayDate}
-      initialSettings={wp.settings}
-      initialTotals={wp.totals}
-      initialCalibrationTotals={wp.calibrationTotals}
-      initialRolling14d={wp.rolling14d}
-    />
+    <div className="space-y-6">
+      <WinPlanClient
+        orgSlug={org.slug}
+        orgTimezone={org.timezone}
+        isSuspended={org.status !== "active"}
+        canEdit={canEdit}
+        initialIsDefault={wp.isDefault}
+        initialTodayDate={wp.todayDate}
+        initialSettings={wp.settings}
+        initialTotals={wp.totals}
+        initialCalibrationTotals={wp.calibrationTotals}
+        initialRolling14d={wp.rolling14d}
+      />
+
+      <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-[var(--brand-ink)]">
+              Field Log &amp; Shift Debriefs
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
+              Track door knocks, call attempts, and organizer notes alongside
+              your Win Plan. These records connect to Batch B Voter Outreach.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/app/${org.slug}/field-log`}
+              className="inline-flex min-h-[36px] items-center rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+            >
+              Open Field Log
+            </Link>
+            <Link
+              href={`/app/${org.slug}/field-log?tab=debriefs`}
+              className="inline-flex min-h-[36px] items-center rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+            >
+              Shift Debriefs
+            </Link>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }

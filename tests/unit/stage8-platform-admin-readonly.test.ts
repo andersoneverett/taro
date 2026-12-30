@@ -70,11 +70,12 @@ describe("Stage 8 — Platform-admin read-only model, nav consistency, and Opera
     expect(emailTplApi).not.toContain("requireOrgRoleOrPlatformAdmin");
   });
 
-  it("provides consistent Emails and Events navigation across roles and unifies Operator Console naming", () => {
+  it("provides consistent Emails and Events navigation across roles, keeps zero /admin links in organizer shell, and unifies Operator Console naming", () => {
     const nav = readFile("src/components/org-shell-nav.tsx");
-    expect(nav).toContain("label: \"Emails\"");
-    expect(nav).toContain("label: \"Events\"");
-    expect(nav).toContain("Operator Console");
+    expect(nav).toContain('label: "Emails"');
+    expect(nav).toContain('label: "Events"');
+    expect(nav).not.toContain("/admin");
+    expect(nav).not.toContain("Operator Console");
     expect(nav).not.toContain(">Platform Admin<");
 
     const adminPage = readFile("src/app/admin/page.tsx");

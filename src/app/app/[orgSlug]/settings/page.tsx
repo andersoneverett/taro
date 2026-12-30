@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "Workspace Settings",
 };
 import { OrgSettingsForm } from "@/components/org-settings-form";
+import { WorkspaceOperationsCard } from "@/components/workspace-operations-card";
 import { mfaRedirectPath, resolveAuthState } from "@/lib/auth/guards";
 import {
   createSupabaseAdminClient,
@@ -30,7 +31,7 @@ export default async function OrgSettingsPage({
   const { data: org } = await admin
     .from("orgs")
     .select(
-      "id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, org_private_settings(contact_email, mailing_address, paid_for_by)",
+      "id, name, slug, brand_color, timezone, logo_url, external_donate_url, status, has_sample_data, purge_after, org_private_settings(contact_email, mailing_address, paid_for_by)",
     )
     .eq("slug", orgSlug.toLowerCase())
     .maybeSingle();
@@ -56,8 +57,15 @@ export default async function OrgSettingsPage({
     ? org.org_private_settings[0]
     : org.org_private_settings;
 
+  const normalizedStatus: "active" | "paused" | "suspended" | "deleted" =
+    org.status === "paused" ||
+    org.status === "suspended" ||
+    org.status === "deleted"
+      ? org.status
+      : "active";
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <nav
         aria-label="Settings sections"
         className="flex items-center gap-2 border-b border-[var(--brand-border)] pb-3"
@@ -92,7 +100,7 @@ export default async function OrgSettingsPage({
             <Link
               href={`/${org.slug}`}
               target="_blank"
-              className="inline-flex min-h-[42px] items-center rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+              className="inline-flex min-h-[40px] items-center rounded-lg border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
             >
               Preview Public Page ↗
             </Link>
@@ -114,6 +122,14 @@ export default async function OrgSettingsPage({
           }}
         />
       </section>
+
+      <WorkspaceOperationsCard
+        orgSlug={org.slug}
+        orgStatus={normalizedStatus}
+        hasSampleData={Boolean(org.has_sample_data)}
+        purgeAfter={org.purge_after ?? null}
+        isReadOnlyPlatformAdmin={isReadOnlyPlatformAdmin}
+      />
     </div>
   );
 }

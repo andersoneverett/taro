@@ -56,6 +56,15 @@ export default async function OrgDashboardLayout({
         ? "platform_admin"
         : "supporter";
 
+  const supporterWorkspaces =
+    displayRole === "supporter"
+      ? auth.personAccounts
+          .filter((pa) => pa.org.status === "active")
+          .map((pa) => ({ slug: pa.org.slug, name: pa.org.name }))
+      : [];
+
+  const isSidebarLayout = displayRole !== "supporter";
+
   return (
     <div className="min-h-screen bg-[var(--brand-canvas)]">
       <OrgShellNav
@@ -64,33 +73,37 @@ export default async function OrgDashboardLayout({
         brandColor={org.brand_color}
         logoUrl={org.logo_url}
         role={displayRole}
-        isPlatformAdmin={displayRole !== "supporter" && auth.isPlatformAdmin}
+        supporterWorkspaces={supporterWorkspaces}
       />
 
-      {displayRole === "platform_admin" ? (
-        <div
-          role="status"
-          className="border-b border-[var(--brand-border)] bg-[var(--brand-surface)] px-6 py-2.5 text-center text-sm font-medium text-[var(--brand-ink)]"
-        >
-          Viewing in read-only Platform Admin mode. Join this workspace as a
-          member to make changes.
-        </div>
-      ) : null}
+      <div className={isSidebarLayout ? "lg:pl-[220px]" : ""}>
+        {displayRole === "platform_admin" ? (
+          <div
+            role="status"
+            className="border-b border-[var(--brand-border)] bg-[var(--brand-surface)] px-6 py-2.5 text-center text-sm font-medium text-[var(--brand-ink)]"
+          >
+            Viewing in read-only Platform Admin mode. Join this workspace as a
+            member to make changes.
+          </div>
+        ) : null}
 
-      {org.status === "suspended" && displayRole !== "supporter" ? (
-        <div
-          role="alert"
-          className="border-b border-amber-300 bg-amber-50 px-6 py-3 text-center text-sm font-medium text-amber-950"
-        >
-          This workspace is currently suspended and read-only. Changes to
-          events, shifts, check-ins, Win Plan, field logs, debriefs, calling
-          sessions and scripts, supporters, email settings and templates,
-          workspace settings, and team memberships are disabled (admins may
-          still export CSV data).
-        </div>
-      ) : null}
+        {org.status !== "active" && displayRole !== "supporter" ? (
+          <div
+            role="alert"
+            className="border-b border-amber-300 bg-amber-50 px-6 py-3 text-center text-sm font-medium text-amber-950"
+          >
+            {org.status === "paused"
+              ? "This workspace is currently paused and read-only. Queued emails are canceled and public signups are disabled until an admin resumes the workspace."
+              : org.status === "deleted"
+                ? "This workspace is scheduled for deletion and is read-only. Contact support if you need help."
+                : "This workspace is currently suspended and read-only. Changes to events, shifts, check-ins, Win Plan, field logs, debriefs, calling sessions and scripts, supporters, email settings and templates, workspace settings, and team memberships are disabled (admins may still export data)."}
+          </div>
+        ) : null}
 
-      <main className="mx-auto max-w-5xl px-6 py-8">{children}</main>
+        <main className="mx-auto max-w-5xl px-4 py-7 sm:px-6 lg:px-8">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

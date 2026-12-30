@@ -90,7 +90,7 @@ export function LoginForm({ initialError }: LoginFormProps) {
       <button
         type="submit"
         disabled={submitting}
-        className="w-full rounded-lg bg-[var(--brand-primary)] px-4 py-3 text-base font-semibold text-white transition-colors hover:bg-[var(--brand-primary-hover)] disabled:opacity-60"
+        className="w-full rounded-full bg-[var(--brand-primary)] px-5 py-3 text-base font-semibold text-white transition-colors hover:bg-[var(--brand-primary-hover)] disabled:opacity-60"
       >
         {submitting ? "Sending link..." : "Email me a sign-in link"}
       </button>

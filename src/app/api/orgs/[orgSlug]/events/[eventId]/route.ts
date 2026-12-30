@@ -30,7 +30,7 @@ export async function GET(
   const { data: event, error } = await admin
     .from("events")
     .select(
-      "id, org_id, created_by, series_id, occurrence_index, series_detached_at, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name, created_at, updated_at, event_private_details(join_url), shifts(id, event_id, org_id, starts_at, ends_at, capacity, waitlist_enabled, status, sequence, created_at)",
+      "id, org_id, created_by, series_id, occurrence_index, series_detached_at, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name, hero_image_url, accessibility_flags, accessibility_note, event_tags, created_at, updated_at, event_private_details(join_url), shifts(id, event_id, org_id, starts_at, ends_at, capacity, waitlist_enabled, status, sequence, created_at)",
     )
     .eq("id", eventId)
     .eq("org_id", guard.org.id)
@@ -71,6 +71,10 @@ export async function GET(
           visibility: event.visibility,
           status: event.status,
           host_name: event.host_name,
+          hero_image_url: event.hero_image_url ?? null,
+          accessibility_flags: event.accessibility_flags ?? [],
+          accessibility_note: event.accessibility_note ?? null,
+          event_tags: event.event_tags ?? [],
           created_at: event.created_at,
           updated_at: event.updated_at,
           shifts: sortedShifts,
@@ -124,7 +128,7 @@ export async function PATCH(
   const { data: existing } = await admin
     .from("events")
     .select(
-      "id, org_id, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name, event_private_details(join_url)",
+      "id, org_id, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name, accessibility_flags, accessibility_note, event_tags, event_private_details(join_url)",
     )
     .eq("id", eventId)
     .eq("org_id", guard.org.id)
@@ -217,11 +221,23 @@ export async function PATCH(
         parsed.data.host_name !== undefined
           ? parsed.data.host_name
           : existing.host_name,
+      accessibility_flags:
+        parsed.data.accessibility_flags !== undefined
+          ? parsed.data.accessibility_flags
+          : (existing.accessibility_flags ?? []),
+      accessibility_note:
+        parsed.data.accessibility_note !== undefined
+          ? parsed.data.accessibility_note
+          : existing.accessibility_note,
+      event_tags:
+        parsed.data.event_tags !== undefined
+          ? parsed.data.event_tags
+          : (existing.event_tags ?? []),
     })
     .eq("id", existing.id)
     .eq("org_id", guard.org.id)
     .select(
-      "id, org_id, created_by, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name, created_at, updated_at",
+      "id, org_id, created_by, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name, hero_image_url, accessibility_flags, accessibility_note, event_tags, created_at, updated_at",
     )
     .single();
 

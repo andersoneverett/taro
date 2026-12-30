@@ -54,7 +54,6 @@ function renderHtmlPage(bodyContent: string): string {
         ${bodyContent}
       </div>
     </main>
-    <p style="margin:20px 0 0;font-size:12px;color:#544A66;text-align:center;">Protected against automated email link scanners · Powered by Taro</p>
   </body>
 </html>`;
 }
@@ -134,7 +133,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       <p style="margin:0 0 20px;line-height:1.5;color:#544A66;">
         This sign-in or invitation link is missing required parameters or is malformed.
       </p>
-      <a href="/login" style="display:inline-block;background:#5B3E8C;color:#FFFFFF;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;">
+      <a href="/login" style="display:inline-block;background:#5B3E8C;color:#FFFFFF;text-decoration:none;padding:12px 24px;border-radius:9999px;font-weight:600;">
         Return to Sign In
       </a>
     `);
@@ -165,7 +164,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       ${nextInput}
       <button
         type="submit"
-        style="width:100%;background:#5B3E8C;color:#FFFFFF;border:none;border-radius:8px;padding:14px 20px;font-size:16px;font-weight:600;cursor:pointer;"
+        style="width:100%;background:#5B3E8C;color:#FFFFFF;border:none;border-radius:9999px;padding:14px 20px;font-size:16px;font-weight:600;cursor:pointer;"
       >
         Continue to Sign In
       </button>

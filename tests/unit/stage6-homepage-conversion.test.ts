@@ -41,18 +41,19 @@ describe("Stage 6 — Homepage conversion, request-access, demo link, and suppor
     ).toBe(false);
   });
 
-  it("homepage leads with Request access, links hero example card to demo org, has sticky header and legal footer links", () => {
+  it("homepage leads with Get started free, links hero example card to demo org, has sticky header, Docs, and legal footer links", () => {
     const home = readFile("src/app/page.tsx");
 
     expect(home).toContain("sticky top-0");
-    expect(home).toContain('href="/request-access"');
+    expect(home).toContain('href="/get-started"');
+    expect(home).toContain('href="/docs"');
+    expect(home).toContain('href="/contact"');
     expect(home).toContain('href="/maple-valley-neighbors"');
     expect(home).toContain('href="/privacy"');
     expect(home).toContain('href="/terms"');
     expect(home).toContain("City council and school board races");
-    expect(home).toContain("Supporter CRM");
-    expect(home).toContain("Call Time");
-    expect(home).toContain("Invite-only pilot access");
+    expect(home).toContain("Follow-up queue & CRM");
+    expect(home).toContain("Free open beta");
   });
 
   it("provides /request-access, /privacy, /terms, and /api/public/request-access routes", () => {
@@ -67,16 +68,19 @@ describe("Stage 6 — Homepage conversion, request-access, demo link, and suppor
     }
   });
 
-  it("wires demo RSVP notice and supporter-access UI entry points on /login and public org page", () => {
+  it("wires demo RSVP notice and split /login & /me entry points", () => {
     const rsvpForm = readFile("src/components/public-rsvp-form.tsx");
     const loginPage = readFile("src/app/login/page.tsx");
+    const mePage = readFile("src/app/me/page.tsx");
     const publicOrgPage = readFile("src/app/[orgSlug]/page.tsx");
 
     expect(rsvpForm).toContain("Demo — RSVPs are not saved");
     expect(rsvpForm).toContain("disabled={submitting || isDemo}");
-    expect(loginPage).toContain("Back to Taro home");
-    expect(loginPage).toContain("SupporterAccessForm");
+    expect(loginPage).toContain("Back to Taro");
+    expect(loginPage).not.toContain("SupporterAccessForm");
+    expect(loginPage).toContain('href="/me"');
     expect(loginPage).toContain('href="/privacy"');
+    expect(mePage).toContain("MeLoginForm");
     expect(publicOrgPage).toContain("SupporterAccessForm");
   });
 });

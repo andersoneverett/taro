@@ -106,7 +106,7 @@ export const loadPublicOrgPageData = cache(
     const { data: eventRows, error: eventsError } = await anon
       .from("public_events")
       .select(
-        "id, org_id, title, event_type, location_type, address_text, address_public, host_name, series_id, occurrence_index, created_at",
+        "id, org_id, title, event_type, location_type, address_text, address_public, host_name, hero_image_url, event_tags, series_id, occurrence_index, created_at",
       )
       .eq("org_id", orgRow.id)
       .order("created_at", { ascending: false });
@@ -196,6 +196,8 @@ export const loadPublicOrgPageData = cache(
         address_text: e.address_public ? e.address_text : null,
         address_public: Boolean(e.address_public),
         host_name: e.host_name,
+        hero_image_url: e.hero_image_url ?? null,
+        event_tags: Array.isArray(e.event_tags) ? e.event_tags : [],
         series_id: e.series_id ?? null,
         occurrence_index: e.occurrence_index ?? null,
         shifts: shiftsByEvent.get(e.id) ?? [],
@@ -222,6 +224,10 @@ export interface PublicEventPageData {
     visibility: "public" | "unlisted";
     status: "published" | "cancelled";
     host_name: string | null;
+    hero_image_url: string | null;
+    accessibility_flags: string[];
+    accessibility_note: string | null;
+    event_tags: string[];
   };
   shifts: PublicShiftView[];
   queryError?: string | null;
@@ -269,7 +275,7 @@ export const loadPublicEventPageData = cache(
     const { data: event, error: eventError } = await admin
       .from("events")
       .select(
-        "id, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name",
+        "id, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name, hero_image_url, accessibility_flags, accessibility_note, event_tags",
       )
       .eq("id", eventId)
       .eq("org_id", org.id)
@@ -344,6 +350,12 @@ export const loadPublicEventPageData = cache(
           visibility: event.visibility as "public" | "unlisted",
           status: event.status as "published" | "cancelled",
           host_name: event.host_name,
+          hero_image_url: event.hero_image_url ?? null,
+          accessibility_flags: Array.isArray(event.accessibility_flags)
+            ? event.accessibility_flags
+            : [],
+          accessibility_note: event.accessibility_note ?? null,
+          event_tags: Array.isArray(event.event_tags) ? event.event_tags : [],
         },
         shifts: [],
         queryError: "Couldn't load available shifts right now.",
@@ -387,6 +399,12 @@ export const loadPublicEventPageData = cache(
         visibility: event.visibility as "public" | "unlisted",
         status: event.status as "published" | "cancelled",
         host_name: event.host_name,
+        hero_image_url: event.hero_image_url ?? null,
+        accessibility_flags: Array.isArray(event.accessibility_flags)
+          ? event.accessibility_flags
+          : [],
+        accessibility_note: event.accessibility_note ?? null,
+        event_tags: Array.isArray(event.event_tags) ? event.event_tags : [],
       },
       shifts: filterUpcomingPublicShifts(mappedShifts),
       queryError: null,

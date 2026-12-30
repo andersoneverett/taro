@@ -17,6 +17,8 @@ export interface PublicOrgEventCard {
   address_text: string | null;
   address_public: boolean;
   host_name: string | null;
+  hero_image_url?: string | null;
+  event_tags?: string[];
   series_id: string | null;
   occurrence_index: number | null;
   shifts: PublicShiftView[];

@@ -66,7 +66,7 @@ export default async function EventDetailPage({
     admin
       .from("events")
       .select(
-        "id, series_id, occurrence_index, series_detached_at, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name, event_private_details(join_url), shifts(id, starts_at, ends_at, capacity, waitlist_enabled, status, sequence)",
+        "id, series_id, occurrence_index, series_detached_at, title, description, event_type, location_type, address_text, address_public, visibility, status, host_name, hero_image_url, accessibility_flags, accessibility_note, event_tags, event_private_details(join_url), shifts(id, starts_at, ends_at, capacity, waitlist_enabled, status, sequence)",
       )
       .eq("id", eventId)
       .eq("org_id", org.id)
@@ -164,6 +164,12 @@ export default async function EventDetailPage({
         visibility: event.visibility as "public" | "unlisted",
         status: event.status as "draft" | "published" | "cancelled",
         host_name: event.host_name,
+        hero_image_url: event.hero_image_url ?? null,
+        accessibility_flags: Array.isArray(event.accessibility_flags)
+          ? event.accessibility_flags
+          : [],
+        accessibility_note: event.accessibility_note ?? null,
+        event_tags: Array.isArray(event.event_tags) ? event.event_tags : [],
         shifts: sortedShifts,
       }}
     />

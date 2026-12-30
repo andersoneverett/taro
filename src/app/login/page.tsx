@@ -3,11 +3,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
-  title: "Sign In",
+  title: "Organizer Sign In",
 };
 import { TaroLogo } from "@/components/brand";
 import { LoginForm } from "@/components/login-form";
-import { SupporterAccessForm } from "@/components/supporter-access-form";
 import { postLoginDestination, resolveAuthState } from "@/lib/auth/guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -23,8 +22,6 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   if (authState) {
     redirect(postLoginDestination(authState, params.next));
   }
-
-  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--brand-canvas)]">
@@ -42,7 +39,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               href="/"
               className="text-sm font-semibold text-[var(--brand-muted)] hover:text-[var(--brand-ink)]"
             >
-              ← Back to Taro home
+              ← Back to Taro
             </Link>
           </div>
 
@@ -50,54 +47,37 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             <div className="h-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />
             <div className="p-7 sm:p-8">
               <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
-                Organizer Access
+                Organizer Sign In
               </p>
               <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--brand-ink)]">
-                Sign in to your workspace.
+                Sign in to your workspace
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-[var(--brand-muted)]">
-                Access is invite-only. Enter your email to receive a one-time
-                sign-in link.
+                Enter your email to receive a one-time sign-in link.
               </p>
               <LoginForm initialError={params.error} />
 
-              <div className="mt-5 rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-3.5 text-xs leading-relaxed text-[var(--brand-muted)]">
-                <p className="font-semibold text-[var(--brand-ink)]">
-                  Didn&apos;t get your sign-in email?
-                </p>
-                <p className="mt-1">
-                  Sign-in links expire after a short window for security. Check
-                  your spam or promotions folder, or enter your email above to
-                  request a fresh link.
-                </p>
-              </div>
-
-              <p className="mt-4 text-center text-xs text-[var(--brand-muted)]">
-                Need a workspace for your campaign?{" "}
+              <p className="mt-5 text-center text-xs text-[var(--brand-muted)]">
+                Starting a new campaign?{" "}
                 <Link
-                  href="/request-access"
+                  href="/get-started"
                   className="font-semibold text-[var(--brand-primary)] hover:underline"
                 >
-                  Request pilot access →
+                  Get started free →
                 </Link>
               </p>
             </div>
           </section>
 
-          <section className="mt-5 rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
-            <p className="text-xs font-bold tracking-wider text-[var(--brand-muted)] uppercase">
-              Returning Volunteers &amp; Supporters
-            </p>
-            <h2 className="mt-1 text-base font-bold text-[var(--brand-ink)]">
-              View your shifts and impact
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--brand-muted)]">
-              You never need an account to RSVP. If you&apos;ve volunteered with a
-              campaign on Taro and want a sign-in link to your supporter portal,
-              enter the campaign&apos;s workspace slug and your email below.
-            </p>
-            <SupporterAccessForm turnstileSiteKey={turnstileSiteKey} />
-          </section>
+          <p className="mt-5 text-center text-sm text-[var(--brand-muted)]">
+            Volunteering for a campaign?{" "}
+            <Link
+              href="/me"
+              className="font-semibold text-[var(--brand-primary)] hover:underline"
+            >
+              View your shifts →
+            </Link>
+          </p>
         </div>
       </main>
 
@@ -105,14 +85,17 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-4 px-6 py-4 text-xs text-[var(--brand-muted)]">
           <span>Taro — Volunteer events and field operations for local campaigns.</span>
           <div className="flex items-center gap-4 font-semibold">
+            <Link href="/docs" className="hover:text-[var(--brand-ink)] hover:underline">
+              Docs
+            </Link>
             <Link href="/privacy" className="hover:text-[var(--brand-ink)] hover:underline">
               Privacy
             </Link>
             <Link href="/terms" className="hover:text-[var(--brand-ink)] hover:underline">
               Terms
             </Link>
-            <Link href="/request-access" className="hover:text-[var(--brand-ink)] hover:underline">
-              Request access
+            <Link href="/contact" className="hover:text-[var(--brand-ink)] hover:underline">
+              Contact
             </Link>
           </div>
         </div>

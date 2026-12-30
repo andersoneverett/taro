@@ -43,6 +43,7 @@ declare global {
         container: HTMLElement,
         options: {
           sitekey: string;
+          action?: string;
           callback: (token: string) => void;
           "expired-callback"?: () => void;
           "error-callback"?: () => boolean | void;
@@ -549,7 +550,7 @@ export function PublicRsvpForm({
         <button
           type="submit"
           disabled={submitting || isDemo}
-          className="min-h-[48px] w-full rounded-xl px-5 text-base font-semibold shadow-sm transition-opacity hover:opacity-92 disabled:cursor-not-allowed disabled:opacity-60"
+          className="min-h-[48px] w-full rounded-full px-5 text-base font-semibold shadow-sm transition-opacity hover:opacity-92 disabled:cursor-not-allowed disabled:opacity-60"
           style={{ backgroundColor: brandColor, color: buttonInk }}
         >
           {isDemo

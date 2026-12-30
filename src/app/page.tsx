@@ -4,15 +4,15 @@ import { TaroLogo, TaroMark } from "@/components/brand";
 const WORKFLOW = [
   {
     step: "1",
-    title: "Publish the event",
+    title: "Publish recurring events",
     detail:
-      "Build one clean page with every shift, capacity limit, and location detail your team needs.",
+      "Build one clean page with shifts, capacity limits, automatic waitlists, accessibility details, and location privacy.",
   },
   {
     step: "2",
-    title: "Share one link",
+    title: "Share one link or QR",
     detail:
-      "Neighbors pick a shift and RSVP without creating an account or remembering another password.",
+      "Volunteers pick a shift and RSVP without an account—and every volunteer gets a personal share kit to invite neighbors.",
   },
   {
     step: "3",
@@ -22,15 +22,15 @@ const WORKFLOW = [
   },
   {
     step: "4",
-    title: "Check in & follow up",
+    title: "Host check-in & follow up",
     detail:
-      "Mark attendance from a phone, add walk-ins, run recruitment or Call Time calling sessions, and track every supporter in your CRM.",
+      "Share private host check-in links with walk-in tracking, run calling sessions, and manage your organizer follow-up queue.",
   },
   {
     step: "5",
     title: "Know your pace",
     detail:
-      "Win-plan pacing, field logs, weekly digests, supporter portals, and clean CSV exports show what happened and what still needs filling.",
+      "Win-plan pacing, segments, broadcast updates, and clean CSV exports show what happened and what still needs filling.",
   },
 ];
 
@@ -89,7 +89,7 @@ function ProductMock() {
           <TaroMark height={80} className="shrink-0" decorative />
         </div>
 
-        <div className="space-y-3 px-6 py-6">
+        <div className="space-y-3 px-6 pt-6 pb-9">
           <div className="rounded-3xl border-2 border-[var(--brand-primary)] bg-[var(--brand-canvas)] p-4">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -188,11 +188,17 @@ export default function HomePage() {
               Who it&apos;s for
             </a>
             <a
-              href="#pilot"
+              href="#beta"
               className="rounded-full px-3 py-2 hover:bg-[var(--brand-surface)] hover:text-[var(--brand-primary-hover)]"
             >
-              Pilot access
+              Open beta
             </a>
+            <Link
+              href="/docs"
+              className="rounded-full px-3 py-2 hover:bg-[var(--brand-surface)] hover:text-[var(--brand-primary-hover)]"
+            >
+              Docs
+            </Link>
           </nav>
 
           <div className="flex items-center gap-2">
@@ -203,10 +209,10 @@ export default function HomePage() {
               Sign in
             </Link>
             <Link
-              href="/request-access"
+              href="/get-started"
               className="inline-flex min-h-10 items-center rounded-full bg-[var(--brand-primary)] px-4 text-sm font-extrabold text-white shadow-sm hover:bg-[var(--brand-primary-hover)]"
             >
-              Request access
+              Get started free
             </Link>
           </div>
         </div>
@@ -243,10 +249,10 @@ export default function HomePage() {
 
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
-                  href="/request-access"
+                  href="/get-started"
                   className="inline-flex min-h-[52px] items-center rounded-full bg-[var(--brand-canvas)] px-7 text-base font-extrabold text-[var(--brand-primary-hover)] shadow-[0_5px_0_var(--brand-border)] transition-transform hover:-translate-y-0.5"
                 >
-                  Request access
+                  Get started free
                 </Link>
                 <a
                   href="#how"
@@ -258,10 +264,10 @@ export default function HomePage() {
 
               <ul className="mt-8 flex flex-wrap gap-2 text-sm font-extrabold text-[var(--brand-surface)]">
                 {[
-                  "No-account RSVPs",
-                  "Custom email templates & digests",
-                  "Supporter CRM & portal",
-                  "Calling & Call Time",
+                  "Recurring events & waitlists",
+                  "Host check-in links",
+                  "Follow-up queue & CRM",
+                  "Personal share kit",
                 ].map((item) => (
                   <li
                     key={item}
@@ -272,8 +278,8 @@ export default function HomePage() {
                 ))}
               </ul>
               <p className="mt-5 text-sm font-bold text-[var(--brand-surface)]">
-                Onboarding local campaigns by invitation. Volunteers never need
-                an account.
+                Free during open beta — no credit card required. Volunteers
+                never need an account.
               </p>
             </div>
 
@@ -389,9 +395,9 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section id="pilot" className="scroll-mt-20 pt-20">
+        <section id="beta" className="scroll-mt-20 pt-20">
           <p className="text-sm font-extrabold tracking-[0.14em] text-[var(--brand-accent)] uppercase">
-            Invite-only pilot access
+            Free open beta
           </p>
           <h2 className="mt-2 max-w-3xl text-4xl leading-tight font-extrabold text-[var(--brand-primary-hover)] sm:text-5xl">
             Because empty shifts cost more than software.
@@ -421,11 +427,11 @@ export default function HomePage() {
             </article>
 
             <article className="rounded-[1.75rem] bg-[var(--brand-primary)] p-7 text-white shadow-[0_8px_0_var(--brand-primary-hover)]">
-              <h3 className="text-2xl font-extrabold">Taro pilot program</h3>
+              <h3 className="text-2xl font-extrabold">Taro open beta</h3>
               <ul className="mt-4 space-y-3 font-semibold text-[var(--brand-surface)]">
-                <li>Invite-only onboarding tailored to down-ballot teams</li>
-                <li>Full events, calling, supporter CRM, email templates, and pacing</li>
-                <li>Direct setup support — request access to discuss pilot terms</li>
+                <li>Self-serve setup — launch a workspace in minutes</li>
+                <li>Recurring events, waitlists, host check-in, follow-ups, and share kits</li>
+                <li>Free during open beta with fair-use email limits</li>
               </ul>
             </article>
           </div>
@@ -451,10 +457,10 @@ export default function HomePage() {
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
-                href="/request-access"
+                href="/get-started"
                 className="inline-flex min-h-[52px] items-center rounded-full bg-[var(--brand-canvas)] px-8 text-base font-extrabold text-[var(--brand-primary-hover)] shadow-[0_5px_0_var(--brand-border)] transition-transform hover:-translate-y-0.5"
               >
-                Request access
+                Get started free
               </Link>
               <Link
                 href="/maple-valley-neighbors"
@@ -464,7 +470,7 @@ export default function HomePage() {
               </Link>
             </div>
             <p className="mt-4 text-sm font-bold text-[var(--brand-surface)]">
-              Invite-only pilot for local campaigns
+              Free open beta for grassroots campaigns
             </p>
           </div>
         </section>
@@ -482,13 +488,16 @@ export default function HomePage() {
             aria-label="Footer"
             className="flex flex-wrap items-center justify-center gap-4 text-sm font-bold text-[var(--brand-muted)]"
           >
+            <Link href="/docs" className="hover:text-[var(--brand-ink)] hover:underline">
+              Docs
+            </Link>
             <Link href="/privacy" className="hover:text-[var(--brand-ink)] hover:underline">
               Privacy
             </Link>
             <Link href="/terms" className="hover:text-[var(--brand-ink)] hover:underline">
               Terms
             </Link>
-            <Link href="/request-access" className="hover:text-[var(--brand-ink)] hover:underline">
+            <Link href="/contact" className="hover:text-[var(--brand-ink)] hover:underline">
               Contact
             </Link>
             <Link href="/login" className="hover:text-[var(--brand-ink)] hover:underline">

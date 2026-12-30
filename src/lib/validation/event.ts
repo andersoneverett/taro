@@ -1,6 +1,44 @@
 import { z } from "zod";
 import { optionalHttpsUrlSchema } from "@/lib/validation/org";
 
+export const ACCESSIBILITY_FLAGS = [
+  "wheelchair_accessible",
+  "transit_accessible",
+  "parking_available",
+  "asl_interpretation",
+  "childcare_available",
+  "spanish_bilingual",
+] as const;
+
+export type AccessibilityFlag = (typeof ACCESSIBILITY_FLAGS)[number];
+
+export const ACCESSIBILITY_FLAG_LABELS: Record<AccessibilityFlag, string> = {
+  wheelchair_accessible: "Wheelchair accessible",
+  transit_accessible: "Near public transit",
+  parking_available: "Parking available",
+  asl_interpretation: "ASL interpretation",
+  childcare_available: "Childcare available",
+  spanish_bilingual: "Spanish bilingual",
+};
+
+export const accessibilityFlagsSchema = z
+  .array(z.enum(ACCESSIBILITY_FLAGS))
+  .max(12)
+  .transform((flags) => [...new Set(flags)]);
+
+export const eventTagsSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1, "Tags cannot be empty")
+      .max(32, "Each tag must be 32 characters or fewer"),
+  )
+  .max(10, "You can add up to 10 tags per event")
+  .transform((tags) => [
+    ...new Set(tags.map((t) => t.toLowerCase().replace(/\s+/g, "-"))),
+  ]);
+
 export const eventTypeSchema = z.enum([
   "canvass",
   "phonebank",
@@ -170,6 +208,17 @@ export const patchEventSchema = z
     visibility: eventVisibilitySchema.optional(),
     status: editableEventStatusSchema.optional(),
     host_name: optionalTrimmedTextSchema.optional(),
+    accessibility_flags: accessibilityFlagsSchema.optional(),
+    accessibility_note: z
+      .union([z.string().max(500, "Accessibility note must be 500 characters or fewer"), z.null()])
+      .optional()
+      .transform((val) => {
+        if (val === undefined) return undefined;
+        if (val === null) return null;
+        const trimmed = val.trim();
+        return trimmed === "" ? null : trimmed;
+      }),
+    event_tags: eventTagsSchema.optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Provide at least one field to update",

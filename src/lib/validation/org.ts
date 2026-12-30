@@ -130,7 +130,7 @@ export const updateOrgSettingsSchema = z.object({
   brand_color: brandColorSchema,
   timezone: timezoneSchema,
   contact_email: emailSchema,
-  logo_url: optionalHttpsUrlSchema.optional().default(null),
+  logo_url: optionalHttpsUrlSchema.optional(),
   external_donate_url: optionalHttpsUrlSchema.optional().default(null),
   paid_for_by: z
     .union([z.string(), z.null()])

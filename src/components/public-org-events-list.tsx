@@ -20,6 +20,7 @@ interface PublicOrgEventsListProps {
   headerInk: "#FFFFFF" | "#1B1426";
   attrSuffix: string;
   events: PublicOrgEventCard[];
+  initialTag?: string;
 }
 
 const PAGE_SIZE = 10;
@@ -41,10 +42,12 @@ export function PublicOrgEventsList({
   headerInk,
   attrSuffix,
   events,
+  initialTag = "",
 }: PublicOrgEventsListProps) {
   const [search, setSearch] = useState("");
   const [eventTypeFilter, setEventTypeFilter] = useState<string>("all");
   const [formatFilter, setFormatFilter] = useState<string>("all");
+  const [tagFilter, setTagFilter] = useState<string>(initialTag.trim().toLowerCase());
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [expandedSeries, setExpandedSeries] = useState<Record<string, boolean>>({});
 
@@ -62,16 +65,23 @@ export function PublicOrgEventsList({
       if (formatFilter !== "all" && ev.location_type !== formatFilter) {
         return false;
       }
+      if (tagFilter) {
+        const tags = (ev.event_tags ?? []).map((t) => t.toLowerCase());
+        if (!tags.includes(tagFilter)) {
+          return false;
+        }
+      }
       if (q) {
         const hit =
           ev.title.toLowerCase().includes(q) ||
           formatEventTypeLabel(ev.event_type).toLowerCase().includes(q) ||
-          (ev.address_text ?? "").toLowerCase().includes(q);
+          (ev.address_text ?? "").toLowerCase().includes(q) ||
+          (ev.event_tags ?? []).some((t) => t.toLowerCase().includes(q));
         if (!hit) return false;
       }
       return true;
     });
-  }, [events, search, eventTypeFilter, formatFilter]);
+  }, [events, search, eventTypeFilter, formatFilter, tagFilter]);
 
   const grouped = useMemo(() => groupEventsBySeries(filtered), [filtered]);
   const displayed = grouped.slice(0, visibleCount);
@@ -144,6 +154,18 @@ export function PublicOrgEventsList({
             </button>
           );
         })}
+        {tagFilter ? (
+          <button
+            type="button"
+            onClick={() => {
+              setTagFilter("");
+              setVisibleCount(PAGE_SIZE);
+            }}
+            className="min-h-[34px] rounded-full border border-[var(--brand-primary)] bg-[var(--brand-surface)] px-3 text-xs font-semibold text-[var(--brand-primary-hover)] hover:bg-[var(--brand-primary)] hover:text-white"
+          >
+            #{tagFilter} ×
+          </button>
+        ) : null}
       </div>
 
       {displayed.length === 0 ? (
@@ -206,7 +228,29 @@ export function PublicOrgEventsList({
                     <span className="inline-flex items-center rounded-full border border-[var(--brand-border)] bg-[var(--brand-canvas)] px-2.5 py-0.5 text-xs font-medium text-[var(--brand-muted)]">
                       {formatLocationTypeLabel(event.location_type)}
                     </span>
-                    {moreOccurrences.length > 0 ? (
+                    {event.event_tags && event.event_tags.length > 0 ? (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      {event.event_tags.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => {
+                            setTagFilter(tag.toLowerCase());
+                            setVisibleCount(PAGE_SIZE);
+                          }}
+                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                            tagFilter === tag.toLowerCase()
+                              ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white"
+                              : "border-[var(--brand-border)] bg-[var(--brand-canvas)] text-[var(--brand-primary-hover)] hover:bg-[var(--brand-surface)]"
+                          }`}
+                        >
+                          #{tag}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  {moreOccurrences.length > 0 ? (
                       <span className="inline-flex items-center rounded-full border border-[var(--brand-border)] bg-[var(--brand-surface)] px-2.5 py-0.5 text-xs font-semibold text-[var(--brand-primary)]">
                         Recurring series
                       </span>
@@ -276,6 +320,28 @@ export function PublicOrgEventsList({
                     </p>
                   )}
 
+                  {event.event_tags && event.event_tags.length > 0 ? (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      {event.event_tags.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => {
+                            setTagFilter(tag.toLowerCase());
+                            setVisibleCount(PAGE_SIZE);
+                          }}
+                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                            tagFilter === tag.toLowerCase()
+                              ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white"
+                              : "border-[var(--brand-border)] bg-[var(--brand-canvas)] text-[var(--brand-primary-hover)] hover:bg-[var(--brand-surface)]"
+                          }`}
+                        >
+                          #{tag}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+
                   {moreOccurrences.length > 0 ? (
                     <div className="mt-3">
                       <button
@@ -324,7 +390,7 @@ export function PublicOrgEventsList({
                 <div className="shrink-0 sm:self-center">
                   <Link
                     href={`/${orgSlug}/events/${event.id}${attrSuffix}`}
-                    className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl px-5 text-sm font-semibold shadow-sm transition-opacity hover:opacity-92 sm:w-auto"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full px-5 text-sm font-semibold shadow-sm transition-opacity hover:opacity-92 sm:w-auto"
                     style={{
                       backgroundColor: brandColor,
                       color: headerInk,

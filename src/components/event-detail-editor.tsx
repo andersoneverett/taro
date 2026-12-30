@@ -11,6 +11,11 @@ import { EventHostManager } from "@/components/event-host-manager";
 import { InlineConfirmButton } from "@/components/inline-confirm-button";
 import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import {
+  ACCESSIBILITY_FLAG_LABELS,
+  ACCESSIBILITY_FLAGS,
+  type AccessibilityFlag,
+} from "@/lib/validation/event";
+import {
   formatEventStatusLabel,
   formatEventTypeLabel,
   formatEventVisibilityLabel,
@@ -46,6 +51,10 @@ export interface EventDetailData {
   visibility: "public" | "unlisted";
   status: "draft" | "published" | "cancelled";
   host_name: string | null;
+  hero_image_url?: string | null;
+  accessibility_flags?: string[];
+  accessibility_note?: string | null;
+  event_tags?: string[];
   shifts: EventDetailShift[];
 }
 
@@ -92,6 +101,19 @@ export function EventDetailEditor({
     initialEvent.status === "published" ? "published" : "draft",
   );
   const [hostName, setHostName] = useState(initialEvent.host_name ?? "");
+  const [heroImageUrl, setHeroImageUrl] = useState<string | null>(
+    initialEvent.hero_image_url ?? null,
+  );
+  const [uploadingHero, setUploadingHero] = useState(false);
+  const [accessibilityFlags, setAccessibilityFlags] = useState<string[]>(
+    initialEvent.accessibility_flags ?? [],
+  );
+  const [accessibilityNote, setAccessibilityNote] = useState(
+    initialEvent.accessibility_note ?? "",
+  );
+  const [eventTagsText, setEventTagsText] = useState(
+    (initialEvent.event_tags ?? []).join(", "),
+  );
   const [dayOffset, setDayOffset] = useState(7);
 
   const confirmedVolunteerCount = useMemo(() => {
@@ -150,6 +172,18 @@ export function EventDetailEditor({
   const savedStatus: "draft" | "published" =
     eventData.status === "published" ? "published" : "draft";
 
+  const normalizedDraftTags = useMemo(
+    () => [
+      ...new Set(
+        eventTagsText
+          .split(",")
+          .map((t) => t.trim().toLowerCase().replace(/\s+/g, "-"))
+          .filter(Boolean),
+      ),
+    ],
+    [eventTagsText],
+  );
+
   const isDetailsDirty =
     !locked &&
     (title !== eventData.title ||
@@ -161,7 +195,12 @@ export function EventDetailEditor({
       joinUrl !== (eventData.join_url ?? "") ||
       visibility !== eventData.visibility ||
       status !== savedStatus ||
-      hostName !== (eventData.host_name ?? ""));
+      hostName !== (eventData.host_name ?? "") ||
+      accessibilityNote !== (eventData.accessibility_note ?? "") ||
+      [...accessibilityFlags].sort().join(",") !==
+        [...(eventData.accessibility_flags ?? [])].sort().join(",") ||
+      normalizedDraftTags.join(",") !==
+        (eventData.event_tags ?? []).join(","));
 
   const isDirty = !locked && (isDetailsDirty || editingShiftId !== null);
   useUnsavedChangesWarning(isDirty);
@@ -177,6 +216,9 @@ export function EventDetailEditor({
     setVisibility(eventData.visibility);
     setStatus(savedStatus);
     setHostName(eventData.host_name ?? "");
+    setAccessibilityFlags(eventData.accessibility_flags ?? []);
+    setAccessibilityNote(eventData.accessibility_note ?? "");
+    setEventTagsText((eventData.event_tags ?? []).join(", "));
     setEditingShiftId(null);
     setPendingTabSwitch(null);
   }
@@ -224,6 +266,9 @@ export function EventDetailEditor({
           visibility,
           status,
           host_name: hostName || null,
+          accessibility_flags: accessibilityFlags,
+          accessibility_note: accessibilityNote.trim() || null,
+          event_tags: normalizedDraftTags,
         }),
       });
       const data = (await res.json()) as {
@@ -241,6 +286,70 @@ export function EventDetailEditor({
     } finally {
       setBusy(null);
     }
+  }
+
+  async function handleHeroUpload(file: File) {
+    if (locked) return;
+    setUploadingHero(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch(
+        `/api/orgs/${encodeURIComponent(orgSlug)}/events/${encodeURIComponent(eventData.id)}/hero-image`,
+        { method: "POST", body: form },
+      );
+      const data = (await res.json()) as {
+        hero_image_url?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.hero_image_url) {
+        setError(data.error ?? "Could not upload hero image.");
+        return;
+      }
+      setHeroImageUrl(data.hero_image_url);
+      setEventData((prev) => ({
+        ...prev,
+        hero_image_url: data.hero_image_url,
+      }));
+      setFeedback("Event hero image uploaded.");
+    } catch {
+      setError("Network error while uploading hero image.");
+    } finally {
+      setUploadingHero(false);
+    }
+  }
+
+  async function handleHeroRemove() {
+    if (locked) return;
+    setUploadingHero(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(
+        `/api/orgs/${encodeURIComponent(orgSlug)}/events/${encodeURIComponent(eventData.id)}/hero-image`,
+        { method: "DELETE" },
+      );
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Could not remove hero image.");
+        return;
+      }
+      setHeroImageUrl(null);
+      setEventData((prev) => ({ ...prev, hero_image_url: null }));
+      setFeedback("Event hero image removed.");
+    } catch {
+      setError("Network error while removing hero image.");
+    } finally {
+      setUploadingHero(false);
+    }
+  }
+
+  function toggleAccessibilityFlag(flag: AccessibilityFlag) {
+    setAccessibilityFlags((prev) =>
+      prev.includes(flag) ? prev.filter((f) => f !== flag) : [...prev, flag],
+    );
   }
 
   async function handleDuplicate() {
@@ -937,6 +1046,118 @@ export function EventDetailEditor({
                   onChange={(e) => setDescription(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
                 />
+              </div>
+
+              {/* Event Hero Image (16:9 server-mediated upload) */}
+              <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 sm:col-span-2">
+                <p className="text-xs font-bold tracking-wider text-[var(--brand-muted)] uppercase">
+                  Event Hero Image (16:9)
+                </p>
+                {heroImageUrl ? (
+                  <div className="mt-3 overflow-hidden rounded-xl border border-[var(--brand-border)] bg-white">
+                    <div className="aspect-video w-full">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={heroImageUrl}
+                        alt={`${eventData.title} banner preview`}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  </div>
+                ) : null}
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <input
+                    id="event-hero-upload"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={locked || uploadingHero}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        void handleHeroUpload(file);
+                      }
+                      e.target.value = "";
+                    }}
+                    className="text-xs text-[var(--brand-muted)] file:mr-3 file:rounded-lg file:border file:border-[var(--brand-border-strong)] file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[var(--brand-ink)] hover:file:bg-[var(--brand-surface)] disabled:opacity-60"
+                  />
+                  {heroImageUrl ? (
+                    <button
+                      type="button"
+                      disabled={locked || uploadingHero}
+                      onClick={() => void handleHeroRemove()}
+                      className="inline-flex min-h-[34px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-red-800 hover:bg-red-50 disabled:opacity-60"
+                    >
+                      {uploadingHero ? "Updating..." : "Remove image"}
+                    </button>
+                  ) : null}
+                </div>
+                <p className="mt-1.5 text-xs text-[var(--brand-muted)]">
+                  JPEG, PNG, or WebP. EXIF and GPS metadata are stripped automatically.
+                </p>
+              </div>
+
+              {/* Accessibility Checklist & Note */}
+              <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4 sm:col-span-2">
+                <p className="text-xs font-bold tracking-wider text-[var(--brand-muted)] uppercase">
+                  Accessibility
+                </p>
+                <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {ACCESSIBILITY_FLAGS.map((flag) => (
+                    <label
+                      key={flag}
+                      className="flex items-center gap-2 text-xs font-medium text-[var(--brand-ink)]"
+                    >
+                      <input
+                        type="checkbox"
+                        disabled={locked}
+                        checked={accessibilityFlags.includes(flag)}
+                        onChange={() => toggleAccessibilityFlag(flag)}
+                        className="h-4 w-4 rounded border-[var(--brand-border-strong)] accent-[var(--brand-primary)]"
+                      />
+                      <span>{ACCESSIBILITY_FLAG_LABELS[flag]}</span>
+                    </label>
+                  ))}
+                </div>
+                <div className="mt-3">
+                  <label
+                    htmlFor="event-accessibility-note"
+                    className="block text-xs font-medium text-[var(--brand-ink)]"
+                  >
+                    Accessibility note (optional)
+                  </label>
+                  <textarea
+                    id="event-accessibility-note"
+                    rows={2}
+                    maxLength={500}
+                    disabled={locked}
+                    value={accessibilityNote}
+                    onChange={(e) => setAccessibilityNote(e.target.value)}
+                    placeholder="Step-free entrance on Oak St., quiet seating inside."
+                    className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
+                  />
+                </div>
+              </div>
+
+              {/* Filterable Event Tags */}
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="event-tags-input"
+                  className="block text-sm font-medium"
+                >
+                  Event Tags (comma-separated)
+                </label>
+                <input
+                  id="event-tags-input"
+                  type="text"
+                  disabled={locked}
+                  value={eventTagsText}
+                  onChange={(e) => setEventTagsText(e.target.value)}
+                  placeholder="weekend, spanish, family-friendly"
+                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] px-3 py-2 text-sm disabled:bg-gray-100"
+                />
+                <p className="mt-1 text-xs text-[var(--brand-muted)]">
+                  Shown as filterable tags on your public campaign events page (up to 10).
+                </p>
               </div>
               <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
                 <button

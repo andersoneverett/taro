@@ -14,7 +14,11 @@ function readRepoFile(relPath: string): string {
 describe("Stage 10 — Polish sweep", () => {
   it("gives every non-root page route a distinct metadata title", () => {
     const routesWithStaticTitle: Array<[string, string]> = [
-      ["src/app/login/page.tsx", "Sign In"],
+      ["src/app/login/page.tsx", "Organizer Sign In"],
+      ["src/app/me/page.tsx", "Volunteer Sign In"],
+      ["src/app/get-started/page.tsx", "Get Started Free"],
+      ["src/app/contact/page.tsx", "Contact"],
+      ["src/app/docs/page.tsx", "Docs"],
       ["src/app/mfa/setup/page.tsx", "Set Up Authenticator App"],
       ["src/app/mfa/verify/page.tsx", "Verify Authenticator Code"],
       ["src/app/admin/page.tsx", "Operator Console"],
