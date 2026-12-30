@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { TaroSelect } from "@/components/ui/taro-select";
 import { detectUnresolvedPlaceholders } from "@/lib/calling/script-utils";
 
 interface BroadcastDetail {
@@ -413,7 +414,7 @@ export function BroadcastDetailComposer({
                 type="button"
                 disabled={busy !== null || estimateLoading || !hasValidAudience}
                 onClick={handleEstimate}
-                className="inline-flex min-h-[40px] items-center rounded-xl border border-[var(--brand-border-strong)] bg-white px-4 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-60"
+                className="taro-btn-secondary inline-flex min-h-[40px] items-center rounded-lg px-4 text-xs font-semibold"
               >
                 {estimateLoading ? "Checking…" : "Refresh count"}
               </button>
@@ -615,18 +616,17 @@ export function BroadcastDetailComposer({
             >
               Audience Type
             </label>
-            <select
+            <TaroSelect
               id="bc-audience-type"
               disabled={!isEditable}
               value={audienceType}
               onChange={(e) =>
                 setAudienceType(e.target.value as "segment" | "event_attendees")
               }
-              className="mt-1 min-h-[42px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3 text-sm disabled:bg-neutral-100"
             >
               <option value="segment">Saved Segment</option>
               <option value="event_attendees">Event Attendees</option>
-            </select>
+            </TaroSelect>
           </div>
           {audienceType === "segment" ? (
             <div>
@@ -636,12 +636,11 @@ export function BroadcastDetailComposer({
               >
                 Saved Segment
               </label>
-              <select
+              <TaroSelect
                 id="bc-segment"
                 disabled={!isEditable}
                 value={segmentId}
                 onChange={(e) => setSegmentId(e.target.value)}
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3 text-sm disabled:bg-neutral-100"
               >
                 <option value="">Select a segment</option>
                 {segments.map((s) => (
@@ -649,7 +648,7 @@ export function BroadcastDetailComposer({
                     {s.name}
                   </option>
                 ))}
-              </select>
+              </TaroSelect>
               <p className="mt-1 text-[11px] text-[var(--brand-muted)]">
                 Need a new list?{" "}
                 <a
@@ -669,12 +668,11 @@ export function BroadcastDetailComposer({
                 >
                   Published Event
                 </label>
-                <select
+                <TaroSelect
                   id="bc-event"
                   disabled={!isEditable}
                   value={eventId}
                   onChange={(e) => setEventId(e.target.value)}
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3 text-sm disabled:bg-neutral-100"
                 >
                   <option value="">Select an event</option>
                   {events.map((ev) => (
@@ -682,7 +680,7 @@ export function BroadcastDetailComposer({
                       {ev.title}
                     </option>
                   ))}
-                </select>
+                </TaroSelect>
               </div>
               <div>
                 <label
@@ -691,7 +689,7 @@ export function BroadcastDetailComposer({
                 >
                   Attendee Scope
                 </label>
-                <select
+                <TaroSelect
                   id="bc-scope"
                   disabled={!isEditable}
                   value={eventRsvpScope}
@@ -700,12 +698,11 @@ export function BroadcastDetailComposer({
                       e.target.value as "confirmed" | "attended" | "all_active",
                     )
                   }
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3 text-sm disabled:bg-neutral-100"
                 >
                   <option value="all_active">Confirmed &amp; Attended</option>
                   <option value="confirmed">Confirmed only</option>
                   <option value="attended">Attended only</option>
-                </select>
+                </TaroSelect>
               </div>
             </div>
           )}
@@ -833,7 +830,7 @@ export function BroadcastDetailComposer({
                       currentEstimate.exceeds_cap
                     }
                     onClick={() => setConfirmSend(true)}
-                    className="inline-flex min-h-[42px] items-center rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+                    className="inline-flex min-h-[42px] items-center rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-600"
                   >
                     {estimateLoading
                       ? "Checking audience…"

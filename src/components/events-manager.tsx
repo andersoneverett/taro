@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
 import { InlineConfirmButton } from "@/components/inline-confirm-button";
+import { StatusBadge, StatusLegend } from "@/components/ui/status-badge";
+import { TaroSelect } from "@/components/ui/taro-select";
 import { preventEnterSubmitOnSelect } from "@/lib/calling/script-utils";
 import {
   formatEventStatusLabel,
@@ -532,13 +534,13 @@ export function EventsManager({
                 >
                   Event Type
                 </label>
-                <select
+                <TaroSelect
                   id="series-type"
                   disabled={isSuspended}
                   value={seriesEventType}
                   onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) => setSeriesEventType(e.target.value)}
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                  wrapperClassName="mt-1"
                 >
                   <option value="canvass">Canvass</option>
                   <option value="phonebank">Phonebank</option>
@@ -546,7 +548,7 @@ export function EventsManager({
                   <option value="training">Training</option>
                   <option value="fundraiser">Fundraiser</option>
                   <option value="other">Community Event</option>
-                </select>
+                </TaroSelect>
               </div>
 
               <div>
@@ -556,7 +558,7 @@ export function EventsManager({
                 >
                   Location Type
                 </label>
-                <select
+                <TaroSelect
                   id="series-location-type"
                   disabled={isSuspended}
                   value={seriesLocationType}
@@ -566,12 +568,12 @@ export function EventsManager({
                       e.target.value as "in_person" | "virtual" | "hybrid",
                     )
                   }
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                  wrapperClassName="mt-1"
                 >
                   <option value="in_person">In Person</option>
                   <option value="virtual">Virtual</option>
                   <option value="hybrid">Hybrid</option>
-                </select>
+                </TaroSelect>
               </div>
 
               {seriesLocationType === "in_person" ||
@@ -633,7 +635,7 @@ export function EventsManager({
                 >
                   Frequency
                 </label>
-                <select
+                <TaroSelect
                   id="series-rule"
                   disabled={isSuspended}
                   value={seriesRule}
@@ -642,12 +644,12 @@ export function EventsManager({
                       e.target.value as "weekly" | "biweekly" | "monthly",
                     )
                   }
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                  wrapperClassName="mt-1"
                 >
                   <option value="weekly">Weekly</option>
                   <option value="biweekly">Every 2 weeks</option>
                   <option value="monthly">Monthly</option>
-                </select>
+                </TaroSelect>
               </div>
 
               <div>
@@ -767,18 +769,18 @@ export function EventsManager({
                 >
                   Visibility
                 </label>
-                <select
+                <TaroSelect
                   id="series-visibility"
                   disabled={isSuspended}
                   value={seriesVisibility}
                   onChange={(e) =>
                     setSeriesVisibility(e.target.value as "public" | "unlisted")
                   }
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                  wrapperClassName="mt-1"
                 >
                   <option value="public">Public</option>
                   <option value="unlisted">Unlisted (link only)</option>
-                </select>
+                </TaroSelect>
               </div>
 
               <div>
@@ -788,18 +790,18 @@ export function EventsManager({
                 >
                   Initial Status
                 </label>
-                <select
+                <TaroSelect
                   id="series-status"
                   disabled={isSuspended}
                   value={seriesStatus}
                   onChange={(e) =>
                     setSeriesStatus(e.target.value as "draft" | "published")
                   }
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                  wrapperClassName="mt-1"
                 >
                   <option value="published">Published</option>
                   <option value="draft">Draft</option>
-                </select>
+                </TaroSelect>
               </div>
 
               <div className="sm:col-span-2">
@@ -908,13 +910,13 @@ export function EventsManager({
                 >
                   Event Type
                 </label>
-                <select
+                <TaroSelect
                   id="event-type"
                   disabled={isSuspended}
                   value={eventType}
                   onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) => setEventType(e.target.value)}
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                  wrapperClassName="mt-1"
                 >
                   <option value="canvass">Canvass</option>
                   <option value="phonebank">Phonebank</option>
@@ -922,7 +924,7 @@ export function EventsManager({
                   <option value="training">Training</option>
                   <option value="fundraiser">Fundraiser</option>
                   <option value="other">Community Event</option>
-                </select>
+                </TaroSelect>
               </div>
 
               <div>
@@ -932,7 +934,7 @@ export function EventsManager({
                 >
                   Location Type
                 </label>
-                <select
+                <TaroSelect
                   id="event-location-type"
                   disabled={isSuspended}
                   value={locationType}
@@ -942,12 +944,12 @@ export function EventsManager({
                       e.target.value as "in_person" | "virtual" | "hybrid",
                     )
                   }
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                  wrapperClassName="mt-1"
                 >
                   <option value="in_person">In Person</option>
                   <option value="virtual">Virtual</option>
                   <option value="hybrid">Hybrid</option>
-                </select>
+                </TaroSelect>
               </div>
 
               {needsAddress ? (
@@ -1008,7 +1010,7 @@ export function EventsManager({
                 >
                   Visibility
                 </label>
-                <select
+                <TaroSelect
                   id="event-visibility"
                   disabled={isSuspended}
                   value={visibility}
@@ -1016,11 +1018,11 @@ export function EventsManager({
                   onChange={(e) =>
                     setVisibility(e.target.value as "public" | "unlisted")
                   }
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                  wrapperClassName="mt-1"
                 >
                   <option value="public">Public</option>
                   <option value="unlisted">Unlisted (link only)</option>
-                </select>
+                </TaroSelect>
               </div>
 
               <div>
@@ -1030,7 +1032,7 @@ export function EventsManager({
                 >
                   Initial Status
                 </label>
-                <select
+                <TaroSelect
                   id="event-status"
                   disabled={isSuspended}
                   value={status}
@@ -1038,11 +1040,11 @@ export function EventsManager({
                   onChange={(e) =>
                     setStatus(e.target.value as "draft" | "published")
                   }
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-neutral-100"
+                  wrapperClassName="mt-1"
                 >
                   <option value="draft">Draft</option>
                   <option value="published">Published</option>
-                </select>
+                </TaroSelect>
               </div>
 
               <div className="sm:col-span-2">
@@ -1255,6 +1257,10 @@ export function EventsManager({
           </div>
         ) : (
           <>
+            <StatusLegend
+              statuses={["published", "draft", "cancelled"]}
+              className="pb-1"
+            />
             {displayedEvents.map((ev) => {
               const { shift: primaryShift, hasUpcoming } = getEventPrimaryShift(
                 ev,
@@ -1273,17 +1279,10 @@ export function EventsManager({
                       >
                         {ev.title}
                       </Link>
-                      <span
-                        className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                          ev.status === "published"
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                            : ev.status === "cancelled"
-                              ? "border-red-200 bg-red-50 text-red-800"
-                              : "border-[var(--brand-border)] bg-[var(--brand-surface)] text-[var(--brand-ink)]"
-                        }`}
-                      >
-                        {formatEventStatusLabel(ev.status)}
-                      </span>
+                      <StatusBadge
+                        status={ev.status}
+                        label={formatEventStatusLabel(ev.status)}
+                      />
                       <span
                         className={`rounded-full border px-2 py-0.5 text-xs font-medium ${
                           ev.visibility === "unlisted"

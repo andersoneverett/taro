@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { InlineConfirmButton } from "@/components/inline-confirm-button";
+import { TaroSelect } from "@/components/ui/taro-select";
 import type { OrgStaffOwnerOption } from "@/lib/crm/supporter-data";
 import {
   formatPhoneDisplay,
@@ -1458,7 +1459,9 @@ export function OrgPeopleManager({
                 </button>
               ))}
             </div>
-            <select
+            <TaroSelect
+              compact
+              wrapperClassName="w-44"
               aria-label="Filter follow-ups by owner"
               value={followUpOwner}
               onChange={(e) => {
@@ -1466,12 +1469,11 @@ export function OrgPeopleManager({
                 setFollowUpOwner(next);
                 void loadFollowUps(followUpBucket, next);
               }}
-              className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)]"
             >
               <option value="all">All Owners</option>
               <option value="me">Assigned to Me</option>
               <option value="unassigned">Unassigned</option>
-            </select>
+            </TaroSelect>
           </div>
 
           {followUpsLoading ? (
@@ -1554,19 +1556,19 @@ export function OrgPeopleManager({
             placeholder="Search by name, email, or phone..."
             className="min-h-[44px] min-w-[220px] flex-1 rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
           />
-          <select
+          <TaroSelect
+            wrapperClassName="w-56"
             aria-label="Sort supporters"
             value={filters.sortBy}
             onChange={(e) =>
               updateFilter("sortBy", e.target.value as SortKey)
             }
-            className="min-h-[44px] rounded-xl border border-[var(--brand-border)] bg-white px-3 text-xs font-semibold text-[var(--brand-ink)]"
           >
             <option value="last_engaged">Sort: Last Engaged</option>
             <option value="show_rate">Sort: Show Rate (3+ shifts)</option>
             <option value="attended_count">Sort: Attended Shifts</option>
             <option value="next_action_at">Sort: Next Action Due</option>
-          </select>
+          </TaroSelect>
           <button
             type="button"
             aria-expanded={showMoreFilters}
@@ -1694,11 +1696,11 @@ export function OrgPeopleManager({
 
         {showMoreFilters ? (
           <div className="grid gap-3 border-t border-[var(--brand-border)] pt-3 sm:grid-cols-2 lg:grid-cols-4">
-            <select
+            <TaroSelect
+              compact
               aria-label="Filter by tag"
               value={filters.tagId}
               onChange={(e) => updateFilter("tagId", e.target.value)}
-              className="min-h-[38px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs"
             >
               <option value="">All Tags</option>
               {tags.map((t) => (
@@ -1706,24 +1708,24 @@ export function OrgPeopleManager({
                   {t.name}
                 </option>
               ))}
-            </select>
-            <select
+            </TaroSelect>
+            <TaroSelect
+              compact
               aria-label="Filter by pipeline stage"
               value={filters.pipelineStage}
               onChange={(e) => updateFilter("pipelineStage", e.target.value)}
-              className="min-h-[38px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs"
             >
               <option value="">All Pipeline Stages</option>
               <option value="prospect">Prospect</option>
               <option value="active">Active</option>
               <option value="leader">Leader</option>
               <option value="inactive">Inactive</option>
-            </select>
-            <select
+            </TaroSelect>
+            <TaroSelect
+              compact
               aria-label="Filter by engagement stage"
               value={filters.engagementStage}
               onChange={(e) => updateFilter("engagementStage", e.target.value)}
-              className="min-h-[38px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs"
             >
               <option value="">All Engagement Stages</option>
               <option value="new">New</option>
@@ -1731,12 +1733,12 @@ export function OrgPeopleManager({
               <option value="active">Active</option>
               <option value="core_leader">Core Leader</option>
               <option value="lapsed">Lapsed</option>
-            </select>
-            <select
+            </TaroSelect>
+            <TaroSelect
+              compact
               aria-label="Filter by owner"
               value={filters.ownerPersonId}
               onChange={(e) => updateFilter("ownerPersonId", e.target.value)}
-              className="min-h-[38px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs"
             >
               <option value="">All Owners</option>
               {staffOwners.map((o) => (
@@ -1744,8 +1746,9 @@ export function OrgPeopleManager({
                   {o.first_name} {o.last_name}
                 </option>
               ))}
-            </select>
-            <select
+            </TaroSelect>
+            <TaroSelect
+              compact
               aria-label="Filter by contactable channel"
               value={filters.contactableChannel}
               onChange={(e) =>
@@ -1754,12 +1757,11 @@ export function OrgPeopleManager({
                   e.target.value as "any" | "email" | "phone",
                 )
               }
-              className="min-h-[38px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs"
             >
               <option value="any">Any Channel</option>
               <option value="email">Contactable by Email</option>
               <option value="phone">Contactable by Phone</option>
-            </select>
+            </TaroSelect>
             <input
               aria-label="Filter by source code"
               value={filters.sourceCode}
@@ -1816,7 +1818,9 @@ export function OrgPeopleManager({
           <span className="text-xs font-bold text-[var(--brand-ink)]">
             {selectedIds.size} selected
           </span>
-          <select
+          <TaroSelect
+            compact
+            wrapperClassName="w-44"
             aria-label="Bulk action"
             value={bulkAction}
             onChange={(e) =>
@@ -1828,20 +1832,20 @@ export function OrgPeopleManager({
                   | "set_follow_up",
               )
             }
-            className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs font-semibold"
           >
             <option value="add_tags">Add Tag</option>
             <option value="remove_tags">Remove Tag</option>
             <option value="assign_owner">Assign Owner</option>
             <option value="set_follow_up">Set Follow-Up Date</option>
-          </select>
+          </TaroSelect>
 
           {bulkAction === "add_tags" || bulkAction === "remove_tags" ? (
-            <select
+            <TaroSelect
+              compact
+              wrapperClassName="w-44"
               aria-label="Select tag for bulk update"
               value={bulkTagId}
               onChange={(e) => setBulkTagId(e.target.value)}
-              className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs"
             >
               <option value="">Choose tag…</option>
               {tags.map((t) => (
@@ -1849,15 +1853,16 @@ export function OrgPeopleManager({
                   {t.name}
                 </option>
               ))}
-            </select>
+            </TaroSelect>
           ) : null}
 
           {bulkAction === "assign_owner" ? (
-            <select
+            <TaroSelect
+              compact
+              wrapperClassName="w-44"
               aria-label="Select owner for bulk update"
               value={bulkOwnerId}
               onChange={(e) => setBulkOwnerId(e.target.value)}
-              className="min-h-[36px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs"
             >
               <option value="">Unassigned</option>
               {staffOwners.map((o) => (
@@ -1865,7 +1870,7 @@ export function OrgPeopleManager({
                   {o.first_name} {o.last_name}
                 </option>
               ))}
-            </select>
+            </TaroSelect>
           ) : null}
 
           {bulkAction === "set_follow_up" ? (
@@ -2127,7 +2132,9 @@ export function OrgPeopleManager({
                     <span className="font-semibold text-amber-950">
                       Quick-Assign Follow-Up:
                     </span>
-                    <select
+                    <TaroSelect
+                      compact
+                      wrapperClassName="w-48"
                       aria-label={`Assign owner for ${person.first_name} ${person.last_name}`}
                       value={draft.owner}
                       onChange={(e) =>
@@ -2139,7 +2146,6 @@ export function OrgPeopleManager({
                           },
                         }))
                       }
-                      className="min-h-[32px] rounded-md border border-amber-300 bg-white px-2 text-xs"
                     >
                       <option value="">Unassigned</option>
                       {staffOwners.map((owner) => (
@@ -2147,7 +2153,7 @@ export function OrgPeopleManager({
                           {owner.first_name} {owner.last_name} ({owner.role})
                         </option>
                       ))}
-                    </select>
+                    </TaroSelect>
                     <input
                       type="date"
                       aria-label={`Next action date for ${person.first_name} ${person.last_name}`}

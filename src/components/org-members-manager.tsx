@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { InlineConfirmButton } from "@/components/inline-confirm-button";
+import { TaroSelect } from "@/components/ui/taro-select";
 import { formatMemberRoleLabel } from "@/lib/ui/format";
 
 export interface OrgMemberItem {
@@ -258,16 +259,16 @@ export function OrgMembersManager({
           >
             Role
           </label>
-          <select
+          <TaroSelect
             id="invite-member-role"
             disabled={isSuspended}
             value={role}
             onChange={(e) => setRole(e.target.value as "admin" | "organizer")}
-            className="mt-1 min-h-[44px] rounded-xl border border-[var(--brand-border)] bg-white px-3.5 text-sm focus:border-[var(--brand-primary)] focus:outline-none disabled:bg-neutral-100"
+            wrapperClassName="mt-1 w-36"
           >
             <option value="organizer">Organizer</option>
             <option value="admin">Admin</option>
-          </select>
+          </TaroSelect>
         </div>
         <button
           type="submit"
@@ -436,7 +437,9 @@ export function OrgMembersManager({
                     </button>
                   ) : null}
 
-                  <select
+                  <TaroSelect
+                    compact
+                    wrapperClassName="w-32"
                     aria-label={`Role for ${member.email}`}
                     disabled={
                       isSuspended ||
@@ -460,11 +463,10 @@ export function OrgMembersManager({
                         return { ...prev, [member.membership_id]: next };
                       });
                     }}
-                    className="min-h-[38px] rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs font-medium focus:border-[var(--brand-primary)] focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-100"
                   >
                     <option value="organizer">Organizer</option>
                     <option value="admin">Admin</option>
-                  </select>
+                  </TaroSelect>
 
                   {hasPendingRoleChange ? (
                     <span className="inline-flex flex-wrap items-center gap-1.5">

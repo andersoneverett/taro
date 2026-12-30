@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { TaroLogo, TaroMark } from "@/components/brand";
+import { HomeDemoChooser } from "@/components/home-demo-chooser";
 
 const WORKFLOW = [
   {
@@ -30,7 +31,7 @@ const WORKFLOW = [
     step: "5",
     title: "Know your pace",
     detail:
-      "Win-plan pacing, segments, broadcast updates, and clean CSV exports show what happened and what still needs filling.",
+      "Goal pacing, saved lists, email updates, and clean CSV exports show what happened and what still needs filling.",
   },
 ];
 
@@ -43,19 +44,19 @@ const BUYERS = [
 
 const VALUE_POINTS = [
   {
-    title: "Events, calling, and supporter CRM in one place",
+    title: "Events, calling, and neighbor directory in one place",
     detail:
-      "Publish shifts, run recruitment calling and Call Time, customize reminder emails and weekly digests, and keep supporter records organized without stitching five tools together.",
+      "Publish shifts, run volunteer and fundraising calls, customize reminder emails and weekly digests, and keep neighbor records organized without stitching five tools together.",
   },
   {
     title: "Built for regular folks",
     detail:
-      "Designed for candidates, event leads, and first-time organizers. Volunteers get a friendly RSVP page, calendar invite, email reminders, and an optional supporter portal—never a software project.",
+      "Designed for candidates, event leads, and first-time organizers. Volunteers get a friendly RSVP page, calendar invite, email reminders, and an optional volunteer portal—never a software project.",
   },
   {
     title: "Campaign-grade without enterprise overhead",
     detail:
-      "For teams that need real shift operations, field logs, and win-plan pacing without enterprise contracts or a full-time data department.",
+      "For teams that need real shift operations, outreach notes, and goal pacing without enterprise contracts or a full-time data department.",
   },
 ];
 
@@ -242,7 +243,7 @@ export default function HomePage() {
               </h1>
               <p className="mt-6 max-w-2xl text-lg leading-relaxed font-semibold text-[var(--brand-surface)] sm:text-xl">
                 Taro turns one shareable event link into RSVPs, email reminders,
-                mobile check-in, supporter CRM, and calling sessions—without
+                mobile check-in, a neighbor directory, and calling sessions—without
                 making volunteers create accounts or your team babysit a
                 spreadsheet.
               </p>
@@ -266,7 +267,7 @@ export default function HomePage() {
                 {[
                   "Recurring events & waitlists",
                   "Host check-in links",
-                  "Follow-up queue & CRM",
+                  "Follow-up queue & neighbor list",
                   "Personal share kit",
                 ].map((item) => (
                   <li
@@ -427,12 +428,22 @@ export default function HomePage() {
             </article>
 
             <article className="rounded-[1.75rem] bg-[var(--brand-primary)] p-7 text-white shadow-[0_8px_0_var(--brand-primary-hover)]">
-              <h3 className="text-2xl font-extrabold">Taro open beta</h3>
+              <h3 className="text-2xl font-extrabold">Taro open beta — Free</h3>
               <ul className="mt-4 space-y-3 font-semibold text-[var(--brand-surface)]">
-                <li>Self-serve setup — launch a workspace in minutes</li>
+                <li>No paid tier or credit card during open beta</li>
+                <li>Self-serve setup with optional sample data</li>
                 <li>Recurring events, waitlists, host check-in, follow-ups, and share kits</li>
-                <li>Free during open beta with fair-use email limits</li>
               </ul>
+              <div className="mt-5 rounded-2xl border border-white/20 bg-white/10 p-4 text-xs leading-relaxed text-[var(--brand-surface)]">
+                <p className="font-extrabold tracking-wide text-white uppercase">
+                  Open-beta fair-use limits
+                </p>
+                <ul className="mt-2 space-y-1 font-semibold">
+                  <li>• 10 broadcast emails/day &amp; 250/month per new workspace (higher limits on request)</li>
+                  <li>• Up to 2,000 rows (2 MiB) per CSV import</li>
+                  <li>• Up to 25 new self-serve workspaces per day</li>
+                </ul>
+              </div>
             </article>
           </div>
         </section>
@@ -462,12 +473,7 @@ export default function HomePage() {
               >
                 Get started free
               </Link>
-              <Link
-                href="/maple-valley-neighbors"
-                className="inline-flex min-h-[52px] items-center rounded-full border-2 border-[var(--brand-surface)]/60 px-7 text-base font-extrabold text-[var(--brand-canvas)] hover:bg-white/10"
-              >
-                Try the live demo
-              </Link>
+              <HomeDemoChooser />
             </div>
             <p className="mt-4 text-sm font-bold text-[var(--brand-surface)]">
               Free open beta for grassroots campaigns

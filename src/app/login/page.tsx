@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 export const metadata: Metadata = {
   title: "Organizer Sign In",
 };
-import { TaroLogo } from "@/components/brand";
+import { TaroLogo, TaroMark } from "@/components/brand";
 import { LoginForm } from "@/components/login-form";
 import { postLoginDestination, resolveAuthState } from "@/lib/auth/guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -24,7 +24,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--brand-canvas)]">
+    <div className="taro-dot-grid flex min-h-screen flex-col">
       <main className="flex flex-1 flex-col items-center justify-center px-6 py-10">
         <div className="w-full max-w-md">
           <div className="mb-5 flex items-center justify-between gap-4">
@@ -46,12 +46,19 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           <section className="overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
             <div className="h-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />
             <div className="p-7 sm:p-8">
-              <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
-                Organizer Sign In
-              </p>
-              <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--brand-ink)]">
-                Sign in to your workspace
-              </h1>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
+                    Organizer Sign In
+                  </p>
+                  <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--brand-primary-hover)]">
+                    Sign in to your workspace
+                  </h1>
+                </div>
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--brand-accent-border)] bg-[var(--brand-accent-soft)]">
+                  <TaroMark variant="primary" height={28} decorative />
+                </span>
+              </div>
               <p className="mt-2 text-sm leading-relaxed text-[var(--brand-muted)]">
                 Enter your email to receive a one-time sign-in link.
               </p>

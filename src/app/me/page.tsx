@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { TaroLogo } from "@/components/brand";
+import { TaroLogo, TaroMark } from "@/components/brand";
 import { MeLoginForm } from "@/components/me-login-form";
 import { MeSignOutButton } from "@/components/me-sign-out-button";
 import { resolveAuthState } from "@/lib/auth/guards";
@@ -50,7 +50,7 @@ export default async function MePage() {
     }
 
     return (
-      <div className="flex min-h-screen flex-col bg-[var(--brand-canvas)]">
+      <div className="taro-dot-grid flex min-h-screen flex-col">
         <header className="border-b border-[var(--brand-border)] bg-white">
           <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-6 py-3.5">
             <Link href="/" aria-label="Taro home">
@@ -144,7 +144,7 @@ export default async function MePage() {
   const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--brand-canvas)]">
+    <div className="taro-dot-grid flex min-h-screen flex-col">
       <main className="flex flex-1 flex-col items-center justify-center px-6 py-10">
         <div className="w-full max-w-md">
           <div className="mb-5 flex items-center justify-between gap-4">
@@ -166,12 +166,19 @@ export default async function MePage() {
           <section className="overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
             <div className="h-1.5 bg-[var(--brand-accent)]" aria-hidden="true" />
             <div className="p-7 sm:p-8">
-              <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
-                Volunteer Access
-              </p>
-              <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--brand-ink)]">
-                View your shifts
-              </h1>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold tracking-widest text-[var(--brand-accent)] uppercase">
+                    Volunteer Access
+                  </p>
+                  <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--brand-primary-hover)]">
+                    View your shifts
+                  </h1>
+                </div>
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--brand-accent-border)] bg-[var(--brand-accent-soft)]">
+                  <TaroMark variant="primary" height={28} decorative />
+                </span>
+              </div>
               <p className="mt-2 text-sm leading-relaxed text-[var(--brand-muted)]">
                 You never need an account to RSVP. Enter the email you used to
                 sign up and we&apos;ll send a one-time link to manage your

@@ -150,7 +150,7 @@ export function WorkspaceOperationsCard({
           <a
             href={`/api/orgs/${encodeURIComponent(orgSlug)}/export`}
             download
-            className="inline-flex min-h-[40px] items-center rounded-lg border border-[var(--brand-border-strong)] bg-white px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+            className="taro-btn-secondary inline-flex min-h-[40px] items-center rounded-lg px-4 text-sm font-semibold"
           >
             Download backup
           </a>
@@ -173,7 +173,7 @@ export function WorkspaceOperationsCard({
                 type="button"
                 disabled={busy !== null}
                 onClick={handleClearSampleData}
-                className="inline-flex min-h-[40px] items-center rounded-lg border border-[var(--brand-border-strong)] bg-white px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-60"
+                className="taro-btn-secondary inline-flex min-h-[40px] items-center rounded-lg px-4 text-sm font-semibold"
               >
                 {busy === "sample" ? "Clearing..." : "Clear Sample Data"}
               </button>

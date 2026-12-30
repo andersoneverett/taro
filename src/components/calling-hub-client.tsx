@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { TaroEmptyState } from "@/components/taro-pizzazz";
+import { StatusBadge, StatusLegend } from "@/components/ui/status-badge";
+import { TaroSelect } from "@/components/ui/taro-select";
 import {
   detectUnresolvedPlaceholders,
   preventEnterSubmitOnSelect,
@@ -102,12 +104,7 @@ interface CallingHubClientProps {
   events: HubEventOption[];
 }
 
-const SESSION_STATUS_BADGES: Record<CallSessionStatus, string> = {
-  draft: "border-neutral-300 bg-neutral-100 text-neutral-800",
-  active: "border-emerald-300 bg-emerald-50 text-emerald-900",
-  paused: "border-amber-300 bg-amber-50 text-amber-950",
-  completed: "border-neutral-300 bg-neutral-100 text-neutral-700",
-};
+const SESSION_STATUS_LEGEND = ["active", "paused", "draft", "completed"] as const;
 
 export function CallingHubClient({
   orgSlug,
@@ -807,12 +804,11 @@ export function CallingHubClient({
                   >
                     Call Script
                   </label>
-                  <select
+                  <TaroSelect
                     id="new-session-script"
                     value={newSessionScriptId}
                     onKeyDown={preventEnterSubmitOnSelect}
                     onChange={(e) => setNewSessionScriptId(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-sm"
                   >
                     <option value="">No script attached</option>
                     {activeScriptsForMode.map((s) => (
@@ -820,7 +816,7 @@ export function CallingHubClient({
                         {s.title} (v{s.current_version_number})
                       </option>
                     ))}
-                  </select>
+                  </TaroSelect>
                 </div>
                 <div>
                   <label
@@ -829,12 +825,11 @@ export function CallingHubClient({
                   >
                     Who should we call?
                   </label>
-                  <select
+                  <TaroSelect
                     id="new-session-segment"
                     value={newSessionSegmentId}
                     onKeyDown={preventEnterSubmitOnSelect}
                     onChange={(e) => setNewSessionSegmentId(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-sm"
                   >
                     <option value="">Choose later</option>
                     {modeSafeSegments.map((seg) => (
@@ -842,7 +837,7 @@ export function CallingHubClient({
                         {formatSegmentOptionLabel(seg)}
                       </option>
                     ))}
-                  </select>
+                  </TaroSelect>
                   {selectedNewSegment ? (
                     <p
                       className={`mt-1 text-[11px] font-medium ${
@@ -887,12 +882,11 @@ export function CallingHubClient({
                     >
                       Target Event (optional, for one-click RSVP)
                     </label>
-                    <select
+                    <TaroSelect
                       id="new-session-event"
                       value={newSessionEventId}
                       onKeyDown={preventEnterSubmitOnSelect}
                       onChange={(e) => setNewSessionEventId(e.target.value)}
-                      className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-sm"
                     >
                       <option value="">None</option>
                       {events.map((ev) => (
@@ -900,7 +894,7 @@ export function CallingHubClient({
                           {ev.title}
                         </option>
                       ))}
-                    </select>
+                    </TaroSelect>
                   </div>
                 ) : null}
                 <div className="flex flex-col justify-end gap-1.5">
@@ -947,6 +941,7 @@ export function CallingHubClient({
               />
             ) : (
               <>
+              <StatusLegend statuses={SESSION_STATUS_LEGEND} />
               <ul className="space-y-3">
                 {displayedSessions.map((session) => {
                   const canCloseOrReopen =
@@ -962,14 +957,10 @@ export function CallingHubClient({
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-base font-bold text-[var(--brand-ink)]">
+                            <h3 className="text-base font-bold text-[var(--brand-primary-hover)]">
                               {session.title}
                             </h3>
-                            <span
-                              className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold uppercase ${SESSION_STATUS_BADGES[session.status]}`}
-                            >
-                              {session.status}
-                            </span>
+                            <StatusBadge status={session.status} />
                           </div>
                           <p className="mt-1 text-xs text-[var(--brand-muted)]">
                             Queue: <strong>{session.queue.pending}</strong> pending ·{" "}
@@ -987,7 +978,7 @@ export function CallingHubClient({
                               <button
                                 type="button"
                                 disabled
-                                className="inline-flex min-h-[38px] cursor-not-allowed items-center rounded-xl bg-[var(--brand-primary)]/40 px-3.5 text-xs font-semibold text-white"
+                                className="inline-flex min-h-[38px] cursor-not-allowed items-center rounded-lg border border-neutral-300 bg-neutral-100 px-3.5 text-xs font-semibold text-neutral-500"
                                 title="Add callable people to this call list first."
                               >
                                 Open Live Caller →
@@ -1022,7 +1013,7 @@ export function CallingHubClient({
                                     : session.id,
                                 )
                               }
-                              className="min-h-[38px] rounded-xl border border-[var(--brand-border)] px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                              className="taro-btn-secondary min-h-[38px] rounded-lg px-3 text-xs font-semibold"
                             >
                               Add people to the call list
                             </button>
@@ -1097,7 +1088,9 @@ export function CallingHubClient({
                       {populateOpenId === session.id ? (
                         <div className="mt-3 rounded-lg border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-3">
                           <div className="flex flex-wrap items-center gap-2">
-                            <select
+                            <TaroSelect
+                              compact
+                              wrapperClassName="min-w-[200px] flex-1"
                               value={populateSegmentBySession[session.id] ?? ""}
                               onKeyDown={preventEnterSubmitOnSelect}
                               onChange={(e) =>
@@ -1107,7 +1100,6 @@ export function CallingHubClient({
                                 }))
                               }
                               aria-label="Segment to populate queue"
-                              className="min-h-[36px] min-w-[200px] flex-1 rounded-lg border border-[var(--brand-border)] bg-white px-2.5 text-xs"
                             >
                               <option value="">Who should we call?…</option>
                               {modeSafeSegments.map((seg) => (
@@ -1115,7 +1107,7 @@ export function CallingHubClient({
                                   {formatSegmentOptionLabel(seg)}
                                 </option>
                               ))}
-                            </select>
+                            </TaroSelect>
                             <button
                               type="button"
                               disabled={

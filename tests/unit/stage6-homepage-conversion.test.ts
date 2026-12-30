@@ -52,7 +52,9 @@ describe("Stage 6 — Homepage conversion, request-access, demo link, and suppor
     expect(home).toContain('href="/privacy"');
     expect(home).toContain('href="/terms"');
     expect(home).toContain("City council and school board races");
-    expect(home).toContain("Follow-up queue & CRM");
+    expect(home).toContain("Follow-up queue & neighbor list");
+    expect(home).toContain("HomeDemoChooser");
+    expect(home).toContain("10 broadcast emails/day");
     expect(home).toContain("Free open beta");
   });
 

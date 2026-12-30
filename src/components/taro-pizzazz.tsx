@@ -23,11 +23,11 @@ export function TaroEmptyState({
 }: TaroEmptyStateProps) {
   return (
     <div
-      className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--brand-border-strong)] bg-white text-center ${
+      className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--brand-accent-border)] bg-[var(--brand-accent-soft)]/55 text-center ${
         compact ? "px-6 py-7" : "px-6 py-10"
       }`}
     >
-      <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--brand-surface)] shadow-sm">
+      <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--brand-accent-border)] bg-white shadow-sm">
         <TaroMark variant="primary" height={36} decorative />
       </div>
       <h3 className="font-display text-lg font-extrabold text-[var(--brand-primary-hover)]">
@@ -104,20 +104,21 @@ const PEARL_OFFSETS = [
 ];
 
 /**
- * Playful boba pearl burst that respects prefers-reduced-motion cleanly.
+ * Playful boba pearl edge burst that never overlaps recap text and respects
+ * prefers-reduced-motion cleanly (D6).
  */
 export function BobaCelebrationBurst({ active, label }: BobaCelebrationBurstProps) {
   if (!active) return null;
   return (
     <div
-      className="pointer-events-none relative inline-flex items-center justify-center"
+      className="pointer-events-none absolute top-3 right-5 z-0 h-14 w-20"
       aria-live="polite"
     >
-      <div className="motion-reduce:hidden" aria-hidden="true">
+      <div className="relative h-full w-full motion-reduce:hidden" aria-hidden="true">
         {PEARL_OFFSETS.map((pearl, idx) => (
           <span
             key={idx}
-            className="absolute h-2.5 w-2.5 rounded-full opacity-90 transition-all duration-500"
+            className="absolute top-1/2 left-1/2 h-2.5 w-2.5 rounded-full opacity-80 transition-all duration-500"
             style={{
               backgroundColor: pearl.color,
               transform: `translate(${pearl.x}, ${pearl.y}) scale(0.95)`,

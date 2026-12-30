@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { TaroDisclosure } from "@/components/ui/taro-disclosure";
 import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import {
   computeTurnoutScenarios,
@@ -477,11 +478,8 @@ export function WinPlanClient({
       </section>
 
       {/* Per-Rate Calibration Card (tucked under Advanced) */}
-      <details className="rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm">
-        <summary className="cursor-pointer text-sm font-bold tracking-wider text-[var(--brand-primary)] uppercase">
-          Advanced: Rate Calibration
-        </summary>
-        <p className="mt-2 text-xs text-[var(--brand-muted)]">
+      <TaroDisclosure title="Advanced: Rate Calibration">
+        <p className="mt-1 text-xs text-[var(--brand-muted)]">
           Each rate updates automatically from Field Log entries (excluding{" "}
           <span className="font-mono">other</span> activities
           {activeSettings.campaignStartDate
@@ -502,7 +500,7 @@ export function WinPlanClient({
             return (
               <div
                 key={card.title}
-                className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4"
+                className="rounded-xl border border-[var(--brand-accent-border)] bg-[var(--brand-accent-soft)]/50 p-4"
               >
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-xs font-bold text-[var(--brand-ink)]">
@@ -514,7 +512,7 @@ export function WinPlanClient({
                     {badge.label}
                   </span>
                 </div>
-                <p className="mt-2 text-2xl font-bold tracking-tight text-[var(--brand-ink)]">
+                <p className="mt-2 text-2xl font-bold tracking-tight text-[var(--brand-primary-hover)]">
                   {card.valueDisplay}
                 </p>
                 <div className="mt-3">
@@ -536,7 +534,7 @@ export function WinPlanClient({
             );
           })}
         </div>
-      </details>
+      </TaroDisclosure>
 
       {/* Rolling 14-Day Pace Card */}
       <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-6 shadow-sm">
@@ -704,7 +702,7 @@ export function WinPlanClient({
 
       {/* Goal & Benchmark Form */}
       <section className="overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--brand-border)] bg-[var(--brand-surface)] px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--brand-accent-border)] bg-[var(--brand-accent-soft)] px-6 py-4">
           <div>
             <h2 className="text-base font-bold text-[var(--brand-ink)]">
               Goal &amp; Benchmark Settings
@@ -864,11 +862,11 @@ export function WinPlanClient({
             </div>
           </div>
 
-          <details className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-4">
-            <summary className="cursor-pointer text-xs font-bold tracking-wider text-[var(--brand-primary)] uppercase">
-              Advanced Benchmarks
-            </summary>
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <TaroDisclosure
+            title="Advanced Benchmarks"
+            className="border-[var(--brand-border)] bg-[var(--brand-canvas)] shadow-none"
+          >
+            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <label
                   htmlFor="wp-contact-rate"
@@ -950,14 +948,14 @@ export function WinPlanClient({
                 />
               </div>
             </div>
-          </details>
+          </TaroDisclosure>
 
           {canEdit ? (
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="submit"
                 disabled={!formEditable || saving || (!isDirty && !savedIsDefault)}
-                className="min-h-[44px] rounded-xl bg-[var(--brand-primary)] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:opacity-50"
+                className="min-h-[42px] rounded-lg bg-[var(--brand-primary)] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-primary-hover)] disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-600"
               >
                 {saving ? "Saving..." : "Save Win Plan"}
               </button>
@@ -966,7 +964,7 @@ export function WinPlanClient({
                   type="button"
                   disabled={saving}
                   onClick={handleDiscardChanges}
-                  className="min-h-[44px] rounded-xl border border-[var(--brand-border)] bg-white px-4 text-sm font-medium text-[var(--brand-ink)] hover:bg-[var(--brand-surface)] disabled:opacity-50"
+                  className="taro-btn-secondary min-h-[42px] rounded-lg px-4 text-sm font-semibold"
                 >
                   Discard Changes
                 </button>

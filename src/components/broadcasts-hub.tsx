@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { TaroEmptyState } from "@/components/taro-pizzazz";
+import { StatusBadge, StatusLegend } from "@/components/ui/status-badge";
+import { TaroSelect } from "@/components/ui/taro-select";
 
 export interface BroadcastListItem {
   id: string;
@@ -36,13 +38,13 @@ interface BroadcastsHubProps {
   events: Array<{ id: string; title: string }>;
 }
 
-const STATUS_BADGE: Record<string, { label: string; className: string }> = {
-  draft: { label: "Draft", className: "bg-neutral-100 text-neutral-800" },
-  queued: { label: "Queued", className: "bg-amber-50 text-amber-900" },
-  sending: { label: "Sending", className: "bg-indigo-50 text-indigo-900" },
-  sent: { label: "Sent", className: "bg-emerald-50 text-emerald-900" },
-  cancelled: { label: "Canceled", className: "bg-red-50 text-red-900" },
-};
+const BROADCAST_STATUS_LEGEND = [
+  "draft",
+  "queued",
+  "sending",
+  "sent",
+  "cancelled",
+] as const;
 
 export function BroadcastsHub({
   orgSlug,
@@ -214,17 +216,16 @@ export function BroadcastsHub({
                 >
                   Audience Type
                 </label>
-                <select
+                <TaroSelect
                   id="new-bc-audience-type"
                   value={audienceType}
                   onChange={(e) =>
                     setAudienceType(e.target.value as "segment" | "event_attendees")
                   }
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-white px-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none"
                 >
                   <option value="segment">Saved Segment</option>
                   <option value="event_attendees">Event Attendees</option>
-                </select>
+                </TaroSelect>
               </div>
               {audienceType === "segment" ? (
                 <div>
@@ -234,12 +235,11 @@ export function BroadcastsHub({
                   >
                     Saved Segment
                   </label>
-                  <select
+                  <TaroSelect
                     id="new-bc-segment"
                     required
                     value={segmentId}
                     onChange={(e) => setSegmentId(e.target.value)}
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-white px-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none"
                   >
                     <option value="">Select a segment</option>
                     {segments.map((s) => (
@@ -247,7 +247,7 @@ export function BroadcastsHub({
                         {s.name}
                       </option>
                     ))}
-                  </select>
+                  </TaroSelect>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -258,12 +258,11 @@ export function BroadcastsHub({
                     >
                       Published Event
                     </label>
-                    <select
+                    <TaroSelect
                       id="new-bc-event"
                       required
                       value={eventId}
                       onChange={(e) => setEventId(e.target.value)}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-white px-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none"
                     >
                       <option value="">Select an event</option>
                       {events.map((ev) => (
@@ -271,7 +270,7 @@ export function BroadcastsHub({
                           {ev.title}
                         </option>
                       ))}
-                    </select>
+                    </TaroSelect>
                   </div>
                   <div>
                     <label
@@ -280,7 +279,7 @@ export function BroadcastsHub({
                     >
                       Attendee Scope
                     </label>
-                    <select
+                    <TaroSelect
                       id="new-bc-scope"
                       value={eventRsvpScope}
                       onChange={(e) =>
@@ -288,12 +287,11 @@ export function BroadcastsHub({
                           e.target.value as "confirmed" | "attended" | "all_active",
                         )
                       }
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-white px-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none"
                     >
                       <option value="all_active">Confirmed &amp; Attended</option>
                       <option value="confirmed">Confirmed only</option>
                       <option value="attended">Attended only</option>
-                    </select>
+                    </TaroSelect>
                   </div>
                 </div>
               )}
@@ -400,7 +398,8 @@ export function BroadcastsHub({
             />
           </div>
         ) : (
-          <div className="mt-6 overflow-x-auto">
+          <div className="mt-6 space-y-3 overflow-x-auto">
+            <StatusLegend statuses={BROADCAST_STATUS_LEGEND} />
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="border-b border-[var(--brand-border)] text-xs text-[var(--brand-muted)] uppercase">
                 <tr>
@@ -414,12 +413,7 @@ export function BroadcastsHub({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--brand-border)]">
-                {broadcasts.map((bc) => {
-                  const badge = STATUS_BADGE[bc.status] ?? {
-                    label: bc.status,
-                    className: "bg-neutral-100 text-neutral-800",
-                  };
-                  return (
+                {broadcasts.map((bc) => (
                     <tr key={bc.id}>
                       <td className="py-3 pr-4">
                         <Link
@@ -433,11 +427,7 @@ export function BroadcastsHub({
                         </p>
                       </td>
                       <td className="py-3 pr-4">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${badge.className}`}
-                        >
-                          {badge.label}
-                        </span>
+                        <StatusBadge status={bc.status} />
                       </td>
                       <td className="py-3 pr-4 text-xs font-semibold">
                         {bc.sent_count}
@@ -450,8 +440,7 @@ export function BroadcastsHub({
                       <td className="py-3 pr-4 text-xs">{bc.bounced_count}</td>
                       <td className="py-3 text-xs">{bc.complained_count}</td>
                     </tr>
-                  );
-                })}
+                ))}
               </tbody>
             </table>
           </div>

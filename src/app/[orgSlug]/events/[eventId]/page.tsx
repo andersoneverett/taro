@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PoweredByTaro } from "@/components/brand";
+import { PoweredByTaro, TaroLogo } from "@/components/brand";
 import { PublicEventShareStrip } from "@/components/public-event-share-strip";
 import { PublicRsvpForm } from "@/components/public-rsvp-form";
 import { QueryErrorState } from "@/components/query-error-state";
@@ -83,6 +83,20 @@ export default async function PublicEventPage({
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--brand-canvas)]">
+      <div className="border-b border-[var(--brand-border)] bg-white px-6 py-2">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
+          <Link href="/" aria-label="Taro home" className="inline-flex items-center">
+            <TaroLogo variant="horizontal" height={24} />
+          </Link>
+          <Link
+            href="/me"
+            className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+          >
+            Volunteer Portal →
+          </Link>
+        </div>
+      </div>
+
       <header
         className="px-6 py-5"
         style={{ backgroundColor: org.brand_color, color: headerInk }}

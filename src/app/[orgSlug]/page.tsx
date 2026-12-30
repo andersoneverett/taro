@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PoweredByTaro } from "@/components/brand";
+import { PoweredByTaro, TaroLogo } from "@/components/brand";
 import { PublicOrgEventsList } from "@/components/public-org-events-list";
 import { QueryErrorState } from "@/components/query-error-state";
 import { SupporterAccessForm } from "@/components/supporter-access-form";
@@ -83,6 +83,20 @@ export default async function PublicOrgPage({
       className="flex min-h-screen flex-col bg-[var(--brand-canvas)]"
       style={{ ["--org-brand" as string]: org.brand_color }}
     >
+      <div className="border-b border-[var(--brand-border)] bg-white px-6 py-2">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4">
+          <Link href="/" aria-label="Taro home" className="inline-flex items-center">
+            <TaroLogo variant="horizontal" height={24} />
+          </Link>
+          <Link
+            href="/me"
+            className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+          >
+            Volunteer Portal →
+          </Link>
+        </div>
+      </div>
+
       <header
         className="px-6 py-10 sm:py-12"
         style={{ backgroundColor: org.brand_color, color: headerInk }}

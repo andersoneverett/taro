@@ -836,12 +836,12 @@ export function LiveCallClient({
 
       {/* Session-End Recap Card */}
       {recap ? (
-        <section className="rounded-2xl border-2 border-[var(--brand-primary)] bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-3">
-            <BobaCelebrationBurst
-              active={celebrateBurst}
-              label="Session complete"
-            />
+        <section className="relative overflow-hidden rounded-2xl border-2 border-[var(--brand-primary)] bg-white p-6 shadow-sm">
+          <BobaCelebrationBurst
+            active={celebrateBurst}
+            label="Session complete"
+          />
+          <div className="relative z-10">
             <div>
               <p className="text-xs font-bold tracking-wider text-[var(--brand-accent)] uppercase">
                 {recap.status === "completed"
@@ -852,7 +852,6 @@ export function LiveCallClient({
                 Nice work on the phones!
               </h2>
             </div>
-          </div>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-canvas)] p-3">
               <p className="text-[11px] font-semibold text-[var(--brand-muted)] uppercase">
@@ -904,7 +903,7 @@ export function LiveCallClient({
                 type="button"
                 disabled={resuming}
                 onClick={() => void handleResumeSession()}
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:opacity-60"
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-primary-hover)] disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-600"
               >
                 {resuming ? (
                   <span
@@ -919,7 +918,7 @@ export function LiveCallClient({
               href={`/app/${orgSlug}/calling`}
               className={`inline-flex min-h-[40px] items-center rounded-lg px-4 text-sm font-semibold ${
                 canWrite && recap.status === "paused"
-                  ? "border border-[var(--brand-border)] bg-white text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+                  ? "taro-btn-secondary"
                   : "bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-hover)]"
               }`}
             >
@@ -927,10 +926,11 @@ export function LiveCallClient({
             </Link>
             <Link
               href={`/app/${orgSlug}/people`}
-              className="inline-flex min-h-[40px] items-center rounded-lg border border-[var(--brand-border)] bg-white px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-surface)]"
+              className="taro-btn-secondary inline-flex min-h-[40px] items-center rounded-lg px-4 text-sm font-semibold"
             >
               Open People
             </Link>
+          </div>
           </div>
         </section>
       ) : null}
@@ -1036,11 +1036,11 @@ export function LiveCallClient({
           }
         />
       ) : claimed?.person && claimed.item ? (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Left column: Always-visible script + history */}
-          <div className="space-y-4 lg:col-span-5">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+          {/* Left column: Sticky scrollable script panel so scrolling never leaves a void (D6) */}
+          <div className="space-y-4 lg:sticky lg:top-6 lg:col-span-5 lg:max-h-[calc(100vh-4rem)] lg:self-start lg:overflow-y-auto">
             {claimed.script?.current_version ? (
-              <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm lg:sticky lg:top-6">
+              <section className="rounded-2xl border border-[var(--brand-border)] bg-white p-5 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-xs font-bold tracking-wider text-[var(--brand-muted)] uppercase">
                     Script: {claimed.script.title}

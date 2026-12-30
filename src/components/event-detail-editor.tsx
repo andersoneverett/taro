@@ -9,6 +9,8 @@ import {
 } from "@/components/event-checkin-roster";
 import { EventHostManager } from "@/components/event-host-manager";
 import { InlineConfirmButton } from "@/components/inline-confirm-button";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { TaroSelect } from "@/components/ui/taro-select";
 import { QrCodeSvg } from "@/components/qr-code-svg";
 import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { preventEnterSubmitOnSelect } from "@/lib/calling/script-utils";
@@ -670,17 +672,10 @@ export function EventDetailEditor({
             {eventData.title}
           </h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--brand-muted)]">
-            <span
-              className={`inline-flex rounded-full border px-2.5 py-0.5 font-semibold ${
-                eventData.status === "published"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                  : eventData.status === "cancelled"
-                    ? "border-red-200 bg-red-50 text-red-800"
-                    : "border-[var(--brand-border)] bg-[var(--brand-surface)] text-[var(--brand-ink)]"
-              }`}
-            >
-              {formatEventStatusLabel(eventData.status)}
-            </span>
+            <StatusBadge
+              status={eventData.status}
+              label={formatEventStatusLabel(eventData.status)}
+            />
             <span>Time zone: {formatTimezoneLabel(orgTimezone)}</span>
           </div>
         </div>
@@ -992,12 +987,12 @@ export function EventDetailEditor({
               </div>
               <div>
                 <label className="block text-sm font-medium">Event Type</label>
-                <select
+                <TaroSelect
                   disabled={locked}
                   value={eventType}
                   onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) => setEventType(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
+                  wrapperClassName="mt-1"
                 >
                   {(["canvass", "phonebank", "meeting", "training", "fundraiser", "other"] as const).map(
                     (t) => (
@@ -1006,25 +1001,25 @@ export function EventDetailEditor({
                       </option>
                     ),
                   )}
-                </select>
+                </TaroSelect>
               </div>
               <div>
                 <label className="block text-sm font-medium">Location Type</label>
-                <select
+                <TaroSelect
                   disabled={locked}
                   value={locationType}
                   onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) =>
                     setLocationType(e.target.value as "in_person" | "virtual" | "hybrid")
                   }
-                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
+                  wrapperClassName="mt-1"
                 >
                   {(["in_person", "virtual", "hybrid"] as const).map((loc) => (
                     <option key={loc} value={loc}>
                       {formatLocationTypeLabel(loc)}
                     </option>
                   ))}
-                </select>
+                </TaroSelect>
               </div>
               <div className="sm:col-span-2 space-y-2">
                 <label className="block text-sm font-medium">Street Address</label>
@@ -1056,35 +1051,35 @@ export function EventDetailEditor({
               </div>
               <div>
                 <label className="block text-sm font-medium">Visibility</label>
-                <select
+                <TaroSelect
                   disabled={locked}
                   value={visibility}
                   onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) => setVisibility(e.target.value as "public" | "unlisted")}
-                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
+                  wrapperClassName="mt-1"
                 >
                   {(["public", "unlisted"] as const).map((v) => (
                     <option key={v} value={v}>
                       {formatEventVisibilityLabel(v)}
                     </option>
                   ))}
-                </select>
+                </TaroSelect>
               </div>
               <div>
                 <label className="block text-sm font-medium">Status</label>
-                <select
+                <TaroSelect
                   disabled={locked}
                   value={status}
                   onKeyDown={preventEnterSubmitOnSelect}
                   onChange={(e) => setStatus(e.target.value as "draft" | "published")}
-                  className="mt-1 w-full rounded-lg border border-[var(--brand-border)] bg-white px-3 py-2 text-sm disabled:bg-gray-100"
+                  wrapperClassName="mt-1"
                 >
                   {(["draft", "published"] as const).map((s) => (
                     <option key={s} value={s}>
                       {formatEventStatusLabel(s)}
                     </option>
                   ))}
-                </select>
+                </TaroSelect>
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-sm font-medium">Host Name</label>

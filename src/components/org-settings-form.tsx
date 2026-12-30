@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { TaroSelect } from "@/components/ui/taro-select";
 import {
   COMMON_TIMEZONES,
   formatTimezoneLabel,
@@ -277,13 +278,13 @@ export function OrgSettingsForm({
         >
           Time Zone
         </label>
-        <select
+        <TaroSelect
           id="settings-timezone"
           required
           disabled={isReadOnly}
           value={timezone}
           onChange={(e) => setTimezone(e.target.value)}
-          className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--brand-border-strong)] bg-[var(--brand-canvas)] px-3.5 text-sm focus:border-[var(--brand-primary)] focus:bg-white focus:outline-none disabled:bg-neutral-100"
+          wrapperClassName="mt-1"
         >
           {!COMMON_TIMEZONES.some((tz) => tz.value === timezone) ? (
             <option value={timezone}>{formatTimezoneLabel(timezone)}</option>
@@ -293,7 +294,7 @@ export function OrgSettingsForm({
               {tz.label}
             </option>
           ))}
-        </select>
+        </TaroSelect>
       </div>
       <div>
         <label

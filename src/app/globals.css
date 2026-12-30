@@ -7,10 +7,13 @@
   /* Taro WCAG 2.1 AA/AAA Brand Palette (single token vocabulary) */
   --brand-primary: #5B3E8C;
   --brand-primary-hover: #472F70;
-  --brand-canvas: #F7F5FA;
+  --brand-canvas: #FAF7F2;
+  --brand-cream: #FAF7F2;
   --brand-surface: #EFEAF6;
-  --brand-border: #C2B2D8;
-  --brand-border-strong: #8D7AA8;
+  --brand-accent-soft: #EEF5F1;
+  --brand-accent-border: #BBD4C7;
+  --brand-border: #C9BADB;
+  --brand-border-strong: #8771A6;
   --brand-ink: #1B1426;
   --brand-muted: #544A66;
   --brand-accent: #2E6F5E;
@@ -41,7 +44,10 @@
   --color-brand-primary: var(--brand-primary);
   --color-brand-primary-hover: var(--brand-primary-hover);
   --color-brand-canvas: var(--brand-canvas);
+  --color-brand-cream: var(--brand-cream);
   --color-brand-surface: var(--brand-surface);
+  --color-brand-accent-soft: var(--brand-accent-soft);
+  --color-brand-accent-border: var(--brand-accent-border);
   --color-brand-border: var(--brand-border);
   --color-brand-border-strong: var(--brand-border-strong);
   --color-brand-ink: var(--brand-ink);
@@ -173,4 +179,44 @@ textarea::placeholder {
   border-radius: 0.375rem;
   padding: 0.1rem 0.35rem;
   font-size: 0.875em;
+}
+
+.taro-dot-grid {
+  background-color: var(--brand-canvas);
+  background-image: radial-gradient(var(--brand-border) 1.5px, transparent 1.6px);
+  background-size: 32px 32px;
+  background-position: 8px 8px;
+}
+
+/* D5: Clear contrast between Secondary (white + plum border/text) and Disabled (neutral gray). */
+.taro-btn-secondary {
+  background-color: #ffffff;
+  border: 1px solid var(--brand-primary);
+  color: var(--brand-primary-hover);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.taro-btn-secondary:hover:not(:disabled) {
+  background-color: var(--brand-surface);
+}
+
+.taro-btn-secondary:disabled {
+  cursor: not-allowed;
+  background-color: #f5f5f4;
+  border-color: #d6d3d1;
+  color: #78716c;
+  opacity: 1;
+}
+
+/* D2: Hide native details disclosure marker so custom plum chevron renders cleanly. */
+.taro-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.taro-disclosure > summary::marker {
+  content: "";
+}
+
+.taro-disclosure[open] > summary .taro-disclosure-chevron {
+  transform: rotate(180deg);
 }
