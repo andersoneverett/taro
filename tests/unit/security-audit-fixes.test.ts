@@ -87,8 +87,17 @@ describe("Security & efficiency audit fixes", () => {
       const baseOrigin = process.env.APP_BASE_URL
         ? new URL(process.env.APP_BASE_URL).origin
         : "https://example.com";
-      const res1 = await proxy(new NextRequest(`${baseOrigin}/privacy`));
-      const res2 = await proxy(new NextRequest(`${baseOrigin}/privacy`));
+      const baseHost = new URL(baseOrigin).host;
+      const res1 = await proxy(
+        new NextRequest(`${baseOrigin}/privacy`, {
+          headers: { host: baseHost },
+        }),
+      );
+      const res2 = await proxy(
+        new NextRequest(`${baseOrigin}/privacy`, {
+          headers: { host: baseHost },
+        }),
+      );
       expect(res1.status).toBe(200);
       expect(res2.status).toBe(200);
       const csp1 = res1.headers.get("Content-Security-Policy");
