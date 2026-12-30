@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireOrgRole, writeAuditLog } from "@/lib/auth/guards";
 import { drainOutboxBatch } from "@/lib/email/outbox";
+import { scheduleOutboxDrain } from "@/lib/email/schedule-outbox-drain";
+import { preallocateManageTokens } from "@/lib/events/waitlist-promotion";
+import { logger } from "@/lib/logger";
+import type { Json } from "@/lib/supabase/database.types";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { patchShiftSchema } from "@/lib/validation/event";
 
@@ -45,7 +49,9 @@ export async function PATCH(
   // Verify shift belongs to (org_id, event_id) and is active (Edge Case #2).
   const { data: existingShift } = await admin
     .from("shifts")
-    .select("id, event_id, org_id, starts_at, ends_at, capacity, status, sequence")
+    .select(
+      "id, event_id, org_id, starts_at, ends_at, capacity, waitlist_enabled, status, sequence",
+    )
     .eq("id", shiftId)
     .eq("event_id", eventId)
     .eq("org_id", guard.org.id)
@@ -73,7 +79,10 @@ export async function PATCH(
   if (parentEvent.status === "cancelled") {
     return guard.applyCookies(
       NextResponse.json(
-        { error: "Cannot edit shifts on a cancelled event", code: "event_cancelled" },
+        {
+          error: "Cannot edit shifts on a canceled event",
+          code: "event_cancelled",
+        },
         { status: 409 },
       ),
     );
@@ -82,7 +91,7 @@ export async function PATCH(
   if (existingShift.status !== "active") {
     return guard.applyCookies(
       NextResponse.json(
-        { error: "Cannot edit a cancelled shift", code: "shift_cancelled" },
+        { error: "Cannot edit a canceled shift", code: "shift_cancelled" },
         { status: 409 },
       ),
     );
@@ -104,6 +113,7 @@ export async function PATCH(
     Date.parse(nextEndsAt) !== Date.parse(existingShift.ends_at);
 
   let queuedOutboxCount = 0;
+  let promotedOutboxIds: string[] = [];
 
   if (timesChanged) {
     const { data: rpcRows, error: rpcError } = await admin.rpc(
@@ -116,9 +126,14 @@ export async function PATCH(
       },
     );
     if (rpcError) {
+      logger.error("update_shift_times RPC failed", {
+        route: "PATCH /api/orgs/[orgSlug]/events/[eventId]/shifts/[shiftId]",
+        pg_code: rpcError.code ?? "unknown",
+        message: rpcError.message,
+      });
       return guard.applyCookies(
         NextResponse.json(
-          { error: rpcError.message },
+          { error: "We couldn't update the shift times. Please try again." },
           { status: rpcError.code === "23514" ? 409 : 400 },
         ),
       );
@@ -126,27 +141,81 @@ export async function PATCH(
     queuedOutboxCount = rpcRows?.[0]?.queued_outbox_count ?? 0;
   }
 
-  // Capacity updates are allowed to drop below existing signups without cancelling RSVPs.
-  if (parsed.data.capacity !== undefined) {
-    const { error: capError } = await admin
-      .from("shifts")
-      .update({ capacity: parsed.data.capacity })
-      .eq("id", shiftId)
-      .eq("event_id", eventId)
-      .eq("org_id", guard.org.id)
-      .eq("status", "active");
+  // Route capacity & waitlist_enabled updates through atomic update_shift_settings RPC.
+  if (
+    parsed.data.capacity !== undefined ||
+    parsed.data.waitlist_enabled !== undefined
+  ) {
+    const capacityDelta =
+      parsed.data.capacity !== undefined &&
+      parsed.data.capacity !== null &&
+      existingShift.capacity !== null &&
+      parsed.data.capacity > existingShift.capacity
+        ? parsed.data.capacity - existingShift.capacity
+        : 0;
+    const preallocatedTokens = preallocateManageTokens(
+      Math.min(capacityDelta, 50),
+    );
 
-    if (capError) {
+    const { data: settingsData, error: settingsError } = await admin.rpc(
+      "update_shift_settings",
+      {
+        p_org_id: guard.org.id,
+        p_actor_user_id: guard.auth.userId,
+        p_actor_aal: guard.auth.aal ?? "aal1",
+        p_event_id: eventId,
+        p_shift_id: shiftId,
+        p_capacity:
+          parsed.data.capacity !== undefined && parsed.data.capacity !== null
+            ? parsed.data.capacity
+            : undefined,
+        p_clear_capacity: parsed.data.capacity === null,
+        p_waitlist_enabled: parsed.data.waitlist_enabled,
+        p_preallocated_manage_tokens: preallocatedTokens as unknown as Json,
+      },
+    );
+
+    if (settingsError) {
+      logger.error("update_shift_settings RPC failed", {
+        route: "PATCH /api/orgs/[orgSlug]/events/[eventId]/shifts/[shiftId]",
+        pg_code: settingsError.code ?? "unknown",
+        message: settingsError.message,
+      });
+      if (settingsError.message?.includes("capacity_below_active_rsvps")) {
+        return guard.applyCookies(
+          NextResponse.json(
+            {
+              error:
+                "Shift capacity cannot be lowered below the number of volunteers already signed up.",
+              code: "capacity_below_active_rsvps",
+            },
+            { status: 409 },
+          ),
+        );
+      }
       return guard.applyCookies(
-        NextResponse.json({ error: capError.message }, { status: 400 }),
+        NextResponse.json(
+          {
+            error: "We couldn't update those shift settings. Please try again.",
+            code: "shift_update_failed",
+          },
+          { status: settingsError.code === "P0001" ? 409 : 400 },
+        ),
       );
+    }
+
+    const parsedSettings = settingsData as {
+      promoted_outbox_ids?: string[];
+    } | null;
+    if (Array.isArray(parsedSettings?.promoted_outbox_ids)) {
+      promotedOutboxIds = parsedSettings.promoted_outbox_ids;
     }
   }
 
   const { data: updatedShift } = await admin
     .from("shifts")
     .select(
-      "id, event_id, org_id, starts_at, ends_at, capacity, status, sequence, created_at",
+      "id, event_id, org_id, starts_at, ends_at, capacity, waitlist_enabled, status, sequence, created_at",
     )
     .eq("id", shiftId)
     .eq("event_id", eventId)
@@ -163,7 +232,9 @@ export async function PATCH(
       event_id: eventId,
       times_changed: timesChanged,
       capacity_changed: parsed.data.capacity !== undefined,
+      waitlist_changed: parsed.data.waitlist_enabled !== undefined,
       queued_outbox_count: queuedOutboxCount,
+      promoted_count: promotedOutboxIds.length,
     },
   });
 
@@ -176,9 +247,17 @@ export async function PATCH(
     }
   }
 
+  for (const outboxId of promotedOutboxIds) {
+    await scheduleOutboxDrain(outboxId);
+  }
+
   return guard.applyCookies(
     NextResponse.json(
-      { shift: updatedShift, queued_outbox_count: queuedOutboxCount },
+      {
+        shift: updatedShift,
+        queued_outbox_count: queuedOutboxCount,
+        promoted_count: promotedOutboxIds.length,
+      },
       { status: 200 },
     ),
   );

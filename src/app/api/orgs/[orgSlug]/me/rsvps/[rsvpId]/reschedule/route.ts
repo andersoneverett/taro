@@ -5,7 +5,12 @@ import { humanizeZodError } from "@/lib/api/errors";
 import { requireSupporterOrMember } from "@/lib/auth/guards";
 import { scheduleOutboxDrain } from "@/lib/email/schedule-outbox-drain";
 import { getServerEnv } from "@/lib/env";
+import {
+  preallocateManageTokens,
+  schedulePendingWaitlistPromotionDrains,
+} from "@/lib/events/waitlist-promotion";
 import { logger } from "@/lib/logger";
+import type { Json } from "@/lib/supabase/database.types";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { deriveVersionedToken } from "@/lib/tokens";
 
@@ -112,6 +117,7 @@ export async function POST(
   });
 
   const admin = createSupabaseAdminClient();
+  const preallocatedTokens = preallocateManageTokens(1);
   const { data, error } = await admin.rpc(
     "reschedule_supporter_rsvp_from_portal",
     {
@@ -122,6 +128,7 @@ export async function POST(
       p_manage_token_id: manageTokenId,
       p_manage_hash: manageToken.tokenHash,
       p_manage_key_ver: manageToken.keyVersion,
+      p_preallocated_manage_tokens: preallocatedTokens as unknown as Json,
     },
   );
 
@@ -133,6 +140,18 @@ export async function POST(
     });
 
     if (error?.code === "P0001") {
+      if (error.message?.includes("shift_waitlist_active")) {
+        return guard.applyCookies(
+          NextResponse.json(
+            {
+              error:
+                "A waitlist is currently active for that shift, so you cannot switch into it directly.",
+              code: "shift_waitlist_active",
+            },
+            { status: 409, headers: NO_STORE },
+          ),
+        );
+      }
       if (error.message?.includes("already_rsvped_target_shift")) {
         return guard.applyCookies(
           NextResponse.json(
@@ -214,6 +233,7 @@ export async function POST(
   if (row.outbox_id) {
     await scheduleOutboxDrain(row.outbox_id);
   }
+  await schedulePendingWaitlistPromotionDrains(guard.org.id);
 
   return guard.applyCookies(
     NextResponse.json(

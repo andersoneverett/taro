@@ -200,7 +200,8 @@ describe("Stage 3 shift edits, cancellation lifecycle, sequence bumps, and outbo
 
       const jar = await signInUserViaMagicLink(organizerEmail);
 
-      // Edge Case #2: Lowering capacity below existing signups (2 -> 1) succeeds without cancelling RSVPs
+      // Batch C3b update_shift_settings invariant: lowering capacity below existing active signups (2 -> 1)
+      // is rejected with 409 capacity_below_active_rsvps and leaves all confirmed RSVPs intact.
       const capRes = await shiftPatch(
         makeRequest(`/api/orgs/${orgSlug}/events/${eventId}/shifts/${futureShift1Id}`, {
           method: "PATCH",
@@ -209,7 +210,8 @@ describe("Stage 3 shift edits, cancellation lifecycle, sequence bumps, and outbo
         }),
         { params: Promise.resolve({ orgSlug, eventId, shiftId: futureShift1Id }) },
       );
-      expect(capRes.status).toBe(200);
+      expect(capRes.status).toBe(409);
+      expect((await capRes.json()).code).toBe("capacity_below_active_rsvps");
       const { count: stillConfirmedAfterCapDrop } = await admin
         .from("rsvps")
         .select("id", { count: "exact", head: true })

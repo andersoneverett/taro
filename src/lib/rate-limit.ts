@@ -9,6 +9,8 @@ export const RSVP_ORG_EMAIL_LIMIT = 5;
 export const MANAGE_IP_LIMIT = 20;
 export const SUPPORTER_ACCESS_IP_LIMIT = 10;
 export const SUPPORTER_ACCESS_ORG_EMAIL_LIMIT = 5;
+export const HOST_IP_LIMIT = 60;
+export const HOST_TOKEN_LIMIT = 120;
 
 export function getClientIp(request: NextRequest): string {
   // Prefer Vercel's edge-overwritten header when present so clients cannot spoof X-Forwarded-For.
@@ -69,6 +71,17 @@ export function buildSaltedRateLimitKey(
 
 export function buildIpRateLimitKey(scope: string, ip: string): string {
   return buildSaltedRateLimitKey(scope, ip, getServerEnv().RATE_LIMIT_SALT);
+}
+
+export function buildHostTokenRateLimitKey(
+  scope: string,
+  tokenHash: string,
+): string {
+  return buildSaltedRateLimitKey(
+    scope,
+    tokenHash,
+    getServerEnv().RATE_LIMIT_SALT,
+  );
 }
 
 export function buildOrgEmailRateLimitKey(

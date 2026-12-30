@@ -1,6 +1,10 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
-export type TokenPurpose = "manage" | "unsubscribe" | "digest_unsubscribe";
+export type TokenPurpose =
+  | "manage"
+  | "unsubscribe"
+  | "digest_unsubscribe"
+  | "host_checkin";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

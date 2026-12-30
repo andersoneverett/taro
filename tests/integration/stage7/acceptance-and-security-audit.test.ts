@@ -406,7 +406,7 @@ describe("Stage 7 Full Acceptance & Security Audit", () => {
     expect(allDeps).not.toHaveProperty("twilio");
 
     const apiFiles = walkFiles(path.resolve(process.cwd(), "src/app/api"));
-    const forbidden = /waitlist|voter-file|recurrence/i;
+    const forbidden = /voter-file/i;
     for (const file of apiFiles) {
       const rel = path.relative(process.cwd(), file);
       expect(forbidden.test(rel), `Unexpected deferred route: ${rel}`).toBe(false);

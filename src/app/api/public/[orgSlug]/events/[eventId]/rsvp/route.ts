@@ -126,6 +126,83 @@ export async function POST(
     rowId: personId,
     secrets: env.tokenSecrets,
   });
+
+  if (parsed.data.join_waitlist) {
+    const targetShiftId = parsed.data.shift_ids[0]!;
+    const { data: wlRows, error: wlError } = await admin.rpc(
+      "join_shift_waitlist",
+      {
+        p_org_id: org.id,
+        p_event_id: event.id,
+        p_shift_id: targetShiftId,
+        p_person_id: personId,
+        p_unsub_hash: unsubToken.tokenHash,
+        p_unsub_key_ver: keyVersion,
+        p_person_input: {
+          first_name: parsed.data.first_name,
+          last_name: parsed.data.last_name,
+          email: parsed.data.email,
+          phone: parsed.data.phone,
+          source_code: parsed.data.source_code,
+          utm_source: parsed.data.utm_source,
+          utm_medium: parsed.data.utm_medium,
+          utm_campaign: parsed.data.utm_campaign,
+          referral_code: parsed.data.referral_code,
+        },
+      },
+    );
+
+    if (wlError) {
+      logger.error("Public waitlist join RPC failed", {
+        code: wlError.code ?? "unknown",
+        message: wlError.message,
+      });
+      if (wlError.code === "P0002") {
+        return NextResponse.json(
+          { error: "That event or shift is no longer available.", code: "not_found" },
+          { status: 404, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+      if (wlError.message?.includes("shift_has_open_spots")) {
+        return NextResponse.json(
+          {
+            error: "This shift has open spots. Please sign up directly instead of joining the waitlist.",
+            code: "shift_has_open_spots",
+          },
+          { status: 409, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+      if (wlError.code === "P0001") {
+        return NextResponse.json(
+          {
+            error: "The waitlist is not currently open for this shift.",
+            code: "waitlist_unavailable",
+          },
+          { status: 409, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+      return NextResponse.json(
+        {
+          error: "We couldn't add you to the waitlist right now. Please try again.",
+          code: "waitlist_failed",
+        },
+        { status: 500, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    const wlRow = wlRows?.[0];
+    // Drain waitlist_joined strictly on a newly inserted waitlist row (skip already_waiting / already_rsvped).
+    if (wlRow?.outcome === "waitlisted" && wlRow.outbox_id) {
+      await scheduleOutboxDrain(wlRow.outbox_id);
+    }
+
+    // Identical anti-enumeration response for waitlisted / already_waiting / already_rsvped.
+    return NextResponse.json(
+      { ok: true, waitlisted: true, shift_id: targetShiftId },
+      { status: 201, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const manageToken = deriveVersionedToken({
     purpose: "manage",
     keyVersion,
@@ -171,6 +248,19 @@ export async function POST(
           code: "not_found",
         },
         { status: 404 },
+      );
+    }
+    if (
+      rpcError.code === "P0001" &&
+      rpcError.message?.includes("shift_waitlist_active")
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "A waitlist is currently active for this shift. Please join the waitlist instead.",
+          code: "shift_waitlist_active",
+        },
+        { status: 409, headers: { "Cache-Control": "no-store" } },
       );
     }
     if (rpcError.code === "23505") {

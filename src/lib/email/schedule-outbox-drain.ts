@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { drainSingleOutboxRow } from "@/lib/email/outbox";
+import { drainOutboxBatch, drainSingleOutboxRow } from "@/lib/email/outbox";
 
 /**
  * Schedules a best-effort post-response drain of a single email_outbox row via
@@ -24,6 +24,28 @@ export async function scheduleOutboxDrain(outboxId: string): Promise<void> {
       await drainSingleOutboxRow(outboxId);
     } catch {
       // Best-effort fallback drain; cron retries any undelivered row.
+    }
+  }
+}
+
+/**
+ * Schedules a best-effort post-response batch drain of pending email_outbox rows.
+ */
+export async function scheduleOutboxBatchDrain(limit: number): Promise<void> {
+  const capped = Math.max(1, Math.min(25, Math.floor(limit)));
+  try {
+    after(async () => {
+      try {
+        await drainOutboxBatch(capped);
+      } catch {
+        // Best-effort post-response drain; cron retries remaining rows.
+      }
+    });
+  } catch {
+    try {
+      await drainOutboxBatch(capped);
+    } catch {
+      // Best-effort fallback drain; cron retries remaining rows.
     }
   }
 }

@@ -99,6 +99,7 @@ export const publicRsvpSchema = z
     email: emailSchema,
     phone: e164PhoneSchema.optional().default(null),
     shift_ids: uniqueShiftIdArraySchema,
+    join_waitlist: z.boolean().optional().default(false),
     turnstile_token: z
       .string()
       .trim()
@@ -110,6 +111,15 @@ export const publicRsvpSchema = z
     utm_campaign: z.unknown().optional(),
     referral_code: z.unknown().optional(),
   })
+  .superRefine((data, ctx) => {
+    if (data.join_waitlist && data.shift_ids.length !== 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["shift_ids"],
+        message: "Select exactly one shift to join the waitlist",
+      });
+    }
+  })
   .transform((data) => ({
     ...data,
     ...sanitizePublicAttribution(data),
@@ -118,6 +128,50 @@ export const publicRsvpSchema = z
 export const changeRsvpShiftsSchema = z.object({
   target_shift_ids: uniqueShiftIdArraySchema,
 });
+
+export const createEventHostSchema = z
+  .object({
+    person_id: z.string().uuid("Select a valid supporter"),
+    expires_at: z
+      .string()
+      .trim()
+      .refine((v) => Number.isFinite(Date.parse(v)), {
+        message: "Enter a valid expiration timestamp",
+      })
+      .transform((v) => new Date(v).toISOString())
+      .optional(),
+  })
+  .strict();
+
+export const hostCheckInSchema = z
+  .object({
+    rsvp_id: z.string().uuid("Invalid RSVP ID"),
+    status: z.enum(["confirmed", "attended", "no_show"]),
+  })
+  .strict();
+
+export const hostWalkInSchema = z
+  .object({
+    shift_id: z.string().uuid("Select a valid shift"),
+    idempotency_key: z
+      .string()
+      .trim()
+      .min(8, "Idempotency key must be at least 8 characters")
+      .max(128, "Idempotency key is too long"),
+    first_name: z
+      .string()
+      .trim()
+      .min(1, "First name is required")
+      .max(80, "First name is too long"),
+    last_name: z
+      .string()
+      .trim()
+      .min(1, "Last name is required")
+      .max(80, "Last name is too long"),
+    email: emailSchema,
+    phone: e164PhoneSchema.optional().default(null),
+  })
+  .strict();
 
 export const cancelRsvpSchema = z.object({
   shift_id: z.string().uuid("Invalid shift ID"),

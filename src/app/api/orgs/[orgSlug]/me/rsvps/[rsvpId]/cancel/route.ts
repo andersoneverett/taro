@@ -2,7 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { requireSupporterOrMember } from "@/lib/auth/guards";
 import { scheduleOutboxDrain } from "@/lib/email/schedule-outbox-drain";
+import {
+  preallocateManageTokens,
+  schedulePendingWaitlistPromotionDrains,
+} from "@/lib/events/waitlist-promotion";
 import { logger } from "@/lib/logger";
+import type { Json } from "@/lib/supabase/database.types";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 
 interface RouteContext {
@@ -61,10 +66,12 @@ export async function POST(
   }
 
   const admin = createSupabaseAdminClient();
+  const preallocatedTokens = preallocateManageTokens(1);
   const { data, error } = await admin.rpc("cancel_supporter_rsvp_from_portal", {
     p_org_id: guard.org.id,
     p_actor_user_id: guard.auth.userId,
     p_rsvp_id: rsvpId,
+    p_preallocated_manage_tokens: preallocatedTokens as unknown as Json,
   });
 
   if (error || !data || data.length === 0) {
@@ -119,6 +126,7 @@ export async function POST(
   if (row.outbox_id) {
     await scheduleOutboxDrain(row.outbox_id);
   }
+  await schedulePendingWaitlistPromotionDrains(guard.org.id);
 
   return guard.applyCookies(
     NextResponse.json(

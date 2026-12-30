@@ -44,6 +44,7 @@ interface OutboxFreezeState {
 interface ParsedOutboxPayload {
   icsMethod: IcsMethod;
   manageTokenId: string | null;
+  shiftId: string | null;
   shiftIds: string[];
   rsvpIds: string[];
   shifts: ShiftIcsPayloadEntry[];
@@ -105,6 +106,7 @@ function parseOutboxPayload(raw: Json): ParsedOutboxPayload {
     obj.ics_method === "CANCEL" ? "CANCEL" : "REQUEST";
   const manageTokenId =
     typeof obj.manage_token_id === "string" ? obj.manage_token_id : null;
+  const shiftId = typeof obj.shift_id === "string" ? obj.shift_id : null;
 
   const shifts = Array.isArray(obj.shifts)
     ? obj.shifts
@@ -120,6 +122,7 @@ function parseOutboxPayload(raw: Json): ParsedOutboxPayload {
   return {
     icsMethod,
     manageTokenId,
+    shiftId,
     shiftIds: parseStringArray(obj.shift_ids),
     rsvpIds: parseStringArray(obj.rsvp_ids),
     shifts,
@@ -135,7 +138,9 @@ function isOutboxKind(value: string): value is OutboxKind {
     value === "rsvp_cancelled" ||
     value === "shift_changed" ||
     value === "shift_cancelled" ||
-    value === "event_cancelled"
+    value === "event_cancelled" ||
+    value === "waitlist_joined" ||
+    value === "waitlist_promoted"
   );
 }
 
@@ -346,6 +351,30 @@ async function deliverClaimedOutboxRow(
         );
       }
     }
+
+    if (
+      outboxKind === "waitlist_joined" &&
+      parsedPayload.shifts.length === 0 &&
+      parsedPayload.shiftId
+    ) {
+      const { data: wlShift } = await admin
+        .from("shifts")
+        .select("id, sequence, starts_at, ends_at")
+        .eq("id", parsedPayload.shiftId)
+        .eq("org_id", row.org_id)
+        .maybeSingle();
+
+      if (wlShift) {
+        parsedPayload.shifts = [
+          {
+            shift_id: wlShift.id,
+            sequence: wlShift.sequence,
+            starts_at: wlShift.starts_at,
+            ends_at: wlShift.ends_at,
+          },
+        ];
+      }
+    }
   }
 
   const freezeResult = await freezeOrLoadQueuePayload({
@@ -370,8 +399,9 @@ async function deliverClaimedOutboxRow(
         eventTitle: event!.title,
         timeZone: org!.timezone,
         recipientFirstName: person.first_name,
-        addressText: event!.address_text,
-        joinUrl,
+        addressText:
+          outboxKind === "waitlist_joined" ? null : event!.address_text,
+        joinUrl: outboxKind === "waitlist_joined" ? null : joinUrl,
         shifts: parsedPayload.shifts,
         cancelledShifts: parsedPayload.cancelledShifts,
         manageUrl,
@@ -379,18 +409,21 @@ async function deliverClaimedOutboxRow(
         customTemplate,
       });
 
-      const attachments = buildOutboxIcsAttachments({
-        kind: outboxKind,
-        icsMethod: parsedPayload.icsMethod,
-        shifts: parsedPayload.shifts,
-        cancelledShifts: parsedPayload.cancelledShifts,
-        appBaseUrl: env.APP_BASE_URL,
-        eventTitle: event!.title,
-        orgName: org!.name,
-        location: event!.address_text,
-        joinUrl,
-        manageUrl,
-      });
+      const attachments =
+        outboxKind === "waitlist_joined"
+          ? []
+          : buildOutboxIcsAttachments({
+              kind: outboxKind,
+              icsMethod: parsedPayload.icsMethod,
+              shifts: parsedPayload.shifts,
+              cancelledShifts: parsedPayload.cancelledShifts,
+              appBaseUrl: env.APP_BASE_URL,
+              eventTitle: event!.title,
+              orgName: org!.name,
+              location: event!.address_text,
+              joinUrl,
+              manageUrl,
+            });
 
       return {
         from: getFromAddress(env.APP_BASE_URL),

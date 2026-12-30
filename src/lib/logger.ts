@@ -1,6 +1,8 @@
 const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
 const MANAGE_TOKEN_PATH_REGEX = /\/m\/[A-Za-z0-9_-]+/g;
 const UNSUBSCRIBE_TOKEN_PATH_REGEX = /\/unsubscribe\/[A-Za-z0-9_-]+/g;
+const HOST_API_TOKEN_PATH_REGEX = /\/api\/host\/[A-Za-z0-9_-]+/g;
+const HOST_TOKEN_PATH_REGEX = /\/h\/[A-Za-z0-9_-]+/g;
 // Matches E.164 (+12025550123) and common US phone formats ((202) 555-0123, 202-555-0123, 202.555.0123)
 const PHONE_REGEX =
   /(?:\+[1-9]\d{6,14}|\(\d{3}\)\s?\d{3}[-.\s]\d{4}|\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b)/g;
@@ -12,6 +14,8 @@ export function scrubPiiString(value: string): string {
   return value
     .replace(MANAGE_TOKEN_PATH_REGEX, "/m/[REDACTED]")
     .replace(UNSUBSCRIBE_TOKEN_PATH_REGEX, "/unsubscribe/[REDACTED]")
+    .replace(HOST_API_TOKEN_PATH_REGEX, "/api/host/[REDACTED]")
+    .replace(HOST_TOKEN_PATH_REGEX, "/h/[REDACTED]")
     .replace(EMAIL_REGEX, "[REDACTED_EMAIL]")
     .replace(PHONE_REGEX, "[REDACTED_PHONE]");
 }

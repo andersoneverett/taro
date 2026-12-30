@@ -19,7 +19,9 @@ export type OutboxKind =
   | "rsvp_cancelled"
   | "shift_changed"
   | "shift_cancelled"
-  | "event_cancelled";
+  | "event_cancelled"
+  | "waitlist_joined"
+  | "waitlist_promoted";
 
 export type ReminderKind = "24h" | "2h";
 
@@ -156,6 +158,18 @@ const OUTBOX_HEADINGS: Record<OutboxKind, { subjectPrefix: string; heading: stri
     subjectPrefix: "Event cancelled",
     heading: "This event has been cancelled",
     intro: "An organizer cancelled this event and your upcoming shifts below.",
+  },
+  waitlist_joined: {
+    subjectPrefix: "Waitlist confirmed",
+    heading: "You're on the waitlist",
+    intro:
+      "Thanks for volunteering! You're on the waitlist for this shift, and we'll email you right away if a spot opens up. No action is needed right now.",
+  },
+  waitlist_promoted: {
+    subjectPrefix: "Spot opened — confirmed",
+    heading: "A spot opened up — you're in!",
+    intro:
+      "Good news: a spot opened up from the waitlist and your volunteer shift is now confirmed. Your calendar invite is attached below.",
   },
 };
 

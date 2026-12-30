@@ -2,7 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { humanizeZodError, mapPostgresError } from "@/lib/api/errors";
 import { scheduleOutboxDrain } from "@/lib/email/schedule-outbox-drain";
 import { getServerEnv } from "@/lib/env";
+import {
+  preallocateManageTokens,
+  schedulePendingWaitlistPromotionDrains,
+} from "@/lib/events/waitlist-promotion";
 import { resolveManageTokenContext } from "@/lib/manage-token";
+import type { Json } from "@/lib/supabase/database.types";
 import {
   FIFTEEN_MINUTES_SECONDS,
   MANAGE_IP_LIMIT,
@@ -104,13 +109,37 @@ export async function PATCH(
 
   const admin = createSupabaseAdminClient();
   const minKeyVer = getServerEnv().TOKEN_SECRET_MIN_VERSION;
+  const tokenHash = hashRawToken(token.trim());
+  const { data: tokenMeta } = await admin
+    .from("event_manage_tokens")
+    .select("org_id")
+    .eq("token_hash", tokenHash)
+    .maybeSingle();
+
+  const preallocatedTokens = preallocateManageTokens(
+    Math.min(20, Math.max(1, parsed.data.target_shift_ids.length)),
+  );
   const { data: rows, error } = await admin.rpc("change_rsvp_shifts", {
-    p_manage_token_hash: hashRawToken(token.trim()),
+    p_manage_token_hash: tokenHash,
     p_min_key_ver: minKeyVer,
     p_target_shift_ids: parsed.data.target_shift_ids,
+    p_preallocated_manage_tokens: preallocatedTokens as unknown as Json,
   });
 
   if (error) {
+    if (
+      error.code === "P0001" &&
+      error.message?.includes("shift_waitlist_active")
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "A waitlist is currently active for that shift, so you cannot switch into it directly.",
+          code: "shift_waitlist_active",
+        },
+        { status: 409, headers: TOKEN_HEADERS },
+      );
+    }
     const mapped = mapPostgresError(error, {
       route: "PATCH /api/manage/[token]",
       fallbackMessage: "We couldn't update your shift right now. Please try again.",
@@ -146,6 +175,9 @@ export async function PATCH(
 
   if (row?.outbox_id) {
     await scheduleOutboxDrain(row.outbox_id);
+  }
+  if (tokenMeta?.org_id) {
+    await schedulePendingWaitlistPromotionDrains(tokenMeta.org_id);
   }
 
   return NextResponse.json(
@@ -184,10 +216,19 @@ export async function DELETE(
 
   const admin = createSupabaseAdminClient();
   const minKeyVer = getServerEnv().TOKEN_SECRET_MIN_VERSION;
+  const tokenHash = hashRawToken(token.trim());
+  const { data: tokenMeta } = await admin
+    .from("event_manage_tokens")
+    .select("org_id")
+    .eq("token_hash", tokenHash)
+    .maybeSingle();
+
+  const preallocatedTokens = preallocateManageTokens(1);
   const { data: rows, error } = await admin.rpc("cancel_rsvp", {
-    p_manage_token_hash: hashRawToken(token.trim()),
+    p_manage_token_hash: tokenHash,
     p_min_key_ver: minKeyVer,
     p_shift_id: parsed.data.shift_id,
+    p_preallocated_manage_tokens: preallocatedTokens as unknown as Json,
   });
 
   if (error) {
@@ -219,6 +260,11 @@ export async function DELETE(
   const row = rows?.[0];
   if (row?.outbox_id) {
     await scheduleOutboxDrain(row.outbox_id);
+  }
+  if (tokenMeta?.org_id) {
+    await schedulePendingWaitlistPromotionDrains(tokenMeta.org_id, [
+      parsed.data.shift_id,
+    ]);
   }
 
   return NextResponse.json(

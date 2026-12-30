@@ -2,6 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { humanizeZodError } from "@/lib/api/errors";
 import { requireOrgRole } from "@/lib/auth/guards";
 import {
+  preallocateManageTokens,
+  schedulePendingWaitlistPromotionDrains,
+} from "@/lib/events/waitlist-promotion";
+import {
   mapMergeRpcError,
   mergePeopleSchema,
   withTransientPgRetry,
@@ -66,6 +70,7 @@ export async function POST(
   }
 
   const admin = createSupabaseAdminClient();
+  const preallocatedTokens = preallocateManageTokens(10);
   const rpcResult = await withTransientPgRetry(() =>
     admin.rpc("merge_supporter_people", {
       p_org_id: guard.org.id,
@@ -74,6 +79,7 @@ export async function POST(
       p_primary_person_id: parsed.data.primary_person_id,
       p_secondary_person_id: parsed.data.secondary_person_id,
       p_field_overrides: parsed.data.field_overrides as unknown as Json,
+      p_preallocated_manage_tokens: preallocatedTokens as unknown as Json,
     }),
   );
 
@@ -89,6 +95,8 @@ export async function POST(
       ),
     );
   }
+
+  await schedulePendingWaitlistPromotionDrains(guard.org.id);
 
   return guard.applyCookies(
     NextResponse.json(rpcResult.data, { status: 200, headers: NO_STORE }),

@@ -182,13 +182,19 @@ export const patchShiftSchema = z
     starts_at: isoDatetimeSchema.optional(),
     ends_at: isoDatetimeSchema.optional(),
     capacity: capacitySchema.optional(),
+    waitlist_enabled: z.boolean().optional(),
   })
+  .strict()
   .refine(
     (data) =>
       data.starts_at !== undefined ||
       data.ends_at !== undefined ||
-      data.capacity !== undefined,
-    { message: "Provide starts_at, ends_at, or capacity to update" },
+      data.capacity !== undefined ||
+      data.waitlist_enabled !== undefined,
+    {
+      message:
+        "Provide starts_at, ends_at, capacity, or waitlist_enabled to update",
+    },
   );
 
 export const duplicateEventSchema = z.object({
@@ -198,3 +204,99 @@ export const duplicateEventSchema = z.object({
     .min(-365, "Day offset must be between -365 and 365")
     .max(365, "Day offset must be between -365 and 365"),
 });
+
+const seriesShiftTemplateItemSchema = z
+  .object({
+    offset_minutes: z.number().int().min(0).max(720).optional().default(0),
+    duration_minutes: z.number().int().min(15).max(720),
+    capacity: capacitySchema.optional().default(null),
+    waitlist_enabled: z.boolean().optional().default(false),
+  })
+  .strict();
+
+export const createEventSeriesSchema = z
+  .object({
+    client_request_id: z
+      .string()
+      .trim()
+      .min(8, "Request ID must be at least 8 characters")
+      .max(128, "Request ID is too long")
+      .optional(),
+    title: z
+      .string()
+      .trim()
+      .min(2, "Title must be at least 2 characters")
+      .max(160),
+    description: z.string().max(10_000).optional().default(""),
+    event_type: eventTypeSchema,
+    location_type: locationTypeSchema,
+    address_text: optionalTrimmedTextSchema.optional().default(null),
+    address_public: z.boolean().optional().default(true),
+    join_url: optionalHttpsUrlSchema.optional().default(null),
+    dial_in: optionalTrimmedTextSchema.optional().default(null),
+    access_notes: optionalTrimmedTextSchema.optional().default(null),
+    visibility: eventVisibilitySchema.optional().default("public"),
+    status: editableEventStatusSchema.optional().default("published"),
+    host_name: optionalTrimmedTextSchema.optional().default(null),
+    recurrence_rule: z.enum(["weekly", "biweekly", "monthly"]),
+    occurrence_count: z.number().int().min(2).max(26),
+    anchor_local_date: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD format for the start date"),
+    local_start_time: z
+      .string()
+      .trim()
+      .regex(
+        /^\d{2}:\d{2}(?::\d{2})?$/,
+        "Use HH:MM or HH:MM:SS format for the start time",
+      ),
+    duration_minutes: z.number().int().min(15).max(720),
+    timezone: z.string().trim().min(1, "Timezone is required").max(80),
+    shift_template: z
+      .array(seriesShiftTemplateItemSchema)
+      .min(1)
+      .max(10)
+      .optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    for (const issue of validateEventLocationState({
+      location_type: data.location_type,
+      address_text: data.address_text,
+      join_url: data.join_url,
+    })) {
+      ctx.addIssue({
+        code: "custom",
+        path: [issue.field],
+        message: issue.message,
+      });
+    }
+  });
+
+export const updateEventSeriesSchema = z
+  .object({
+    scope: z.literal("future_unstarted").optional().default("future_unstarted"),
+    include_detached: z.boolean().optional().default(false),
+    title: z.string().trim().min(2).max(160).optional(),
+    description: z.string().max(10_000).optional(),
+    time_delta_minutes: z.number().int().min(-720).max(720).optional(),
+    capacity: z.number().int().positive().max(100_000).optional(),
+    waitlist_enabled: z.boolean().optional(),
+  })
+  .strict()
+  .refine(
+    (data) =>
+      data.title !== undefined ||
+      data.description !== undefined ||
+      data.time_delta_minutes !== undefined ||
+      data.capacity !== undefined ||
+      data.waitlist_enabled !== undefined,
+    { message: "Provide at least one series change to apply" },
+  );
+
+export const cancelEventSeriesSchema = z
+  .object({
+    include_detached: z.boolean().optional().default(false),
+  })
+  .strict();
