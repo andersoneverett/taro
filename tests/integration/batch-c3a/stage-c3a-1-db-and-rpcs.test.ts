@@ -956,20 +956,22 @@ describe("Batch C3a Stage C3a-1: Schema, FORCE RLS, Grants & RPCs", () => {
     );
 
     // Calling Engine (FK 13 & FK 14) — Session A (both present) + Session B (secondary only) + active lease check
-    const { data: sessA } = await admin.rpc("create_call_session", {
+    const sessARes = await admin.rpc("create_call_session", {
       p_org_id: mergeOrgId,
       p_actor_user_id: adminA.id,
       p_actor_aal: "aal2",
       p_session_type: "volunteer_recruitment",
       p_title: "Session A",
     });
-    const { data: sessB } = await admin.rpc("create_call_session", {
+    const sessA = sessARes.data as { id: string } | null;
+    const sessBRes = await admin.rpc("create_call_session", {
       p_org_id: mergeOrgId,
       p_actor_user_id: adminA.id,
       p_actor_aal: "aal2",
       p_session_type: "volunteer_recruitment",
       p_title: "Session B",
     });
+    const sessB = sessBRes.data as { id: string } | null;
 
     const { data: priQ } = await admin
       .from("call_queue_items")

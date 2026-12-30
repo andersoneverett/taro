@@ -190,7 +190,7 @@ describe("Batch C2 Stage C2-2: Scripts, Sessions & Queue Population APIs", () =>
       p_session_type: "volunteer_recruitment",
       p_title: "Org B Session",
     });
-    orgBSessionId = bSess.data!.id;
+    orgBSessionId = (bSess.data as { id: string }).id;
 
     // Seed financial segment in Org A
     const finSeg = await admin.rpc("create_saved_segment", {

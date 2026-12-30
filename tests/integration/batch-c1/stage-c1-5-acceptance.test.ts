@@ -324,6 +324,12 @@ describe("Batch C1 Stage C1-5: Final Acceptance & Regression Assertions", () => 
         "created_at",
         "series_id",
         "occurrence_index",
+        "hero_image_url",
+        "accessibility_flags",
+        "accessibility_note",
+        "event_tags",
+        "geo_lat",
+        "geo_lng",
       ]);
       expect(colsByView.public_shifts).toEqual([
         "id",

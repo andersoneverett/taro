@@ -48,6 +48,8 @@ const EXPECTED_PUBLIC_TABLES = [
   "call_scripts",
   "call_sessions",
   "email_outbox",
+  "email_quota_global",
+  "email_quota_reservations",
   "email_suppressions",
   "event_hosts",
   "event_manage_tokens",
@@ -58,9 +60,11 @@ const EXPECTED_PUBLIC_TABLES = [
   "followup_sends",
   "memberships",
   "notification_log",
+  "operator_view_sessions",
   "org_email_templates",
   "org_private_settings",
   "orgs",
+  "pending_org_signups",
   "people",
   "people_imports",
   "person_accounts",
@@ -76,6 +80,8 @@ const EXPECTED_PUBLIC_TABLES = [
   "shift_debriefs",
   "shift_waitlist_entries",
   "shifts",
+  "storage_cleanup_queue",
+  "support_messages",
   "supporter_activities",
   "supporter_tags",
   "weekly_digest_sends",
@@ -100,6 +106,7 @@ const EXPECTED_SECURITY_DEFINER_RPCS = [
   "claim_next_call_queue_item",
   "claim_outbox_batch",
   "claim_outbox_row",
+  "clear_workspace_sample_data",
   "complete_broadcast_email_if_done",
   "create_broadcast_email",
   "create_call_script",
@@ -122,8 +129,10 @@ const EXPECTED_SECURITY_DEFINER_RPCS = [
   "delete_supporter_tag",
   "disable_org_weekly_digest_by_unsubscribe",
   "duplicate_event",
+  "end_calling_session",
   "ensure_person_referral_code",
   "ensure_supporter_referral_code",
+  "finalize_email_quota_reservation",
   "find_auth_user_id_by_email",
   "find_duplicate_people",
   "get_call_session_summary",
@@ -144,6 +153,7 @@ const EXPECTED_SECURITY_DEFINER_RPCS = [
   "log_supporter_touch_with_followup",
   "merge_supporter_people",
   "populate_call_session_queue",
+  "provision_self_serve_workspace",
   "prune_expired_email_payloads",
   "prune_expired_rate_limits",
   "queue_broadcast_email",
@@ -152,11 +162,13 @@ const EXPECTED_SECURITY_DEFINER_RPCS = [
   "record_walk_in",
   "release_call_queue_lease",
   "reschedule_supporter_rsvp_from_portal",
+  "reserve_email_quota_for_outbox",
   "reset_org_email_template",
   "revoke_event_host",
   "rotate_person_referral_code",
   "seed_starter_segments_for_org",
   "set_person_tags",
+  "transition_workspace_lifecycle",
   "update_broadcast_email",
   "update_call_script",
   "update_call_session",
@@ -243,10 +255,13 @@ describe("Stage 7 Full Acceptance & Security Audit", () => {
       ]);
 
       for (const row of res.rows) {
+        const hasSafeSearchPath =
+          row.proconfig?.includes("search_path=pg_catalog, public") ||
+          row.proconfig?.includes("search_path=pg_catalog, public, pg_temp");
         expect(
-          row.proconfig,
-          `${row.proname} must set search_path = pg_catalog, public`,
-        ).toContain("search_path=pg_catalog, public");
+          hasSafeSearchPath,
+          `${row.proname} must set search_path = pg_catalog, public[, pg_temp]`,
+        ).toBe(true);
         expect(row.pub_exec, `${row.proname} must revoke PUBLIC`).toBe(false);
         expect(row.anon_exec, `${row.proname} must revoke anon`).toBe(false);
         expect(row.auth_exec, `${row.proname} must revoke authenticated`).toBe(

@@ -287,25 +287,29 @@ describe("Batch C2 Stage C2-3: Live Calling, Shift Debriefs & Weekly Digest APIs
     });
 
     const sess1 = (
-      await admin.rpc("create_call_session", {
-        p_org_id: orgAId,
-        p_actor_user_id: org1.id,
-        p_actor_aal: "aal1",
-        p_session_type: "volunteer_recruitment",
-        p_title: "C2.3 Live Session 1",
-        p_script_id: volScriptId,
-        p_target_event_id: targetEventId,
-      })
-    ).data!.id;
+      (
+        await admin.rpc("create_call_session", {
+          p_org_id: orgAId,
+          p_actor_user_id: org1.id,
+          p_actor_aal: "aal1",
+          p_session_type: "volunteer_recruitment",
+          p_title: "C2.3 Live Session 1",
+          p_script_id: volScriptId,
+          p_target_event_id: targetEventId,
+        })
+      ).data as { id: string }
+    ).id;
     const sess2 = (
-      await admin.rpc("create_call_session", {
-        p_org_id: orgAId,
-        p_actor_user_id: org2.id,
-        p_actor_aal: "aal1",
-        p_session_type: "volunteer_recruitment",
-        p_title: "C2.3 Live Session 2",
-      })
-    ).data!.id;
+      (
+        await admin.rpc("create_call_session", {
+          p_org_id: orgAId,
+          p_actor_user_id: org2.id,
+          p_actor_aal: "aal1",
+          p_session_type: "volunteer_recruitment",
+          p_title: "C2.3 Live Session 2",
+        })
+      ).data as { id: string }
+    ).id;
 
     // Populate sequentially so pLead has a strictly earlier created_at than pDnc
     // (claim_next_call_queue_item orders by attempt_count ASC, created_at ASC, id ASC).
@@ -548,15 +552,17 @@ describe("Batch C2 Stage C2-3: Live Calling, Shift Debriefs & Weekly Digest APIs
     });
 
     const ctSessId = (
-      await admin.rpc("create_call_session", {
-        p_org_id: orgAId,
-        p_actor_user_id: adminA.id,
-        p_actor_aal: "aal2",
-        p_session_type: "call_time",
-        p_title: "C2.3 Call Time Live",
-        p_script_id: ctScriptId,
-      })
-    ).data!.id;
+      (
+        await admin.rpc("create_call_session", {
+          p_org_id: orgAId,
+          p_actor_user_id: adminA.id,
+          p_actor_aal: "aal2",
+          p_session_type: "call_time",
+          p_title: "C2.3 Call Time Live",
+          p_script_id: ctScriptId,
+        })
+      ).data as { id: string }
+    ).id;
 
     await admin.rpc("populate_call_session_queue", {
       p_org_id: orgAId,

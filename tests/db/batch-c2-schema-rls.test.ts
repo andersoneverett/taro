@@ -259,7 +259,7 @@ describe("Batch C2 Stage C2-1: Calling Engine & Shift Debrief Schema, RLS & RPCs
       p_max_attempts: 2,
     });
     if (vSess.error) throw vSess.error;
-    volSessionId = vSess.data!.id;
+    volSessionId = (vSess.data as { id: string }).id;
 
     const cSess = await admin.rpc("create_call_session", {
       p_org_id: orgAId,
@@ -271,7 +271,7 @@ describe("Batch C2 Stage C2-1: Calling Engine & Shift Debrief Schema, RLS & RPCs
       p_max_attempts: 2,
     });
     if (cSess.error) throw cSess.error;
-    ctSessionId = cSess.data!.id;
+    ctSessionId = (cSess.data as { id: string }).id;
   });
 
   afterAll(async () => {
@@ -482,7 +482,7 @@ describe("Batch C2 Stage C2-1: Calling Engine & Shift Debrief Schema, RLS & RPCs
       p_title: "Queue Filter Session",
       p_script_id: volScriptId,
     });
-    const sessId = sessRes.data!.id;
+    const sessId = (sessRes.data as { id: string }).id;
 
     const pOk = await insertPerson({ orgId: orgAId, firstName: "Ok", lastName: "Caller" });
     const pDnc = await insertPerson({ orgId: orgAId, firstName: "Dnc", lastName: "Caller", doNotCall: true });
@@ -528,23 +528,27 @@ describe("Batch C2 Stage C2-1: Calling Engine & Shift Debrief Schema, RLS & RPCs
     });
 
     const s1 = (
-      await admin.rpc("create_call_session", {
-        p_org_id: orgAId,
-        p_actor_user_id: organizerA.id,
-        p_actor_aal: "aal1",
-        p_session_type: "volunteer_recruitment",
-        p_title: "Lease Session 1",
-      })
-    ).data!.id;
+      (
+        await admin.rpc("create_call_session", {
+          p_org_id: orgAId,
+          p_actor_user_id: organizerA.id,
+          p_actor_aal: "aal1",
+          p_session_type: "volunteer_recruitment",
+          p_title: "Lease Session 1",
+        })
+      ).data as { id: string }
+    ).id;
     const s2 = (
-      await admin.rpc("create_call_session", {
-        p_org_id: orgAId,
-        p_actor_user_id: organizer2A.id,
-        p_actor_aal: "aal1",
-        p_session_type: "volunteer_recruitment",
-        p_title: "Lease Session 2",
-      })
-    ).data!.id;
+      (
+        await admin.rpc("create_call_session", {
+          p_org_id: orgAId,
+          p_actor_user_id: organizer2A.id,
+          p_actor_aal: "aal1",
+          p_session_type: "volunteer_recruitment",
+          p_title: "Lease Session 2",
+        })
+      ).data as { id: string }
+    ).id;
 
     await admin.rpc("populate_call_session_queue", {
       p_org_id: orgAId,
@@ -641,26 +645,30 @@ describe("Batch C2 Stage C2-1: Calling Engine & Shift Debrief Schema, RLS & RPCs
     const pRsvp = await insertPerson({ orgId: orgAId, firstName: "Rsvp", lastName: "Inline" });
 
     const sMain = (
-      await admin.rpc("create_call_session", {
-        p_org_id: orgAId,
-        p_actor_user_id: organizerA.id,
-        p_actor_aal: "aal1",
-        p_session_type: "volunteer_recruitment",
-        p_title: "Result Rules Session",
-        p_script_id: volScriptId,
-        p_target_event_id: targetEventId,
-        p_max_attempts: 2,
-      })
-    ).data!.id;
+      (
+        await admin.rpc("create_call_session", {
+          p_org_id: orgAId,
+          p_actor_user_id: organizerA.id,
+          p_actor_aal: "aal1",
+          p_session_type: "volunteer_recruitment",
+          p_title: "Result Rules Session",
+          p_script_id: volScriptId,
+          p_target_event_id: targetEventId,
+          p_max_attempts: 2,
+        })
+      ).data as { id: string }
+    ).id;
     const sDncOther = (
-      await admin.rpc("create_call_session", {
-        p_org_id: orgAId,
-        p_actor_user_id: organizerA.id,
-        p_actor_aal: "aal1",
-        p_session_type: "volunteer_recruitment",
-        p_title: "DNC Secondary Session",
-      })
-    ).data!.id;
+      (
+        await admin.rpc("create_call_session", {
+          p_org_id: orgAId,
+          p_actor_user_id: organizerA.id,
+          p_actor_aal: "aal1",
+          p_session_type: "volunteer_recruitment",
+          p_title: "DNC Secondary Session",
+        })
+      ).data as { id: string }
+    ).id;
 
     // Helper to lease a specific person cleanly by creating single-item queue inserts
     async function leasePersonInSession(sessionId: string, personId: string, userId: string, aal: string) {
@@ -905,15 +913,17 @@ describe("Batch C2 Stage C2-1: Calling Engine & Shift Debrief Schema, RLS & RPCs
     // revoked can_call_time fails mid-call save!
     const pDonor = await insertPerson({ orgId: orgAId, firstName: "Do", lastName: "Nor" });
     const ctSess2 = (
-      await admin.rpc("create_call_session", {
-        p_org_id: orgAId,
-        p_actor_user_id: callTimeA.id,
-        p_actor_aal: "aal2",
-        p_session_type: "call_time",
-        p_title: "Mid-call revocation session",
-        p_script_id: ctScriptId,
-      })
-    ).data!.id;
+      (
+        await admin.rpc("create_call_session", {
+          p_org_id: orgAId,
+          p_actor_user_id: callTimeA.id,
+          p_actor_aal: "aal2",
+          p_session_type: "call_time",
+          p_title: "Mid-call revocation session",
+          p_script_id: ctScriptId,
+        })
+      ).data as { id: string }
+    ).id;
     const iDonor = await leasePersonInSession(ctSess2, pDonor, callTimeA.id, "aal2");
 
     // Revoke can_call_time mid-call
@@ -1090,23 +1100,27 @@ describe("Batch C2 Stage C2-1: Calling Engine & Shift Debrief Schema, RLS & RPCs
     const pVol = await insertPerson({ orgId: digestOrgId, firstName: "V", lastName: "Call" });
     const pCt = await insertPerson({ orgId: digestOrgId, firstName: "C", lastName: "Call" });
     const vs = (
-      await admin.rpc("create_call_session", {
-        p_org_id: digestOrgId,
-        p_actor_user_id: organizerA.id,
-        p_actor_aal: "aal1",
-        p_session_type: "volunteer_recruitment",
-        p_title: "Digest Vol Sess",
-      })
-    ).data!.id;
+      (
+        await admin.rpc("create_call_session", {
+          p_org_id: digestOrgId,
+          p_actor_user_id: organizerA.id,
+          p_actor_aal: "aal1",
+          p_session_type: "volunteer_recruitment",
+          p_title: "Digest Vol Sess",
+        })
+      ).data as { id: string }
+    ).id;
     const cs = (
-      await admin.rpc("create_call_session", {
-        p_org_id: digestOrgId,
-        p_actor_user_id: adminA.id,
-        p_actor_aal: "aal2",
-        p_session_type: "call_time",
-        p_title: "Digest CT Sess",
-      })
-    ).data!.id;
+      (
+        await admin.rpc("create_call_session", {
+          p_org_id: digestOrgId,
+          p_actor_user_id: adminA.id,
+          p_actor_aal: "aal2",
+          p_session_type: "call_time",
+          p_title: "Digest CT Sess",
+        })
+      ).data as { id: string }
+    ).id;
     await admin.rpc("populate_call_session_queue", {
       p_org_id: digestOrgId,
       p_actor_user_id: organizerA.id,

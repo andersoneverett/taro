@@ -23,3 +23,21 @@
    - `npm run db:reset:demo` MUST refuse to run if `NODE_ENV === 'production'` or the target Supabase URL is not localhost.
    - Copy conventions: organizer-facing `"supporter"`, public-facing `"volunteer"`, nav `"People"`, container `"workspace"` (`"organization"` only in Operator Console), brand casing `"Taro"`, US spelling `"canceled/canceling"` in UI/email/ICS (keep DB enum `'cancelled'` untouched), Platform Admin read-only across `/app/[orgSlug]` with banner, light-only theme (`color-scheme: light`).
 6. **Verification Gate:** Before finishing any stage, run `npm run db:types` and `npm run db:types:check` (when migrations change), `npm run typecheck`, `npm run lint`, `npm run test:unit`, and all DB/integration tests for the current stage.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
